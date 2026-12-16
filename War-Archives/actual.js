@@ -11,14 +11,15 @@ function replay(g){
  $('detail').innerHTML=`<div class="row warActions"><div><button onclick="closeGame()">‹ 全部战役</button><button class="share" onclick="this.disabled=true;parent.shareArchive(game.index).finally(()=>this.disabled=false)">↗ 保存分享复盘</button></div><label>NO. ${g.id}　 /　${g.date}</label><b>${g.w}方胜利</b></div>
  <article class="roster"><div id="identities"></div></article>
  ${g.kill?verdict(killer,g.kill,hit):""}
- ${relicLog(g)}<div class="grid"><article class="map"><div class="row"><h3>圆桌战术图</h3><small>◆ 出征　·　点座位看表现</small></div><nav id="rounds"></nav><div id="arena"></div><div id="relics"></div><div id="personal"></div></article>
+ <div class="grid"><article class="map"><div class="row"><h3>圆桌战术图</h3><small>◆ 出征　·　点座位看表现</small></div><nav id="rounds"></nav><div id="arena"></div><div id="relics"></div><div id="personal"></div></article>
  <div class="stack"><article><div class="row"><h3>战役时间轴</h3><b id="index"></b></div><div id="now" aria-live="polite"></div>
  <input aria-label="回放进度" type="range" min="0" max="${events.length-1}" id="seek" oninput="jump(+this.value)">
  <div class="row"><button id="prev" onclick="jump(pos-1)">‹ 上一步</button><button id="play" onclick="play()">▶ 播放</button><button id="next" onclick="jump(pos+1)">下一步 ›</button></div></article>
- <article><div class="row"><h3>投票热力矩阵</h3><small>✓ 赞成　× 反对</small></div><div id="matrix"></div><small>轮次 · 提案序号　点选定位表决　— 暂无记录</small></article></div></div>
+ <article><div class="row"><h3>投票热力矩阵</h3><small>✓ 赞成　× 反对</small></div><div id="matrix"></div><div id="proposalDetail"></div></article></div></div>
  <article><div class="row"><h3>战役分析</h3><small>全局统计</small></div><div id="metrics"></div><p id="turning"></p><div id="public"></div></article>
 `
  $('matrix').innerHTML='<div class="heat" style="--n:'+g.logs.length+'"><small>座位</small>'+g.logs.map((a,i)=>'<button onclick="voteAt('+i+')">'+a.r+'·'+g.logs.slice(0,i+1).filter(b=>b.r===a.r).length+'</button>').join('')+seats.map(s=>'<button class="player" onclick="choose('+s+')">'+s+' '+names[s-1]+'</button>'+g.logs.map((a,i)=>'<button onclick="voteAt('+i+')" title="'+names[s-1]+' · '+title(a.r)+'" class="cell '+(!a.no?'':a.no.includes(s)?'no':'yes')+'">'+(!a.no?'—':a.no.includes(s)?'×':'✓')+'</button>').join('')).join('')+'</div>'
+ $('matrix').firstElementChild.insertAdjacentHTML('beforeend',actionRows(g))
  const known=g.logs.filter(a=>a.no),agree=known.filter(a=>!a.no.length||a.no.length===seats.length).length
  $('metrics').innerHTML=[['组队通过率',pct(g.done.length,g.logs.length)],['全票一致率',pct(agree,known.length)],['提案否决',g.logs.length-g.done.length+' 次'],['失败牌',g.done.reduce((n,a)=>n+a.f,0)+' 张']].map(([k,v])=>'<div>'+k+'<strong>'+v+'</strong></div>').join('')
  const last=g.done.at(-1),four=g.done.find(a=>a.r===4)
@@ -49,7 +50,7 @@ function draw(){
  $('arena').classList.toggle('crowded',seats.length>8);const pt=n=>pts[n-1].join(',')
  const lake=g.checks?.filter(c=>c.r<=a.r&&(c.r<a.r||phase==='验人'||phase==='抽牌')).at(-1)
  const holder=phase==='刺杀'?null:lake?.to??g.checks?.[0]?.from
- const sword=['授剑','任务','验人'].includes(phase)?a.holder:null
+ const sword=['授剑','任务','验人','抽牌'].includes(phase)?a.holder:null
  const icon=t=>'<img alt="'+(t==='lake'?'湖中女神':'王者之剑')+'" src="War-Archives/'+t+'.jpg">'
  const badge=n=>(n===a.l&&!killing?'<em>♛ 队长</em>':'')+(n===holder||n===sword?'<aside>'+(n===holder?icon('lake'):'')+(n===sword?icon('sword'):'')+'</aside>':'')
  const who=n=>n?n+'号 '+names[n-1]:missing
@@ -65,8 +66,9 @@ function draw(){
  $('personal').innerHTML='<b>'+s+' '+names[s-1]+(s===g.me?' · 我':'')+'　'+(game.sides[s-1]?game.sides[s-1]+'方':missing)+'</b>　出征 '+g.done.filter(t=>t.team.includes(s)).length+' 次　赞成率 '+pct(votes.filter(t=>!t.no.includes(s)).length,votes.length)+'　带队 '+g.logs.filter(t=>t.l===s).length+' 次'
  $('index').textContent=(pos+1)+' / '+events.length;$('seek').value=pos;$('prev').disabled=!pos;$('next').disabled=pos===events.length-1
  $('now').innerHTML='<b>'+title(a.r)+' · '+phase+'</b>　'+(killing?g.ending:phase==='抽牌'?(g.shifts[a.r-1]?'兰斯洛特 · 阵营互换':'兰斯洛特 · 阵营不变'):['验人','声明'].includes(phase)?check:phase==='授剑'?blade:phase==='任务'?(a.ok?'成功':'失败')+'　'+failNames(a):phase==='表决'?(a.no?(seats.length-a.no.length)+' 赞成 / '+a.no.length+' 反对':'暂无记录')+'　'+(a.f===null?'否决':'通过'):'♛ '+names[a.l-1]+'　队伍 '+a.team.join(' · '))
+ $('proposalDetail').innerHTML=proposalDetail(g,a,i,phase)
  const cells=[...document.querySelector('.heat').children],cols=g.logs.length+1
- cells.forEach((b,k)=>{b.classList.toggle('focus',k%cols===i+1);b.classList.toggle('muted',k%cols>i+1||k%cols===i+1&&['组队','声明'].includes(phase));b.classList.toggle('chosen',k===s*cols)})
+ cells.forEach((b,k)=>{b.classList.toggle('focus',k%cols===i+1);b.classList.toggle('muted',b.classList.contains('cell')&&(k%cols>i+1||k%cols===i+1&&['组队','声明'].includes(phase)));b.classList.toggle('chosen',k===s*cols)})
  const el=cells[i+1],box=$('matrix');if(el.offsetLeft+el.offsetWidth>box.scrollLeft+box.clientWidth||el.offsetLeft<box.scrollLeft+62)box.scrollLeft=el.offsetLeft-70
 }
 
@@ -161,18 +163,40 @@ function highlights(g){
  if(g.done.length&&idle)put('未出征',idle)
  return '<h3>本局高光</h3>'+(notes.join('')||missing)
 }
-function relicLog(g){
- const who=n=>Number.isInteger(n)&&g.names[n-1]?n+'号 '+g.names[n-1]:missing
- const rows=[]
- function add(r,kind,name,detail,phase,i){
-  const index=events.findIndex(e=>e.a.r===r&&e.phase===phase&&(i==null||e.i===i))
-  rows.push('<button '+(index<0?'disabled':'onclick="jump('+index+');document.getElementById(\'now\').scrollIntoView({block:\'center\'})"')+'><small>'+title(r)+'</small><img src="media/'+kind+'.webp" alt=""><span><b>'+name+'</b>'+detail+'</span></button>')
+
+function proposalActions(g,a,i){
+ const who=n=>names[n-1]?n+'号 '+names[n-1]:missing
+ const out={}
+ function add(kind,label,phase,short,detail){
+  const event=events.findIndex(e=>e.i===i&&e.phase===phase)
+  out[kind]={kind,label,phase,short,detail,event}
  }
- for(let r=1;r<=5;r++){
-  g.logs.forEach((a,i)=>{if(a.r===r&&a.holder)add(r,'sword','王者之剑',who(a.holder)+(a.f===null?' · 提案否决':a.target===0?' · 未使用':a.target?' → '+who(a.target)+(a.claim?' · '+a.claim:''):' · 对象暂无记录'),a.f===null?'表决':'授剑',i)})
-  for(const c of g.checks.filter(c=>c.r===r))add(r,'lake','湖中女神',who(c.from)+' → '+who(c.to)+' · '+(c.claim?'声明'+c.claim:'未声明'),'验人')
-  const v=g.shifts[r-1]
-  if(typeof v==='boolean')add(r,'shift','兰斯洛特',v?'阵营互换':'阵营不变','抽牌')
+ if(a.holder){
+  const target=a.f===null?'否决':a.target===0?'未用':a.target?'→'+a.target:'待录'
+  add('sword','王者之剑',a.f===null?'表决':'授剑',a.holder+target,who(a.holder)+(a.f===null?' · 提案否决':a.target===0?' · 未使用':a.target?' → '+who(a.target):' · 对象暂无记录')+(a.claim?' · '+a.claim:''))
  }
- return rows.length?'<article class="archiveRites"><h3>特殊行动</h3><section>'+rows.join('')+'</section></article>':''
+ if(a.f!==null){
+  const c=g.checks.find(c=>c.r===a.r)
+  if(c)add('lake','湖中女神','验人',c.from+'→'+c.to,who(c.from)+' → '+who(c.to)+' · '+(c.claim?'声明'+c.claim:'未声明'))
+  const v=g.shifts[a.r-1]
+  if(typeof v==='boolean')add('shift','兰斯洛特','抽牌',v?'互换':'不变',v?'阵营互换':'阵营不变')
+ }
+ return out
+}
+function actionRows(g){
+ const cols=g.logs.map((a,i)=>proposalActions(g,a,i))
+ return ['sword','lake','shift'].map(kind=>{
+  const first=cols.find(col=>col[kind])?.[kind]
+  if(!first)return ''
+  return '<div class="riteLabel"><img src="media/'+kind+'.webp" alt="">'+first.label+'</div>'+cols.map(col=>{
+   const x=col[kind]
+   return x?'<button class="riteCell" title="'+x.detail+'" aria-label="'+x.label+' '+x.detail+'" onclick="jump('+x.event+')">'+x.short+'</button>':'<span class="riteBlank">·</span>'
+  }).join('')
+ }).join('')
+}
+function proposalDetail(g,a,i,phase){
+ const num=g.logs.slice(0,i+1).filter(b=>b.r===a.r).length
+ const result=a.f===null?'否决':(a.ok?'任务成功':'任务失败')+(a.f?' · '+a.f+' 张失败':'')
+ return '<div class="row"><b>'+title(a.r)+' · 第 '+num+' 提</b><strong class="'+(a.ok?'yes':'no')+'">'+result+'</strong></div><p>♛ '+a.l+' '+(names[a.l-1]||missing)+'　→　'+a.team.join(' · ')+'</p>'+
+ Object.values(proposalActions(g,a,i)).map(x=>'<button class="inlineRite" aria-pressed="'+(phase===x.phase)+'" onclick="jump('+x.event+')"><img alt="" src="media/'+x.kind+'.webp"><b>'+x.label+'</b><span>'+x.detail+'</span></button>').join('')
 }

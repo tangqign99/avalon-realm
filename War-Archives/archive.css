@@ -96,4 +96,14 @@ button.share:hover{color:white;filter:brightness(1.15)}
 
 #query{flex-wrap:wrap}#query:not([hidden]){display:flex;gap:10px}#query>*{min-width:0;max-width:100%}#query input[type=date]{width:160px}
 #public .warNote{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px 14px;margin:5px 0;background:#ab894514;border-left:2px solid #bb9353;text-align:right;flex-wrap:wrap}#public .warNote b{font-weight:600}#public .warNote span{overflow-wrap:anywhere}
-.archiveRites{margin:14px 0}.archiveRites section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:8px}.archiveRites button{display:flex;align-items:center;gap:10px;text-align:left;color:var(--ink);background:#bb934912;border:1px solid var(--line);padding:10px;white-space:normal;line-height:1.55;font-size:14px;height:auto}.archiveRites img{width:34px;height:40px;object-fit:contain}.archiveRites small{color:var(--muted);flex:none}.archiveRites b{display:block;color:var(--gold)}
+
+.heat:has(.riteLabel){grid-template-columns:74px repeat(var(--n),minmax(48px,1fr))}
+.riteLabel{position:sticky;left:0;z-index:2;display:flex;align-items:center;gap:4px;color:var(--muted);font-size:12px;background:var(--panel);height:40px}
+.riteLabel img{width:20px;height:24px;object-fit:contain}
+.heat .riteCell{font-size:12px;letter-spacing:0;background:#b88b5320;font-variant-numeric:tabular-nums}
+.riteBlank{text-align:center;color:var(--muted)}
+#proposalDetail{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:14px}
+#proposalDetail p{margin:8px 0;color:var(--muted)}
+#proposalDetail .inlineRite{display:grid;grid-template-columns:30px auto 1fr;align-items:center;text-align:left;width:100%;gap:9px;padding:8px;margin:4px 0;background:transparent;color:var(--ink);white-space:normal;line-height:1.55;font-size:14px;letter-spacing:0}
+#proposalDetail .inlineRite[aria-pressed=true]{border-color:var(--gold);background:#b9894814}
+.inlineRite img{width:30px;height:34px;object-fit:contain}.inlineRite b{color:var(--gold);font-size:13px}

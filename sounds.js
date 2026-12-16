@@ -4,6 +4,24 @@ const bellData={"1":"//NkxAAAAANIAAAAAGgCwZGl+mZGX+Zk8sViIyMj8idLKwkcWRkZGpjiHAZ
 let soundContext,bells,clockTicket,voiceTicket,testClip
 const decoded=new Map()
 function hintSound(s){const e=document.getElementById('soundHint');if(e)e.textContent=s}
+// Render a single three-second clip once at the device sample rate.
+function finalCount(ctx,clips){
+ const hz=ctx.sampleRate,out=ctx.createBuffer(1,hz*3,hz),dst=out.getChannelData(0)
+ clips.forEach((clip,slot)=>{
+  const src=clip.getChannelData(0)
+  let first=0,last=src.length
+  while(first<last&&Math.abs(src[first])<.004)first++
+  while(last>first&&Math.abs(src[last-1])<.004)last--
+  first=Math.max(0,first-Math.floor(.012*hz))
+  last=Math.min(src.length,last+Math.floor(.035*hz))
+  const len=Math.min(last-first,Math.floor(hz*.96))
+  for(let j=0;j<len;j++){
+   const t=first+j*(last-first)/len,k=Math.floor(t)
+   dst[slot*hz+j]=(src[k]+((src[k+1]??src[k])-src[k])*(t-k))*Math.min(1,j/100,(len-j)/100)
+  }
+ })
+ return out
+}
 function primeClock(){
  if(typeof window==='undefined'||!(window.AudioContext||window.webkitAudioContext))return
  try{
@@ -13,17 +31,18 @@ function primeClock(){
   if(ctx.state!=='running')ctx.resume().catch(()=>hintSound('请点试听声音以启用音频'))
   if(!bells){
    const src=ctx.createBufferSource();src.buffer=ctx.createBuffer(1,1,ctx.sampleRate);src.connect(ctx.destination);src.start()
-   bells=Object.entries(bellData).map(([v,base64])=>[+v,ctx.decodeAudioData(Uint8Array.from(atob(base64),c=>c.charCodeAt(0)).buffer)])
+   const decode=v=>ctx.decodeAudioData(Uint8Array.from(atob(bellData[v]),c=>c.charCodeAt(0)).buffer)
+   bells=[[30,decode(30)],[10,decode(10)],[3,Promise.all([3,2,1].map(decode)).then(clips=>finalCount(ctx,clips))]]
    for(const [,p] of bells)p.catch(()=>hintSound('提示音解码失败'))
    ctx.addEventListener('statechange',()=>{if(ctx.state==='running'){cancelCountdown();syncClockAudio()}})
   }
   return ctx
  }catch{hintSound('请点击试听重新启用声音')}
 }
-function playBuffer(ctx,buffer,time,volume=1,rate=1){
+function playBuffer(ctx,buffer,time,volume=1,rate=1,offset=0){
  const node=ctx.createBufferSource(),gain=ctx.createGain()
  node.buffer=buffer;node.playbackRate.value=rate;gain.gain.value=volume
- node.connect(gain);gain.connect(ctx.destination);node.start(time)
+ node.connect(gain);gain.connect(ctx.destination);node.start(time,offset)
  return node
 }
 function cancelCountdown(){
@@ -43,9 +62,8 @@ function syncClockAudio(){
  for(const [v,p] of bells)p.then(buf=>{
   if(ticket!==clockTicket||g?.speech?.until!==until)return
   const delay=(until-Date.now())/1000-v
-  if(delay<-.20)return
-  const rate=v>3?.94:Math.max(1,buf.duration/.93)
-  const node=playBuffer(ctx,buf,ctx.currentTime+Math.max(0,delay),.78,rate)
+  if(delay<=(v===3?-3:-.20))return
+  const node=playBuffer(ctx,buf,ctx.currentTime+Math.max(0,delay),.78,v===3?1:.94,v===3?Math.max(0,-delay):0)
   ticket.nodes.push(node)
  }).catch(()=>{})
 }
@@ -54,7 +72,7 @@ async function speakerTest(b){
  try{
   await ctx.resume();const buf=await bells.find(([v])=>v===3)[1]
   testClip?.stop();testClip=playBuffer(ctx,buf,ctx.currentTime)
-  hintSound('试听数字「三」 · 若无声请检查媒体音量和蓝牙输出')
+  hintSound('试听「三、二、一」 · 若无声请检查媒体音量和蓝牙输出')
  }catch{hintSound('无法播放，请关闭静音并重新点试听')}
 }
 function useDecodedAudio(){return !!(soundContext&&soundContext.state==='running'&&location.protocol!=='file:')}

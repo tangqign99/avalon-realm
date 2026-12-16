@@ -1,6 +1,6 @@
-const cloudURL='',publicKey='',cloudEnabled=!!(cloudURL&&publicKey)
+const cloudURL='https://nzbpopxrxniixnhnqktw.supabase.co',publicKey='sb_publishable_d63FdIEU3JPG_3wIbrBD_A_g7NSroZw',cloudEnabled=!!(cloudURL&&publicKey)
 async function cloudRequest(path,args){
- const r=await fetch(cloudURL+'/rest/v1/'+path,{method:args?'POST':'GET',headers:{apikey:publicKey,'Content-Type':'application/json'},body:args?JSON.stringify(args):undefined,signal:AbortSignal.timeout(12000),cache:'no-store'})
+ const r=await fetch(cloudURL+'/rest/v1/'+path,{method:args?'POST':'GET',headers:{apikey:publicKey,'Content-Type':'application/json'},body:args?JSON.stringify(args):undefined,signal:AbortSignal.timeout(path.startsWith('game_records')?45000:12000),cache:'no-store'})
  if(!r.ok)throw Error('服务未就绪 '+r.status)
  return r.json()
 }
@@ -23,19 +23,22 @@ function legacyExport(h){
  return {original,compact}
 }
 function legacyImport(row){
- const v=row.game_data_v2,raw=row.game_data,h=v?legacyCodec.decode(v):raw,x=raw?.realmExtra||{}
+ const v=row.game_data_v2,raw=row.game_data,h=v?.pc?legacyCodec.decode(v):v?.playerCount?v:raw,x=raw?.realmExtra||{}
  if(!['good','evil'].includes(h.winner)||!Array.isArray(h.identities)||h.identities.length!==h.playerCount||h.playerCount<5||h.playerCount>10)throw Error()
- const names=h.identities.map(p=>p.name),roles=h.identities.map(p=>p.role||''),logs=[]
+ const names=h.identities.map(p=>p.name),roles=h.identities.map(p=>({'红兰斯洛特':'兰斯洛特(红)','蓝兰斯洛特':'兰斯洛特(蓝)'})[p.role]||p.role||''),logs=[]
  const seat=s=>parseInt(s)||names.indexOf(s)+1
  const readTime=t=>t?Date.parse((t.includes('-')?'':h.date+'T')+t.replace(' ','T')+(/Z|[+-]\d\d:\d\d$/.test(t)?'':'+08:00')):NaN
- const date=x.date||readTime(h.startTime)||Date.parse(row.created_at)
+ // V337's 11 undated starts used the original export index at local noon.
+ const oldIndex={3:25,18:26,19:27,21:28,28:29,29:30,32:1,34:2,35:3,36:4,37:5}[row.id]
+ const date=x.date||readTime(h.startTime)||(oldIndex?Date.parse(h.date+'T12:00:00+08:00')+oldIndex:Date.parse(row.created_at))
  if(!Number.isFinite(date))throw Error()
  for(const [i,m] of (h.missions||[]).entries()){
+  if(!m.result&&i>h.currentRound)continue
   const r=i+1,attempts=Array.isArray(m.launchAttempts)&&m.launchAttempts.length?m.launchAttempts:m.result?[{...m,approved:true}]:[]
   for(const a of attempts){
-   const votes=Object.entries(a.votes||{}),done=a.approved&&m.result
+   const votes=Object.entries(a.votes||{}),done=!!m.result&&a===attempts.at(-1)&&!(m.launchFailures>=5&&!a.approved)
    const l=seat(a.leader)||'?',team=(a.team||[]).map(seat)
-   logs.push({r,l,team,no:votes.filter(([,v])=>v==='reject').map(([k])=>seat(k)),unknown:votes.length!==names.length,f:done?m.failCount??null:null,ok:!!done&&m.result==='success',by:done?(m.failVoters||[]).map(seat).join(' '):'',holder:a.ex?.holder!=null?a.ex.holder+1:undefined,target:a.ex?.target!=null?a.ex.target+1:a.ex?.used===false?0:undefined,claim:x.claims?.[logs.length]})
+   logs.push({r,l,team,no:votes.filter(([,v])=>v==='reject').map(([k])=>seat(k)).sort((a,b)=>a-b),unknown:votes.length!==names.length,f:done?m.failCount??null:null,ok:!!done&&m.result==='success',by:done?(m.failVoters||[]).map(seat).join(' '):'',holder:a.ex?.holder!=null?a.ex.holder+1:undefined,target:a.ex?.target!=null?a.ex.target+1:a.ex?.used===false?0:undefined,claim:x.claims?.[logs.length]})
   }
  }
  const factions=x.factions||roles.map((s,i)=>{
@@ -46,7 +49,7 @@ function legacyImport(row){
  })
  if(h.huntFollow!=null&&roles.includes('混子'))factions[roles.indexOf('混子')]=factions[h.huntFollow]||''
  const checks=x.checks||(h.ladyCheckHistory||[]).map(a=>({r:a.round+1,from:a.holder+1,to:a.target+1,claim:a.result==='good'?1:a.result==='evil'?2:0}))
- return validate({cloudId:row.id,game_id:v?._uuid||raw?._uuid,names,roles,factions,date,end:x.end||readTime(h.endTime)||null,logs,checks,lady:checks.at(-1)?.to||0,sword:!!h.excaliburEnabled,mode:x.mode||(h.lancelotEnabled?1:0),deck:x.deck||h.lancelotDrawResults||[],w:h.winner==='good'?'正义':'邪恶',why:x.why||(h.assassinSuccess?'刺杀成功':'原版导入'),kill:h.assassinTarget?seat(h.assassinTarget):0,stage:'done',r:Math.max(1,...logs.map(a=>a.r))})
+ return validate({cloudId:row.id,game_id:v?._uuid||raw?._uuid,names,roles,factions,date,dateOnly:h.startTime?'':h.date,end:x.end||readTime(h.endTime)||null,logs,checks,lady:checks.at(-1)?.to||0,sword:!!h.excaliburEnabled,mode:x.mode||(h.lancelotEnabled?1:0),deck:x.deck||h.lancelotDrawResults||[],w:h.winner==='good'?'正义':'邪恶',why:x.why||(h.assassinSuccess?'刺杀成功':'原版导入'),kill:h.assassinTarget?seat(h.assassinTarget):0,stage:'done',r:Math.max(1,...logs.map(a=>a.r))})
 }
 let syncing
 function syncArchive(quiet=false){
@@ -55,10 +58,10 @@ function syncArchive(quiet=false){
  syncing=(async()=>{
   let skipped=0,added=0
   try{
-   for(const h of db.history.filter(a=>a.awaitingSync)){
+   for(const h of db.history.filter(a=>a.awaitingSync))try{
     if(!await cloudRpc('append',legacyExport(h)))throw Error()
     delete h.awaitingSync;save()
-   }
+   }catch{break}
    const known=[...db.history,...(db.trash||[])],seen=new Set(known.map(h=>h.game_id).filter(Boolean)),times=new Set(known.map(h=>h.date)),games=[]
    for(let offset=0;;){
     const rows=await cloudRequest('game_records?select=id,game_data,game_data_v2,created_at&order=id.asc&limit=100&offset='+offset)
@@ -77,16 +80,16 @@ function syncArchive(quiet=false){
     await importData(new Blob([JSON.stringify({schema:'realm1',games})]),true)
     added=db.history.length-before
    }
-   store.cloudStatus='新增 '+added+' 局 · 本机 '+db.history.length+' 局'+(skipped?' · '+skipped+' 条待检查':'')
+   store.cloudStatus='新增 '+added+' 局 · 本机 '+db.history.length+' 局'+ (db.history.some(a=>a.awaitingSync)?' · 有待上传对局':'')+(skipped?' · '+skipped+' 条待检查':'')
   }catch{store.cloudStatus='同步未完成 · 本机记录保留，联网后重试'}
   if(!quiet)tablePrompt(store.cloudStatus)
  })().finally(()=>syncing=null)
  return syncing
 }
 if(cloudEnabled&&typeof window!=='undefined'){
- const refreshHistory=()=>{if(typeof g!=='undefined'&&!watch&&!g&&!location.hash.startsWith('#import='))syncArchive(true)}
+ const refreshHistory=()=>{if(typeof db!=='undefined'&&typeof g!=='undefined'&&!watch&&!g&&!location.hash.startsWith('#import='))syncArchive(true)}
  window.addEventListener('load',refreshHistory)
  window.addEventListener('online',refreshHistory)
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshHistory()})
- setInterval(()=>{if(page==='history'&&!document.hidden)refreshHistory()},60000)
+ setInterval(()=>{if(typeof page!=='undefined'&&page==='history'&&!document.hidden)refreshHistory()},60000)
 }

@@ -1,8 +1,22 @@
-const VERSION='avalon-realm-1.0.3'
+const VERSION='avalon-realm-1.0.4'
 const CORE=['./','sounds.js','legacy-codec.js','cloud.js','pack.js','assets.json','realm.css','settings.js','council.js','realm.js','extras.js','ledger.js','print.js','night337.js','release.js','table.js','rounds.js','Player-Intelligence/bridge.js','festival.js','app.js','qrcode.js','app.webmanifest','media/icon-192.png','media/shift.webp','media/cups.webp','media/deck-hd.webp','media/lake.webp','media/sword.webp','media/herald.webp','media/heraldry.webp','media/classic-clean.webp']
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const c=await caches.open(VERSION)
  await c.addAll(CORE.map(f=>new Request(new URL(f,self.registration.scope),{cache:'reload'})))
+ // Carry forward verified resources, including older installations without hashes.
+ const manifest=await (await c.match(new URL('assets.json',self.registration.scope))).json()
+ for(const old of (await caches.keys()).filter(k=>k.startsWith('avalon-realm-')&&k!==VERSION)){
+  const before=await caches.open(old)
+  const available=new Set((await before.keys()).map(r=>r.url))
+  for(const f of manifest.files){
+   const url=new URL(f.url,self.registration.scope).href
+   if(!available.has(url)||CORE.includes(f.url)||await c.match(url))continue
+   const hit=await before.match(url)
+   if(!hit)continue
+   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await hit.clone().arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('')
+   if(hash===f.hash)await c.put(url,hit)
+  }
+ }
 })()))
 self.addEventListener('message',event=>{if(event.data==='activate')self.skipWaiting()})
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
@@ -24,7 +38,7 @@ self.addEventListener('fetch',event=>{
   }
   if(hit)return hit
   const res=await fetch(req)
-  if(res.status===200&&req.mode!=='navigate'&&/\.(webp|jpg|png|css|js|mp3|wav)$/.test(url.pathname))await c.put(key,res.clone()).catch(()=>{})
+  if(!url.searchParams.has('offline')&&res.status===200&&req.mode!=='navigate'&&/\.(webp|jpg|png|css|js|mp3|wav)$/.test(url.pathname))await c.put(key,res.clone()).catch(()=>{})
   return res
  })())
 })

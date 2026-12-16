@@ -33,7 +33,7 @@ function portal(){
  initSettings()
  const p=gathering(),active=p&&!p.end,t=partyTotals(p)
  return '<div class="gate"><div class="intro"><h1>阿瓦隆</h1><div class="emblem">'+crest+'</div><h2 class="order">抵抗组织</h2><p>莫德雷德的叛徒版</p></div><article class="entry">'+
- (g?'<p>'+g.names.length+' 人 · '+roundTitle(g.r)+' · '+(phases[g.stage]||'夜间行动')+'</p>'+cta('继续对局',go('play')):cta('开始新对局　→','prepareHost(true)'))+
+ (g?'<p>'+g.names.length+' 人 · '+roundTitle(g.r)+' · '+(phases[g.stage]||'夜间行动')+'</p>'+cta('继续对局',go('play')):cta('开始新对局　→',go('home')))+
  '<div class="gatePair">'+btn(icon('link')+' 加入对局','joinTable()')+btn(icon('crown')+' '+(active?'今夜战况':p?'聚会战报':g?'我的聚会':'开启聚会'),p||g?go('party'):'partySwitch()')+'</div>'+
  (active?'<p>'+t.line+'<br><b>'+t.score+'</b></p>':'')+
  '<div class="gatePair">'+btn(icon('history')+' 战争档案',go('history'))+btn(icon('stats')+' 玩家情报',go('stats'))+'</div><button class="releaseBtn" onclick="releasePanel()">备份与设置 · '+VERSION+'</button></article></div>'

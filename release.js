@@ -1,4 +1,4 @@
-const VERSION='1.0.3',SYNC_ORIGIN='',canBrowser=typeof navigator!=='undefined'
+const VERSION='1.0.4',SYNC_ORIGIN='',canBrowser=typeof navigator!=='undefined'
 const hostedPages=()=>location.hostname?.endsWith('.github.io')
 const canSync=()=>canBrowser&&/^https?:$/.test(location.protocol)&&(!hostedPages()||SYNC_ORIGIN||typeof cloudEnabled!=='undefined'&&cloudEnabled)
 const apiURL=p=>SYNC_ORIGIN+p
@@ -46,7 +46,17 @@ async function releasePanel(){
  '<p><button id="full">下载完整备份</button><button id="take">立即备份</button></p><label>合并对局<input id="merge" type="file" accept=".json"></label><p>支持原应用全量 JSON 或本应用备份。合并会跳过重复对局。</p><details><summary>最近删除 · '+(db.trash?.length||0)+'</summary><div id="bin"></div></details><details open><summary>本机快照 · 最近 10 份</summary><div id="copies">正在读取</div></details><p id="space"></p><p id="pwa"></p><footer><button id="closeSettings">完成</button></footer>'
  document.body.append(d);d.onclose=()=>d.remove();d.showModal()
  const q=k=>d.querySelector('#'+k)
- item('pwa','记录人资源','下载或补齐',()=>{d.close();prepareHost(false)})
+ if(!watch&&window.isSecureContext&&navigator.serviceWorker&&location.protocol!=='file:'){
+  const box=document.createElement('section')
+  box.className='offlineTools'
+  box.innerHTML='<h3>完整离线安装</h3><p id="packState">检查资源中…</p><input type="file" id="packInput" hidden><button id="pickPack">导入离线包</button> <button id="onlinePack">在线补齐</button> <button id="verifyPack">校验</button><p>包含全部高清战报、配乐与语音。iPad 请先添加到主屏幕，再从桌面打开并导入。</p>'
+  q('pwa').before(box)
+  q('pickPack').onclick=()=>q('packInput').click()
+  q('packInput').onchange=e=>{const f=e.target.files[0];if(f){d.close();prepareHost('file',f)}}
+  q('onlinePack').onclick=()=>{d.close();prepareHost('online')}
+  q('verifyPack').onclick=()=>{d.close();prepareHost('check')}
+  packStatus(q('packState'))
+ }
  if(typeof cloudEnabled!=='undefined'&&cloudEnabled)item('pwa',store.cloudStatus||'历史记录','同步历史',()=>{d.close();syncArchive()})
  q('full').onclick=()=>exportSession(db)
  q('take').onclick=async()=>{const ok=await snapshotRealm('手动');d.close();if(ok)releasePanel();else tablePrompt('快照不可用，请下载完整备份',()=>exportSession(db))}
@@ -62,7 +72,7 @@ async function releasePanel(){
   db.trash=db.trash.filter(x=>x!==h);db.history.push(h);db.history.sort((x,y)=>y.date-x.date);save();d.close();render();releasePanel()
  })
  if(installApp)item('pwa','桌面应用','安装',()=>installApp?.prompt())
- else q('pwa').textContent=location.protocol==='file:'?'在线版支持添加到主屏幕':'可在浏览器菜单选择安装或添加到主屏幕。'
+ else q('pwa').append(document.createTextNode(location.protocol==='file:'?'在线版支持添加到主屏幕':'可在浏览器菜单选择安装或添加到主屏幕。'))
  if(upgrade&&!g)item('pwa','发现新版','立即更新',()=>upgrade.postMessage('activate'))
  if(navigator.storage?.estimate)navigator.storage.estimate().then(x=>{q('space').textContent='浏览器存储已用 '+Math.ceil(x.usage/1048576)+' MB · 快照仅保存在本机'})
  try{

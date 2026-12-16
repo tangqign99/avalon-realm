@@ -1077,3 +1077,4 @@ body[data-theme=paper] #ui .watchShell{--yes:#106359;--no:#a43526;--wGold:#89531
 .releasePanel summary{cursor:pointer;padding:8px;color:var(--gold)}
 .invite svg{width:min(100%,280px);height:auto;background:white;border-radius:14px}
 .invite input{width:100%}#syncFlag{display:block;text-align:center;font-size:12px}
+.offlineTools{border-block:1px solid #b88b5355;padding:14px 0;margin:16px 0}.offlineTools h3{margin:0}.offlineTools p{font-size:14px;line-height:1.6}.offlineTools button{padding:9px 11px;margin:3px 0}.offlineTools #pickPack{color:#fff7e4;background:#88491f}.offlineTools input[hidden]{display:none}

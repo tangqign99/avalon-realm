@@ -49,5 +49,5 @@ async function openGame(i,b){
 }
 
 list()
-if(!games.length)$('list').textContent='暂无记录'
+if(!games.length)$('list').innerHTML='<p>暂无记录</p><button onclick="parent.releasePanel()">同步或导入历史</button>'
 new ResizeObserver(()=>{if(frameElement)frameElement.style.height=Math.ceil(document.querySelector('main').getBoundingClientRect().height+4)+'px'}).observe(document.querySelector('main'))

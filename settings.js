@@ -120,7 +120,7 @@ function joinTable(value,confirmed=false){
   const url=new URL(value.trim())
   if(!['http:','https:'].includes(url.protocol)||!/^([a-f0-9]{32})$/.test(url.searchParams.get('view')))throw Error()
   if(url.origin!==location.origin&&!confirmed)return tablePrompt('打开 '+url.origin+' 上的同桌战报？',()=>joinTable(value,true))
-  location.assign(new URL('./?view='+url.searchParams.get('view'),url).href)
+  location.assign(new URL('./watch.html?view='+url.searchParams.get('view'),url).href)
  }catch{tablePrompt('请使用完整的同桌链接')}
 }
 
@@ -134,7 +134,7 @@ function tableHall(){
  const refresh=async()=>{
  try{
  if(!canSync())throw Error()
- const response=await fetch(apiURL('/tables'),{cache:'no-store'})
+ const response=typeof cloudEnabled!=='undefined'&&cloudEnabled?Response.json(await cloudRpc('list',{})):await fetch(apiURL('/tables'),{cache:'no-store'})
  if(!response.ok)throw Error()
  const rooms=await response.json()
  if(!d.open)return

@@ -99,14 +99,14 @@ function watchBoard(ui,h,focus=false){
    return '<span class="'+(aboard?'aboard ':'')+(known?no?'neg':'pos':'waiting')+'" title="'+esc(name)+(aboard?' · 出征提名':'')+'">'+(known?no?'×':'✓':aboard?'◆':'·')+'</span>'
   }).join('')
   const outcome=x.pending?(x.no?'执行':'待投'):x.f===null?'否决':x.ok?'成功':'失败'
-  return '<button aria-pressed="'+(i===pos)+'" aria-label="'+roundTitle(x.r)+'第'+x.num+'次提案，队长'+esc(x.l)+'号，'+outcome+'" onclick="watchSelect('+i+')" class="watchCol '+(x.num===1?'start':'')+'"><b>'+x.r+'·'+x.num+'</b><em>'+icon('crown')+esc(x.l||'—')+'</em>'+cells+'<strong>'+(known?yes+':'+x.no.length:'—')+'</strong><small class="'+(x.pending?'':x.f===null?'vReject':x.ok?'vYes':'vNo')+'">'+outcome+'</small></button>'
+  return '<button aria-pressed="'+(i===pos)+'" aria-label="'+roundTitle(x.r)+'第'+x.num+'次提案，队长'+esc(x.l)+'号，'+outcome+'" onclick="watchSelect('+i+')" class="watchCol '+(x.num===1?'start':'')+'"><b>'+esc(x.r)+'·'+x.num+'</b><em>'+icon('crown')+esc(x.l||'—')+'</em>'+cells+'<strong>'+(known?yes+':'+x.no.length:'—')+'</strong><small class="'+(x.pending?'':x.f===null?'vReject':x.ok?'vYes':'vNo')+'">'+outcome+'</small></button>'
  }).join('')
  const lake=(h.checks||[]).find(c=>c.r===r)
  const lakeInfo=lake?esc(lake.from)+' → '+esc(lake.to||'待选')+'　'+(['未声明','称正义','称邪恶'][lake.claim]||'未声明'):''
  const sword=a?.holder?esc(a.holder)+(a.f===null?' 持剑 · 否决':a.target===0?' 未使用':a.target?' → '+esc(a.target)+(a.claim?'　'+esc(swordClaims[a.claim]||''):'　未声明'):a.pending?' 持剑':' 持剑 · 待补录'):''
  const shift=h.mode&&typeof h.deck?.[r-1]==='boolean'?(h.deck[r-1]?'阵营互换':'阵营不变'):''
  const marks=(lakeInfo?'<span>'+iconPic('lake','湖中女神')+lakeInfo+'</span>':'')+(sword?'<span>'+iconPic('sword','王者之剑')+sword+'</span>':'')+(shift?'<span>'+iconPic('shift','兰斯洛特')+shift+'</span>':'')
- const info=a?'<div class="watchTeam"><b>'+roundTitle(r)+' · '+a.num+' 提</b><span>'+(a.team.length?'队伍 '+a.team.join(' · '):'组队中')+'</span><strong>'+(Number.isInteger(a.f)?a.f+' 张失败':a.f===null?'未发车':'')+'</strong></div>':''
+ const info=a?'<div class="watchTeam"><b>'+roundTitle(r)+' · '+a.num+' 提</b><span>'+(a.team.length?'队伍 '+esc(a.team.join(' · ')):'组队中')+'</span><strong>'+(Number.isInteger(a.f)?a.f+' 张失败':a.f===null?'未发车':'')+'</strong></div>':''
  const holder=h.lady?'<span>'+iconPic('lake','湖中女神')+esc(h.lady)+' 持有</span>':''
  ui.innerHTML='<div class="watchShell" style="--n:'+n+'"><header><div><small id="watchStatus">● 同桌只读</small><strong>'+stage+'</strong></div><button onclick="theme()" aria-label="切换主题">◐</button><button onclick="poster(g)" aria-label="保存公开战报">保存战报</button></header>'+
  '<div class="watchScore"><span>'+scoreCrest(true)+'正义 <b>'+won+'</b></span><i>✦</i><span><b>'+(done.length-won)+'</b> 邪恶'+scoreCrest(false)+'</span></div>'+

@@ -1,8 +1,8 @@
-const VERSION='1.0.0',SYNC_ORIGIN='',canBrowser=typeof navigator!=='undefined'
+const VERSION='1.0.1',SYNC_ORIGIN='',canBrowser=typeof navigator!=='undefined'
 const hostedPages=()=>location.hostname?.endsWith('.github.io')
-const canSync=()=>canBrowser&&/^https?:$/.test(location.protocol)&&(!hostedPages()||SYNC_ORIGIN)
+const canSync=()=>canBrowser&&/^https?:$/.test(location.protocol)&&(!hostedPages()||SYNC_ORIGIN||typeof cloudEnabled!=='undefined'&&cloudEnabled)
 const apiURL=p=>SYNC_ORIGIN+p
-const roomLink=id=>new URL('./?view='+id,location.href).href
+const roomLink=id=>new URL('./watch.html?view='+id,location.href).href
 let localMusic,wake,lockBusy=false,storageWarned=false,upgrade,installApp
 function loadTunes(){
  if(location.protocol!=='file:'||window.tuneData)return Promise.resolve()
@@ -46,6 +46,8 @@ async function releasePanel(){
  '<p><button id="full">下载完整备份</button><button id="take">立即备份</button></p><label>合并对局<input id="merge" type="file" accept=".json"></label><p>支持原应用全量 JSON 或本应用备份。合并会跳过重复对局。</p><details><summary>最近删除 · '+(db.trash?.length||0)+'</summary><div id="bin"></div></details><details open><summary>本机快照 · 最近 10 份</summary><div id="copies">正在读取</div></details><p id="space"></p><p id="pwa"></p><footer><button id="closeSettings">完成</button></footer>'
  document.body.append(d);d.onclose=()=>d.remove();d.showModal()
  const q=k=>d.querySelector('#'+k)
+ item('pwa','记录人资源','下载或补齐',()=>{d.close();prepareHost(false)})
+ if(typeof cloudEnabled!=='undefined'&&cloudEnabled)item('pwa',store.cloudStatus||'历史记录','同步历史',()=>{d.close();syncArchive()})
  q('full').onclick=()=>exportSession(db)
  q('take').onclick=async()=>{const ok=await snapshotRealm('手动');d.close();if(ok)releasePanel();else tablePrompt('快照不可用，请下载完整备份',()=>exportSession(db))}
  q('light').onchange=e=>{store.awake=e.target.checked?'on':'off';updateDevice()}
@@ -78,6 +80,7 @@ async function releasePanel(){
  }catch{q('copies').textContent='本机快照不可用，请下载完整备份'}
 }
 async function updateDevice(){
+ syncClockAudio()
  if(!canBrowser||watch)return
  if(g?.stage==='night'&&location.protocol==='file:')loadTunes().catch(()=>{})
  if(!navigator.wakeLock)return

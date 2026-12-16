@@ -16,6 +16,7 @@ function beginSpeech(){
 function left(){let s=g.speech;return s.until?Math.max(0,Math.ceil((s.until-Date.now())/1000)):s.left}
 function clockText(v){return String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0')}
 function clockChange(type){
+ primeClock()
  let s=g.speech,v=left()
  if(type==='pause'){if(s.until){s.left=v;s.until=0}else s.until=Date.now()+1000*v}
  else if(type==='restart'){s.until=Date.now()+1000*s.seconds}
@@ -28,7 +29,7 @@ function clockUI(){
  return '<h2>'+(i?person(i):'全体')+' 发言</h2><p>'+s.order.filter(Boolean).map((v,k)=>'<span class="speaker '+(k<s.pos?'past':k===s.pos?'now':'')+'">'+chip(v)+(k<s.pos?'✓':'')+'</span>').join(' ')+'</p><div id="clock" style="--remain:'+(360*left()/s.seconds)+'deg">'+clockText(left())+'</div>'+timerBar(s)+cta(i&&s.pos<s.order.length-1?'下一位发言':'提前进入投票',"clockChange('next')")+(i?btn('结束所有发言',"clockChange('end')")+btn('调整队伍',"next('revise')"):'')+(i&&s.pos<s.order.length-1?'<p>计时结束后自动切换下一位</p>':'')
 }
 function tick(){
- if(!watch&&g?.stage==='speech'&&g.speech.until)clockCue(left())
+ if(!watch&&g?.stage==='speech'&&g.speech.until)syncClockAudio()
  if(page!=='play'){if(!watch&&g?.stage==='speech'&&g.speech.until&&left()===0)clockChange('next');return}
  if(el('elapsed'))el('elapsed').textContent=clockText(Math.floor(((g.end||Date.now())-g.date)/1000))
  if(g?.stage==='speech'&&el('clock')){let v=left();el('clock').textContent=clockText(v);el('clock').style.setProperty('--remain',(360*v/g.speech.seconds)+'deg');el('clock').classList.toggle('urgent',v<=10);if(!v&&g.speech.until)clockChange('next')}
@@ -106,23 +107,6 @@ function extrasForReport(h){
 
 
 
-let cuePlayer,cueKey=''
-const cueFiles={30:'3kirmp',10:'3xcag',3:'48fi',2:'48j5',1:'48f9'}
-function primeClock(){
- if(typeof Audio==='undefined')return
- cuePlayer??=new Audio()
- cuePlayer.src=NV_AU_SILENT
- cuePlayer.play().catch(()=>{})
-}
-function clockCue(v){
- if(!cueFiles[v]||typeof Audio==='undefined')return
- const key=g.speech.until+'-'+v
- if(key===cueKey)return
- cueKey=key
- cuePlayer??=new Audio()
- cuePlayer.src='voice/xiaoxiao/'+cueFiles[v]+'.mp3';cuePlayer.volume=.64;cuePlayer.preservesPitch=true;cuePlayer.playbackRate=v>3?.85:.93
- cuePlayer.play().catch(()=>{if(window.speechSynthesis)window.speechSynthesis.speak(new SpeechSynthesisUtterance(v+(v>=10?'秒':'')))})
-}
 function captainPanel(){
  const die='<svg class="rollDie" viewBox="0 0 48 48" aria-hidden="true"><path fill="#fff1cc" d="M24 2 45 13 24 25 3 13Z"/><path fill="#edbe75" d="M3 15 23 27V47L3 35Z"/><path fill="#ffdda4" d="M25 27 45 15V35L25 47Z"/><g fill="#743315">'+[[24,13],[9,24],[17,37],[31,37],[35,31],[39,25]].map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="2.4"/>').join('')+'</g></svg>'
  return '<div class="captainPanel"><div class="captainLegend">首任队长</div><div class="captainActions"><button class="captainChoice" onclick="pickCaptain()" aria-haspopup="dialog" aria-label="手选队长，当前 '+seatName(g.l)+'"><span class="seal">'+icon('crown')+g.l+'</span><span class="captainText" aria-live="polite"><b>'+esc(g.names[g.l-1])+'</b><small>手动选择　⌄</small></span></button><button class="castDie" onclick="captain(0)">'+die+'掷骰选队长</button></div></div>'

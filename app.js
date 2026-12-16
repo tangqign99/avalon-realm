@@ -14,7 +14,7 @@ const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll
 const btn=(t,f,on=false)=>'<button class="'+(on?'on':'')+'" onclick="'+f+'">'+t+'</button>',go=p=> "show('"+p+"')",cta=(t,f)=>'<big>'+btn(t,f)+'</big>',opt=(items,n)=>items.map((t,i)=>'<option value="'+i+'" '+(n===i?'selected':'')+'>'+t+'</option>').join('')
 const seats=()=>g.names.map((_,i)=>i+1),seatName=i=>i+' '+esc(g.names[i-1]),size=()=>[[2,3,2,3,3],[2,3,4,3,4],[2,3,3,4,4],[3,4,4,5,5]][Math.min(g.names.length-5,3)][g.r-1]
 function save(){db.game=g;persistRealm(db)}
-function show(p){stop();page=p;render()}
+function show(p){stop();page=p;render();if(p==='history'&&typeof cloudEnabled!=='undefined'&&cloudEnabled&&!g)syncArchive(true)}
 const read=id=>document.getElementById(id).value
 function startGame(){
  if(typeof document.getElementById('customTime')?.reportValidity==='function'&&!el('customTime').reportValidity())return
@@ -79,7 +79,7 @@ function archive(confirmed=false){
  let pool=[...g.good,...g.bad,...(g.neutral||[])]
  for(let role of g.roles.filter(Boolean)){if(['忠臣','爪牙'].includes(role)&&pool.includes(role))continue;if(!pool.includes(role))return tablePrompt('身份数量超出阵容');pool.splice(pool.indexOf(role),1)}
  for(let a of g.logs)if(a.f){let ids=(a.by||'').trim().split(/[ ,，]+/).map(Number);if(ids.length!==a.f||new Set(ids).size!==ids.length||ids.some(i=>!a.team.includes(i)))return tablePrompt('请检查'+roundTitle(a.r)+'失败票归属')}
- db.lastSetup={...defaults(g.names.length),count:g.names.length,roles:[...new Set([...g.good,...g.bad,...(g.neutral||[])].map(x=>allRoles.indexOf(x)).filter(i=>i>=0))],ids:g.player_ids.slice(),mode:g.mode,sword:g.sword,lady:!!g.lady,timing:g.timing,total:g.timing===1?g.seconds:240,per:g.timing===2?g.seconds:60};if(g.room)publish(true);delete g.key;delete g.room;db.history.unshift(g);g=null;db.undo=[];save();snapshotRealm('归档');show('victory')
+ db.lastSetup={...defaults(g.names.length),count:g.names.length,roles:[...new Set([...g.good,...g.bad,...(g.neutral||[])].map(x=>allRoles.indexOf(x)).filter(i=>i>=0))],ids:g.player_ids.slice(),mode:g.mode,sword:g.sword,lady:!!g.lady,timing:g.timing,total:g.timing===1?g.seconds:240,per:g.timing===2?g.seconds:60};if(g.room)publish(true);delete g.key;delete g.room;if(typeof cloudEnabled!=='undefined'&&cloudEnabled)g.awaitingSync=true;db.history.unshift(g);g=null;db.undo=[];save();snapshotRealm('归档');show('victory');if(typeof cloudEnabled!=='undefined'&&cloudEnabled)syncArchive(true)
 }
 function report(h,full=false){
  const done=h.logs.filter(a=>a.f!==null),wins=done.filter(a=>a.ok).length
@@ -101,7 +101,7 @@ function stats(){
  return [...m].map(([n,[games,known,wins,total,yes,rides]])=>'<article><h2>'+esc(n)+' · '+games+' 局</h2>胜场 '+wins+' / 已知身份 '+known+'<p>赞成 '+yes+' / '+total+' 次　执行任务 '+rides+' 次</p></article>').join('')||'尚未结算对局'
 }
 function render(rewinding=false){paint(rewinding);updateDevice()}function abandon(){tablePrompt('放弃当前未归档对局？',()=>{if(g?.room){store.removeItem('show-'+g.room);publish(true)}g=null;db.undo=[];save();show('home')})}
-const post=(id,key,body)=>fetch(apiURL('/room/'+id),{method:'POST',headers:{Authorization:key,'Content-Type':'application/json'},body,signal:AbortSignal.timeout(8000)}).then(r=>{if(!r.ok)throw Error();return r.text()})
+const post=(id,key,body)=>typeof cloudEnabled!=='undefined'&&cloudEnabled?cloudRpc('send',{secret:key,payload:JSON.parse(body)}):fetch(apiURL('/room/'+id),{method:'POST',headers:{Authorization:key,'Content-Type':'application/json'},body,signal:AbortSignal.timeout(8000)}).then(r=>{if(!r.ok)throw Error();return r.text()})
 let opening
 async function share(){
  if(!canSync()||!g||watch)return
@@ -128,7 +128,7 @@ function publish(closing=false){
  syncStatus('同步中')
  queue=queue.then(async()=>{if(await post(room,key,body)!=='ok')throw Error();if(g?.room===room)syncStatus('已同步')}).catch(()=>{if(g?.room===room)syncStatus('离线记录')})
 }
-async function poll(){try{const r=await fetch(apiURL('/room/'+watch),{cache:'no-store',signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error();const h=await r.json();if(page!=='watch'||document.getElementById('watchStatus')?.dataset.offline||JSON.stringify(h)!==JSON.stringify(g)){g=h;page='watch';render()}}catch{const status=document.getElementById('watchStatus');if(status){status.textContent='重连中';status.dataset.offline='1'}else root.textContent='暂时无法连接对局，正在重试'}finally{setTimeout(poll,2000)}}
+async function poll(){try{const r=typeof cloudEnabled!=='undefined'&&cloudEnabled?Response.json(await cloudRpc('view',{room:watch})):await fetch(apiURL('/room/'+watch),{cache:'no-store',signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error();const h=await r.json();if(!h)throw Error();if(page!=='watch'||document.getElementById('watchStatus')?.dataset.offline||JSON.stringify(h)!==JSON.stringify(g)){g=h;page='watch';render();if(new URLSearchParams(location.search).has('report')){history.replaceState(null,'','?view='+watch);poster(g)}}}catch{const status=document.getElementById('watchStatus');if(status){status.textContent='重连中';status.dataset.offline='1'}else root.textContent='暂时无法连接对局，正在重试'}finally{setTimeout(poll,2000)}}
 if(typeof setInterval==='function')setInterval(tick,300);if(watch)poll();else render()
 
 function missionSummary(a){

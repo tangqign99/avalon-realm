@@ -79,7 +79,7 @@ function validate(h){
  for(let v of [h.why,h.roles,h.checks?.map(c=>[c.r,c.from,c.to,c.claim]),h.lady,h.mode,h.factions,h.deck,h.good,h.logs,h.follow])if(/[<>&]/.test(JSON.stringify(v)))throw Error()
  return h
 }
-async function importData(file){
+async function importData(file,quiet=false){
  if(!file)return
  try{
  let d=JSON.parse((await file.text()).replace(/^\uFEFF/,''));if(!['avalon-export-v1','realm1'].includes(d.schema))throw Error()
@@ -106,7 +106,7 @@ async function importData(file){
   if(!uuid(h.game_id)||db.history.some(x=>x.game_id===h.game_id))h.game_id=registryId()
   bindSeats(h,reg)
  }
- snapshotRealm('导入前');store.realm=JSON.stringify(merged);db=merged;setupState=undefined;render();tablePrompt('新增 '+rows.length+' 局，重复时间已跳过')
+ snapshotRealm('导入前');store.realm=JSON.stringify(merged);db=merged;setupState=undefined;if(!quiet||page==='history')render();if(!quiet)tablePrompt('新增 '+rows.length+' 局，重复时间已跳过')
  }catch{tablePrompt('导入未完成，请检查备份格式和浏览器存储空间。')}
 }
 function replayPanel(h,i){

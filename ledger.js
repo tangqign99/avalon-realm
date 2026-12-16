@@ -16,12 +16,12 @@ function archiveQuery(n,t,q){
 }
 function archiveSource(){
  return games().map(h=>({
- day:new Date(h.date).toLocaleDateString("sv-SE"),lady:!!h.lady,sword:!!h.sword,shifts:h.mode?h.deck.slice(0,h.r).map(v=>v===true):[],cast:[...(h.good||[]),...(h.bad||[])].map(esc),index:db.history.indexOf(h),names:h.names.map(esc),roles:h.names.map((_,k)=>esc(h.roles?.[k]||'暂无记录')),
+ day:new Date(h.date).toLocaleDateString("sv-SE"),lady:!!h.lady,sword:!!h.sword,shifts:h.mode?(h.deck||[]).slice(0,h.r).map(v=>typeof v==='boolean'?v:null):[],cast:[...(h.good||[]),...(h.bad||[])].map(esc),index:db.history.indexOf(h),names:h.names.map(esc),roles:h.names.map((_,k)=>esc(h.roles?.[k]||'暂无记录')),
  sides:h.names.map((_,k)=>side(h,k)),date:h.date?esc(shortDate(h)):'暂无记录',
  duration:h.date&&h.end&&h.end>=h.date?Math.round((h.end-h.date)/60000)+' 分钟':'暂无记录',
  w:esc(h.w||''),why:esc(h.why||''),kill:h.kill,mode:h.mode,
  logs:h.logs.map(a=>({r:a.r,l:a.l,team:a.team,no:a.unknown?null:a.no,f:a.f,ok:a.ok,
- by:String(a.by||'').split(/[ ,，]+/).map(Number).filter(n=>a.team.includes(n)),holder:a.holder,target:a.target})),
+ by:String(a.by||'').split(/[ ,，]+/).map(Number).filter(n=>a.team.includes(n)),holder:a.holder,target:a.target,claim:swordClaims[a.claim]||''})),
  checks:(h.checks||[]).map(c=>({r:c.r,from:c.from,to:c.to,claim:['','正义方','邪恶方'][c.claim]||''}))
  }))
 }

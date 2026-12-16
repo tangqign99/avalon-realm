@@ -68,14 +68,14 @@ function turn(){
  if(g.stage==='kill')return assassinUI()
  return reveal()
 }
-function side(h,i){if(h.factions)return h.factions[i]||'';let role=h.roles[i];if(role==='混子')return h.follow&&h.roles[h.follow-1]!=='混子'?side(h,h.follow-1):'';if(!role)return '';let good=h.good.includes(role);if(role.includes('兰斯')&&manual(h)&&h.deck.slice(0,h.r).includes(null))return '';if(role.includes('兰斯')&&h.mode&&h.deck.slice(0,h.r).filter(Boolean).length%2)good=!good;return good?'正义':'邪恶'}
+function side(h,i){if(h.factions)return h.factions[i]||'';let role=h.roles[i];if(role==='混子')return h.follow&&h.roles[h.follow-1]!=='混子'?side(h,h.follow-1):'';if(!role)return '';let good=h.good.includes(role);if(role.includes('兰斯')&&manual(h)&&!h.roundEnd&&h.deck.slice(0,h.r).includes(null))return '';if(role.includes('兰斯')&&h.mode&&h.deck.slice(0,h.r).filter(Boolean).length%2)good=!good;return good?'正义':'邪恶'}
 function reveal(){
  let roles=['未揭晓',...new Set([...g.good,...g.bad,...(g.neutral||[])])]
  return Array.from({length:score()===3?g.r-1:g.r},(_,i)=>declarations(i+1)).join('')+'<h2>赛后补录 · 初始身份</h2>'+seats().map(i=>'<label>'+person(i)+'<select style="width:55%" onchange="assign('+(i-1)+',this.value)">'+opt(roles,Math.max(0,roles.indexOf(g.roles[i-1])))+'</select>'+side(g,i-1)+'</label><br>').join('')+followUI()+'<p>点选每张失败牌的提交者，归档后公开。</p>'+g.logs.map((a,i)=>a.f?failChips(a,i):'').join('')+cta('保存战报 · 结束本局','archive()')
 }
 function assign(i,v){g.roles[i]=['',...new Set([...g.good,...g.bad,...(g.neutral||[])])][v];refresh()}
 function archive(confirmed=false){
- if(manual(g)&&g.deck.slice(0,g.r).includes(null)&&!confirmed)return tablePrompt('存在待记录轮次，两位兰斯洛特的最终阵营将留空。仍要归档吗？',()=>archive(true))
+ if(manual(g)&&!g.roundEnd&&g.deck.slice(0,g.r).includes(null)&&!confirmed)return tablePrompt('存在待记录轮次，两位兰斯洛特的最终阵营将留空。仍要归档吗？',()=>archive(true))
  let pool=[...g.good,...g.bad,...(g.neutral||[])]
  for(let role of g.roles.filter(Boolean)){if(['忠臣','爪牙'].includes(role)&&pool.includes(role))continue;if(!pool.includes(role))return tablePrompt('身份数量超出阵容');pool.splice(pool.indexOf(role),1)}
  for(let a of g.logs)if(a.f){let ids=(a.by||'').trim().split(/[ ,，]+/).map(Number);if(ids.length!==a.f||new Set(ids).size!==ids.length||ids.some(i=>!a.team.includes(i)))return tablePrompt('请检查'+roundTitle(a.r)+'失败票归属')}
@@ -84,7 +84,7 @@ function archive(confirmed=false){
 function report(h,full=false){
  const done=h.logs.filter(a=>a.f!==null),wins=done.filter(a=>a.ok).length
  let html='<article><strong>'+dateLabel(h)+' · '+h.names.length+'人 '+(h.end?Math.round((h.end-h.date)/60000)+' 分钟':'')+'</strong><h2 class="pastScore">'+scoreCrest(true)+'<span class=blue>正义 '+wins+'</span>　·　<span class=red>'+ (done.length-wins)+' 邪恶</span>'+scoreCrest(false)+'</h2>'+(h.w?h.w+'方胜利 · '+h.why:roundTitle(h.afterRound?.r||h.r)+' · '+({prepare:'准备发言',speech:'发言',adjust:'调整',revise:'调整',draw:'兰斯洛特抽牌',lady:'湖中女神',team:'组队',vote:'投票',quest:'执行',kill:'刺杀',night:'夜间'})[h.stage])+(full?'':'<p>'+h.names.map((n,i)=>' '+(i+1)+' '+esc(n)+(full&&h.roles[i]?'〔'+h.roles[i]+' · '+side(h,i)+'〕':'')).join('　')+'</p>')
- if(h.mode&&h.stage!=='night')html+='<strong>兰斯洛特 · '+h.deck.map((v,i)=>i>=h.r&&h.mode!==3?'—':v?'阵营互换':v===false?'不变':'待记').join(' / ')+'</strong><p>'+(h.roundEnd?'每轮任务结束后生效，否决不抽牌。':'每轮开始生效，否决不重抽。')+''+(h.mode===3?'当前属于邪恶方的兰斯洛特必须出失败。':'')+'</p>'
+ if(h.mode&&h.stage!=='night')html+='<strong>兰斯洛特 · '+h.deck.map((v,i)=>i>=h.r&&h.mode!==3?'—':v?'阵营互换':v===false?'不变':h.roundEnd?'—':'待记').join(' / ')+'</strong><p>'+(h.roundEnd?'第二至第四轮验人后抽牌，否决不抽牌。':'每轮开始生效，否决不重抽。')+''+(h.mode===3?'当前属于邪恶方的兰斯洛特必须出失败。':'')+'</p>'
  if(h.team?.length&&['vote','quest','prepare','speech','adjust'].includes(h.stage))html+='♛ '+h.l+' → '+h.team.join(' ') +(h.holder?' ⚔ '+h.holder:'')+(h.stage==='quest'?' · '+(h.names.length-h.no.length)+' 赞成，反对 '+(h.no.join(' ')||'无'):'')
  html+=(h.events||[]).map(e=>'<p>'+roundTitle(esc(e.r))+' · '+esc(e.event)+'</p>').join('')+extrasForReport(h)+checks(h)+track(h)+'</article>'
  if(!h.logs.length)return html

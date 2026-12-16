@@ -3,7 +3,7 @@ const chip=i=>'<i class="seatNum">'+i+'</i>'
 const person=i=>chip(i)+esc(g.names[i-1])
 function roundBoundary(){
  const r=completed().length
- if(!r||r>=5||score()===3)return
+ if(r<2||r>=5||score()===3||g.stage!=='team')return
  const lake=g.lady&&r>=2&&g.stage==='team',cards=g.roundEnd
  if(!lake&&!cards)return
  g.afterRound={r,next:g.stage,cards}
@@ -29,7 +29,7 @@ function transferLake(){
 }
 function remainingCards(){
  const count=g.deck.filter(Boolean).length
- return [...Array(2-count).fill(true),...Array(5-g.deck.length+count).fill(false)]
+ return [...Array(2-count).fill(true),...Array(5-g.deck.filter(v=>v===false).length).fill(false)]
 }
 function cardsMoving(){return document.querySelector('.deal.shuffling .dealSlot:last-child')?.getAnimations?.().some(a=>a.playState==='running')}
 function spreadCards(){
@@ -54,7 +54,7 @@ function flipCard(i,manualValue){
 function confirmCard(){
  const p=g.pendingCard
  if(g.stage!=='draw'||typeof p?.value!=='boolean'||!remainingCards().includes(p.value))return
- checkpoint();g.deck.push(p.value);advanceBoundary()
+ checkpoint();g.deck[g.afterRound.r-1]=p.value;advanceBoundary()
 }
 function drawUI(){
  const p=g.pendingCard,remaining=remainingCards(),n=remaining.length

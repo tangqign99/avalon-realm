@@ -15,7 +15,7 @@ function legacyExport(h){
   const launchAttempts=rows.map(x=>({leader:label(x.l),team:x.team.map(label),votes:x.unknown?{}:Object.fromEntries(h.names.map((_,i)=>[label(i+1),x.no.includes(i+1)?'reject':'approve'])),approved:x.f!==null,ex:x.holder?{holder:x.holder-1,holderName:label(x.holder),used:!!x.target,target:x.target?x.target-1:null,targetName:x.target?label(x.target):''}:null}))
   return {round,size:[[2,3,4,3,4],[2,3,3,4,4],[3,4,4,5,5]][Math.min(h.names.length-6,2)][round],leader:a?label(a.l):'',team:a?.team.map(label)||[],votes:launchAttempts.at(-1)?.votes||{},result:a?.f!=null?(a.ok?'success':'fail'):rows.length>=5?'fail':null,failCount:a?.f||0,failVoters:String(a?.by||'').split(/[ ,，]+/).map(Number).filter(Boolean).map(label),launchFailures:rows.filter(x=>x.f===null).length,launchAttempts}
  })
- const original={_uuid:h.game_id,_tzMigrated:true,date:stamp(h.date).slice(0,10),startTime:stamp(h.date),endTime:h.end?stamp(h.end):'',identities,playerCount:h.names.length,winner:h.w==='正义'?'good':'evil',missions,currentRound:h.r-1,activeRoles:identities.map(i=>i.role),assassinTarget:h.kill?label(h.kill):null,assassinSuccess:!!h.kill&&h.w==='邪恶',lancelotEnabled:!!h.mode,lancelotFlips:flips,lancelotDrawResults:draws,lancelotFlipCount:draws.filter(Boolean).length,lancelotFlipRounds:draws.flatMap((x,i)=>x?[i]:[]),lancelotDrawRounds:draws.map((_,i)=>i),huntFollow:h.follow?h.follow-1:null,excaliburEnabled:!!h.sword,
+ const original={_uuid:h.game_id,_tzMigrated:true,date:stamp(h.date).slice(0,10),startTime:stamp(h.date),endTime:h.end?stamp(h.end):'',identities,playerCount:h.names.length,winner:h.w==='正义'?'good':'evil',missions,currentRound:h.r-1,activeRoles:identities.map(i=>i.role),assassinTarget:h.kill?label(h.kill):null,assassinSuccess:!!h.kill&&h.w==='邪恶',lancelotEnabled:!!h.mode,lancelotFlips:flips,lancelotDrawResults:draws,lancelotFlipCount:draws.filter(Boolean).length,lancelotFlipRounds:draws.flatMap((x,i)=>x?[i]:[]),lancelotDrawRounds:draws.flatMap((v,i)=>typeof v==='boolean'?[i]:[]),huntFollow:h.follow?h.follow-1:null,excaliburEnabled:!!h.sword,
  ladyCheckHistory:(h.checks||[]).filter(c=>c.to).map(c=>({round:c.r-1,holder:c.from-1,target:c.to-1,holderName:label(c.from),targetName:label(c.to),result:['','good','evil'][c.claim]||''})),
  excaliburHistory:h.logs.filter(a=>a.holder&&a.f!==null).map(a=>({round:a.r-1,leader:a.l-1,leaderName:label(a.l),team:a.team.map(label),holder:a.holder-1,holderName:label(a.holder),used:!!a.target,target:a.target?a.target-1:null,targetName:a.target?label(a.target):'',feedbackRecorded:!!a.claim}))}
  const compact={...legacyCodec.encode(original),_uuid:h.game_id}
@@ -27,6 +27,7 @@ function legacyImport(row){
  if(!['good','evil'].includes(h.winner)||!Array.isArray(h.identities)||h.identities.length!==h.playerCount||h.playerCount<5||h.playerCount>10)throw Error()
  const names=h.identities.map(p=>p.name),roles=h.identities.map(p=>({'红兰斯洛特':'兰斯洛特(红)','蓝兰斯洛特':'兰斯洛特(蓝)'})[p.role]||p.role||''),logs=[]
  const seat=s=>parseInt(s)||names.indexOf(s)+1
+ const idx=v=>typeof v==='number'?v+1:seat(v)
  const readTime=t=>t?Date.parse((t.includes('-')?'':h.date+'T')+t.replace(' ','T')+(/Z|[+-]\d\d:\d\d$/.test(t)?'':'+08:00')):NaN
  // V337's 11 undated starts used the original export index at local noon.
  const oldIndex={3:25,18:26,19:27,21:28,28:29,29:30,32:1,34:2,35:3,36:4,37:5}[row.id]
@@ -38,7 +39,7 @@ function legacyImport(row){
   for(const a of attempts){
    const votes=Object.entries(a.votes||{}),done=!!m.result&&a===attempts.at(-1)&&!(m.launchFailures>=5&&!a.approved)
    const l=seat(a.leader)||'?',team=(a.team||[]).map(seat)
-   logs.push({r,l,team,no:votes.filter(([,v])=>v==='reject').map(([k])=>seat(k)).sort((a,b)=>a-b),unknown:votes.length!==names.length,f:done?m.failCount??null:null,ok:!!done&&m.result==='success',by:done?(m.failVoters||[]).map(seat).join(' '):'',holder:a.ex?.holder!=null?a.ex.holder+1:undefined,target:a.ex?.target!=null?a.ex.target+1:a.ex?.used===false?0:undefined,claim:x.claims?.[logs.length]})
+   logs.push({r,l,team,no:votes.filter(([,v])=>v==='reject').map(([k])=>seat(k)).sort((a,b)=>a-b),unknown:votes.length!==names.length,f:done?m.failCount??null:null,ok:!!done&&m.result==='success',by:done?(m.failVoters||[]).map(seat).join(' '):'',holder:a.ex?.holder!=null?idx(a.ex.holder):undefined,target:a.ex?.target!=null?idx(a.ex.target):a.ex?.used===false?0:undefined,claim:x.claims?.[logs.length]})
   }
  }
  const factions=x.factions||roles.map((s,i)=>{
@@ -48,15 +49,20 @@ function legacyImport(row){
   return good!==!!h.lancelotFlips?.[i]?'正义':'邪恶'
  })
  if(h.huntFollow!=null&&roles.includes('混子'))factions[roles.indexOf('混子')]=factions[h.huntFollow]||''
- const checks=x.checks||(h.ladyCheckHistory||[]).map(a=>({r:a.round+1,from:a.holder+1,to:a.target+1,claim:a.result==='good'?1:a.result==='evil'?2:0}))
- return validate({cloudId:row.id,game_id:v?._uuid||raw?._uuid,names,roles,factions,date,dateOnly:h.startTime?'':h.date,end:x.end||readTime(h.endTime)||null,logs,checks,lady:checks.at(-1)?.to||0,sword:!!h.excaliburEnabled,mode:x.mode||(h.lancelotEnabled?1:0),deck:x.deck||h.lancelotDrawResults||[],w:h.winner==='good'?'正义':'邪恶',why:x.why||(h.assassinSuccess?'刺杀成功':'原版导入'),kill:h.assassinTarget?seat(h.assassinTarget):0,stage:'done',r:Math.max(1,...logs.map(a=>a.r))})
+ for(const s of h.excaliburHistory||[]){
+  const a=logs.find(a=>a.r===s.round+1&&a.f!==null)
+  if(a&&s.holder!=null){a.holder=idx(s.holder);a.target=s.used===false?0:s.target!=null?idx(s.target):undefined}
+ }
+ const draws=x.deck||Array.from({length:4},(_,i)=>h.lancelotDrawRounds?.includes(i)||h.lancelotFlipRounds?.includes(i)?(h.lancelotDrawResults?.[i]??(h.lancelotFlipRounds?.includes(i)?true:null)):null)
+ const checks=x.checks||(h.ladyCheckHistory||[]).map(a=>({r:a.round+1,from:idx(a.holder),to:idx(a.target),claim:a.result==='good'?1:a.result==='evil'?2:0}))
+ return validate({cloudId:row.id,game_id:v?._uuid||raw?._uuid,names,roles,factions,date,dateOnly:h.startTime?'':h.date,end:x.end||readTime(h.endTime)||null,logs,checks,lady:checks.at(-1)?.to||0,sword:!!h.excaliburEnabled,mode:x.mode||(h.lancelotEnabled||draws.some(v=>typeof v==='boolean')?1:0),deck:draws,w:h.winner==='good'?'正义':'邪恶',why:x.why||(h.assassinSuccess?'刺杀成功':'原版导入'),kill:h.assassinTarget?seat(h.assassinTarget):0,stage:'done',r:Math.max(1,...logs.map(a=>a.r))})
 }
 let syncing
 function syncArchive(quiet=false){
  if(typeof db==='undefined'||!cloudEnabled||watch||!navigator.onLine){if(!quiet)tablePrompt('请联网后重试');return}
  if(syncing)return syncing
  syncing=(async()=>{
-  let skipped=0,added=0
+  let skipped=0,added=0,enriched=false
   try{
    for(const h of db.history.filter(a=>a.awaitingSync))try{
     if(!await cloudRpc('append',legacyExport(h)))throw Error()
@@ -68,13 +74,25 @@ function syncArchive(quiet=false){
     if(!rows.length)break
     for(const row of rows)try{
      const h=legacyImport(row)
-     if(seen.has(h.game_id)||times.has(h.date))continue
+     if(seen.has(h.game_id)||times.has(h.date)){
+      const old=db.history.find(a=>a.date===h.date)
+      if(old&&!old.rites103&&(old.original||old.cloudId===row.id)&&old.logs.length===h.logs.length&&old.names.join()===h.names.join()){
+       old.rites103=true;enriched=true
+       if(!old.checks?.length||old.checks.some(c=>!Number.isInteger(c.from)||!Number.isInteger(c.to)))old.checks=h.checks
+       if(h.checks.length)old.lady=h.lady
+       if(h.mode&&(!old.mode||!old.deck?.length||(!old.roundEnd&&old.cloudId===row.id&&!row.game_data?.realmExtra))) {old.mode=h.mode;old.deck=h.deck}
+       if(h.sword)old.sword=true
+       old.logs.forEach((a,i)=>{const b=h.logs[i];if(b.holder&&a.r===b.r&&(!a.holder||!Number.isInteger(a.holder)||a.target==null)){a.holder=b.holder;a.target=b.target}})
+      }
+      continue
+     }
      if(h.game_id)seen.add(h.game_id)
      times.add(h.date);games.push(h)
     }catch{skipped++}
     offset+=rows.length
     if(rows.length<100)break
    }
+   if(enriched){save();if(page==='history'&&!g)render()}
    if(games.length&&!g){
     const before=db.history.length
     await importData(new Blob([JSON.stringify({schema:'realm1',games})]),true)
@@ -87,7 +105,7 @@ function syncArchive(quiet=false){
  return syncing
 }
 if(cloudEnabled&&typeof window!=='undefined'){
- const refreshHistory=()=>{if(typeof db!=='undefined'&&typeof g!=='undefined'&&!watch&&!g&&!location.hash.startsWith('#import='))syncArchive(true)}
+ const refreshHistory=()=>{if(typeof db!=='undefined'&&!watch&&!g&&!location.hash.startsWith('#import='))syncArchive(true)}
  window.addEventListener('load',refreshHistory)
  window.addEventListener('online',refreshHistory)
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshHistory()})

@@ -91,8 +91,9 @@ function swordLedger(h){
  return relicSection('sword','王者之剑',h.holder?chip(h.holder)+'持剑':rows.length+' 轮',rows.map(a=>ledgerLine(a.r,a.holder,a.target,a.target===0?'未使用':a.claim?['','称成功','称失败'][a.claim]:a.target?'已翻转':'待录入')).join(''))
 }
 function allegiancePanel(){
- const n=g.deck.length
- const tiles=Array.from({length:4},(_,i)=>{
+ const n=g.deck.filter(v=>typeof v==='boolean').length,offset=typeof g.deck[0]==='boolean'?0:1
+ const tiles=Array.from({length:4-offset},(_,k)=>{
+ const i=k+offset
  const v=g.deck[i],known=typeof v==='boolean'
  return '<button '+(!known||g.stage==='kill'||g.stage==='done'?'disabled':'onclick="editDraw('+i+')"')+'><span class="cardArt '+(!known?'back':v?'swap':'empty')+'"></span><small>'+roundTitle(i+1)+'</small><b>'+(!known?'—':v?'互换':'不变')+'</b></button>'
  }).join('')

@@ -3,14 +3,15 @@ function replay(g){
  game=g;names=g.names;seats=names.map((_,k)=>k+1);selected=1;events=[]
  g.logs.forEach((a,i)=>{events.push({a,i,phase:'组队'});if(g.logs[i-1]?.r!==a.r&&g.checks?.some(c=>c.r===a.r-1))events.push({a,i,phase:'声明'});events.push({a,i,phase:'表决'});if(a.holder&&a.f!==null)events.push({a,i,phase:'授剑'})
  if(a.f!==null)events.push({a,i,phase:'任务'})
- if(g.checks?.some(c=>c.r===a.r))events.push({a,i,phase:'验人'})})
+ if(a.f!==null&&g.checks?.some(c=>c.r===a.r))events.push({a,i,phase:'验人'})
+ if(a.f!==null&&typeof g.shifts[a.r-1]==='boolean')events.push({a,i,phase:'抽牌'})})
  const hit=g.w==='邪恶',killer=g.roles.indexOf('刺客')+1
  g.ending=g.kill&&!killer?'刺客暂无记录 · 目标 '+g.kill+'号':g.kill?(killer+'号 '+names[killer-1]+' → '+g.kill+'号 '+names[g.kill-1]+' · '+g.roles[g.kill-1]+' · '+(hit?'刺杀成功':'刺杀失败')):''
  if(g.kill&&g.logs.length)events.push({a:g.logs.at(-1),i:g.logs.length-1,phase:'刺杀'})
  $('detail').innerHTML=`<div class="row warActions"><div><button onclick="closeGame()">‹ 全部战役</button><button class="share" onclick="this.disabled=true;parent.shareArchive(game.index).finally(()=>this.disabled=false)">↗ 保存分享复盘</button></div><label>NO. ${g.id}　 /　${g.date}</label><b>${g.w}方胜利</b></div>
  <article class="roster"><div id="identities"></div></article>
  ${g.kill?verdict(killer,g.kill,hit):""}
- <div class="grid"><article class="map"><div class="row"><h3>圆桌战术图</h3><small>◆ 出征　·　点座位看表现</small></div><nav id="rounds"></nav><div id="arena"></div><div id="relics"></div><div id="personal"></div></article>
+ ${relicLog(g)}<div class="grid"><article class="map"><div class="row"><h3>圆桌战术图</h3><small>◆ 出征　·　点座位看表现</small></div><nav id="rounds"></nav><div id="arena"></div><div id="relics"></div><div id="personal"></div></article>
  <div class="stack"><article><div class="row"><h3>战役时间轴</h3><b id="index"></b></div><div id="now" aria-live="polite"></div>
  <input aria-label="回放进度" type="range" min="0" max="${events.length-1}" id="seek" oninput="jump(+this.value)">
  <div class="row"><button id="prev" onclick="jump(pos-1)">‹ 上一步</button><button id="play" onclick="play()">▶ 播放</button><button id="next" onclick="jump(pos+1)">下一步 ›</button></div></article>
@@ -46,14 +47,14 @@ function draw(){
  $('rounds').innerHTML=[1,2,3,4,5].map(r=>'<button '+(g.logs.some(b=>b.r===r)?'':'disabled')+' aria-pressed="'+(a.r===r)+'" onclick="jump(events.findLastIndex(e=>e.a.r==='+r+'&&e.phase!==&quot;刺杀&quot;))">'+title(r)+'</button>').join('')
  const pts=seats.map((_,k)=>[50+38*Math.sin(k*2*Math.PI/seats.length),50-38*Math.cos(k*2*Math.PI/seats.length)])
  $('arena').classList.toggle('crowded',seats.length>8);const pt=n=>pts[n-1].join(',')
- const lake=g.checks?.filter(c=>c.r<=a.r&&(c.r<a.r||phase==='验人')).at(-1)
+ const lake=g.checks?.filter(c=>c.r<=a.r&&(c.r<a.r||phase==='验人'||phase==='抽牌')).at(-1)
  const holder=phase==='刺杀'?null:lake?.to??g.checks?.[0]?.from
  const sword=['授剑','任务','验人'].includes(phase)?a.holder:null
  const icon=t=>'<img alt="'+(t==='lake'?'湖中女神':'王者之剑')+'" src="War-Archives/'+t+'.jpg">'
  const badge=n=>(n===a.l&&!killing?'<em>♛ 队长</em>':'')+(n===holder||n===sword?'<aside>'+(n===holder?icon('lake'):'')+(n===sword?icon('sword'):'')+'</aside>':'')
  const who=n=>n?n+'号 '+names[n-1]:missing
  const check=lake?who(lake.from)+' → '+who(lake.to)+' · '+(events.slice(0,pos+1).some(e=>e.phase==='声明'&&e.a.r===lake.r+1)?'声明'+(lake.claim||missing):'待声明'):who(holder)+' 持有'
- const blade=who(sword)+(a.target===0?' · 未使用':a.target?' → '+who(a.target):' · '+missing)
+ const blade=who(sword)+(a.target===0?' · 未使用':a.target?' → '+who(a.target):' · '+missing)+(a.claim?' · '+a.claim:'')
  $('relics').innerHTML=(holder?'<button class="lake" '+(!lake?'disabled':'onclick="jump(events.findIndex(e=>e.a.r==='+lake.r+'&&e.phase===&quot;验人&quot;))"')+'>'+icon('lake')+'<span>湖中女神<br>'+check+'</span></button>':'')+(sword?'<button class="sword" onclick="jump(events.findIndex(e=>e.i==='+i+'&&e.phase===&quot;授剑&quot;))">'+icon('sword')+'<span>王者之剑<br>'+blade+'</span></button>':'')
  const oldScore=$('arena').querySelector('strong')?.textContent
  const killing=phase==='刺杀'
@@ -63,7 +64,7 @@ function draw(){
  if(oldScore&&oldScore!==score.textContent&&!document.body.classList.contains('still')&&!matchMedia('(prefers-reduced-motion: reduce)').matches)score.animate([{opacity:.3,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:350})
  $('personal').innerHTML='<b>'+s+' '+names[s-1]+(s===g.me?' · 我':'')+'　'+(game.sides[s-1]?game.sides[s-1]+'方':missing)+'</b>　出征 '+g.done.filter(t=>t.team.includes(s)).length+' 次　赞成率 '+pct(votes.filter(t=>!t.no.includes(s)).length,votes.length)+'　带队 '+g.logs.filter(t=>t.l===s).length+' 次'
  $('index').textContent=(pos+1)+' / '+events.length;$('seek').value=pos;$('prev').disabled=!pos;$('next').disabled=pos===events.length-1
- $('now').innerHTML='<b>'+title(a.r)+' · '+phase+'</b>　'+(killing?g.ending:['验人','声明'].includes(phase)?check:phase==='授剑'?blade:phase==='任务'?(a.ok?'成功':'失败')+'　'+failNames(a):phase==='表决'?(a.no?(seats.length-a.no.length)+' 赞成 / '+a.no.length+' 反对':'暂无记录')+'　'+(a.f===null?'否决':'通过'):'♛ '+names[a.l-1]+'　队伍 '+a.team.join(' · '))
+ $('now').innerHTML='<b>'+title(a.r)+' · '+phase+'</b>　'+(killing?g.ending:phase==='抽牌'?(g.shifts[a.r-1]?'兰斯洛特 · 阵营互换':'兰斯洛特 · 阵营不变'):['验人','声明'].includes(phase)?check:phase==='授剑'?blade:phase==='任务'?(a.ok?'成功':'失败')+'　'+failNames(a):phase==='表决'?(a.no?(seats.length-a.no.length)+' 赞成 / '+a.no.length+' 反对':'暂无记录')+'　'+(a.f===null?'否决':'通过'):'♛ '+names[a.l-1]+'　队伍 '+a.team.join(' · '))
  const cells=[...document.querySelector('.heat').children],cols=g.logs.length+1
  cells.forEach((b,k)=>{b.classList.toggle('focus',k%cols===i+1);b.classList.toggle('muted',k%cols>i+1||k%cols===i+1&&['组队','声明'].includes(phase));b.classList.toggle('chosen',k===s*cols)})
  const el=cells[i+1],box=$('matrix');if(el.offsetLeft+el.offsetWidth>box.scrollLeft+box.clientWidth||el.offsetLeft<box.scrollLeft+62)box.scrollLeft=el.offsetLeft-70
@@ -159,4 +160,19 @@ function highlights(g){
  const idle=seatsOf(s=>!rides[s-1])
  if(g.done.length&&idle)put('未出征',idle)
  return '<h3>本局高光</h3>'+(notes.join('')||missing)
+}
+function relicLog(g){
+ const who=n=>Number.isInteger(n)&&g.names[n-1]?n+'号 '+g.names[n-1]:missing
+ const rows=[]
+ function add(r,kind,name,detail,phase,i){
+  const index=events.findIndex(e=>e.a.r===r&&e.phase===phase&&(i==null||e.i===i))
+  rows.push('<button '+(index<0?'disabled':'onclick="jump('+index+');document.getElementById(\'now\').scrollIntoView({block:\'center\'})"')+'><small>'+title(r)+'</small><img src="media/'+kind+'.webp" alt=""><span><b>'+name+'</b>'+detail+'</span></button>')
+ }
+ for(let r=1;r<=5;r++){
+  g.logs.forEach((a,i)=>{if(a.r===r&&a.holder)add(r,'sword','王者之剑',who(a.holder)+(a.f===null?' · 提案否决':a.target===0?' · 未使用':a.target?' → '+who(a.target)+(a.claim?' · '+a.claim:''):' · 对象暂无记录'),a.f===null?'表决':'授剑',i)})
+  for(const c of g.checks.filter(c=>c.r===r))add(r,'lake','湖中女神',who(c.from)+' → '+who(c.to)+' · '+(c.claim?'声明'+c.claim:'未声明'),'验人')
+  const v=g.shifts[r-1]
+  if(typeof v==='boolean')add(r,'shift','兰斯洛特',v?'阵营互换':'阵营不变','抽牌')
+ }
+ return rows.length?'<article class="archiveRites"><h3>特殊行动</h3><section>'+rows.join('')+'</section></article>':''
 }

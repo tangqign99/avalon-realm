@@ -102,7 +102,7 @@ function watchBoard(ui,h,focus=false){
   return '<button aria-pressed="'+(i===pos)+'" aria-label="'+roundTitle(x.r)+'第'+x.num+'次提案，队长'+esc(x.l)+'号，'+outcome+'" onclick="watchSelect('+i+')" class="watchCol '+(x.num===1?'start':'')+'"><b>'+esc(x.r)+'·'+x.num+'</b><em>'+icon('crown')+esc(x.l||'—')+'</em>'+cells+'<strong>'+(known?yes+':'+x.no.length:'—')+'</strong><small class="'+(x.pending?'':x.f===null?'vReject':x.ok?'vYes':'vNo')+'">'+outcome+'</small></button>'
  }).join('')
  const lake=(h.checks||[]).find(c=>c.r===r)
- const lakeInfo=lake?esc(lake.from)+' → '+esc(lake.to||'待选')+'　'+(['未声明','称正义','称邪恶'][lake.claim]||'未声明'):''
+ const lakeInfo=lake?esc(lake.from)+' → '+esc(lake.to||'待选')+'　'+(['待声明','称正义','称邪恶','拒绝声明'][lake.claim]||'未声明'):''
  const sword=a?.holder?esc(a.holder)+(a.f===null?' 持剑 · 否决':a.target===0?' 未使用':a.target?' → '+esc(a.target)+(a.claim?'　'+esc(swordClaims[a.claim]||''):'　未声明'):a.pending?' 持剑':' 持剑 · 待补录'):''
  const shift=h.mode&&typeof h.deck?.[r-1]==='boolean'?(h.deck[r-1]?'阵营互换':'阵营不变'):''
  const marks=(lakeInfo?'<span>'+iconPic('lake','湖中女神')+lakeInfo+'</span>':'')+(sword?'<span>'+iconPic('sword','王者之剑')+sword+'</span>':'')+(shift?'<span>'+iconPic('shift','兰斯洛特')+shift+'</span>':'')

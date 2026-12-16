@@ -16,7 +16,7 @@ function legacyExport(h){
   return {round,size:[[2,3,4,3,4],[2,3,3,4,4],[3,4,4,5,5]][Math.min(h.names.length-6,2)][round],leader:a?label(a.l):'',team:a?.team.map(label)||[],votes:launchAttempts.at(-1)?.votes||{},result:a?.f!=null?(a.ok?'success':'fail'):rows.length>=5?'fail':null,failCount:a?.f||0,failVoters:String(a?.by||'').split(/[ ,，]+/).map(Number).filter(Boolean).map(label),launchFailures:rows.filter(x=>x.f===null).length,launchAttempts}
  })
  const original={_uuid:h.game_id,_tzMigrated:true,date:stamp(h.date).slice(0,10),startTime:stamp(h.date),endTime:h.end?stamp(h.end):'',identities,playerCount:h.names.length,winner:h.w==='正义'?'good':'evil',missions,currentRound:h.r-1,activeRoles:identities.map(i=>i.role),assassinTarget:h.kill?label(h.kill):null,assassinSuccess:!!h.kill&&h.w==='邪恶',lancelotEnabled:!!h.mode,lancelotFlips:flips,lancelotDrawResults:draws,lancelotFlipCount:draws.filter(Boolean).length,lancelotFlipRounds:draws.flatMap((x,i)=>x?[i]:[]),lancelotDrawRounds:draws.flatMap((v,i)=>typeof v==='boolean'?[i]:[]),huntFollow:h.follow?h.follow-1:null,excaliburEnabled:!!h.sword,
- ladyCheckHistory:(h.checks||[]).filter(c=>c.to).map(c=>({round:c.r-1,holder:c.from-1,target:c.to-1,holderName:label(c.from),targetName:label(c.to),result:['','good','evil'][c.claim]||''})),
+ ladyCheckHistory:(h.checks||[]).filter(c=>c.to).map(c=>({round:c.r-1,holder:c.from-1,target:c.to-1,holderName:label(c.from),targetName:label(c.to),result:['','good','evil','skip'][c.claim]||''})),
  excaliburHistory:h.logs.filter(a=>a.holder&&a.f!==null).map(a=>({round:a.r-1,leader:a.l-1,leaderName:label(a.l),team:a.team.map(label),holder:a.holder-1,holderName:label(a.holder),used:!!a.target,target:a.target?a.target-1:null,targetName:a.target?label(a.target):'',feedbackRecorded:!!a.claim}))}
  const compact={...legacyCodec.encode(original),_uuid:h.game_id}
  original.realmExtra={date:h.date,end:h.end,why:h.why,mode:h.mode,checks:h.checks,deck:draws,claims:h.logs.map(a=>a.claim),factions:h.names.map((_,i)=>side(h,i))}
@@ -54,8 +54,9 @@ function legacyImport(row){
   if(a&&s.holder!=null){a.holder=idx(s.holder);a.target=s.used===false?0:s.target!=null?idx(s.target):undefined}
  }
  const draws=x.deck||Array.from({length:4},(_,i)=>h.lancelotDrawRounds?.includes(i)||h.lancelotFlipRounds?.includes(i)?(h.lancelotDrawResults?.[i]??(h.lancelotFlipRounds?.includes(i)?true:null)):null)
- const lakeOffset=h.ladyCheckHistory?.[0]?.round===1?1:0
- const checks=x.checks||(h.ladyCheckHistory||[]).map(a=>({r:a.round+lakeOffset,from:idx(a.holder),to:idx(a.target),claim:a.result==='good'?1:a.result==='evil'?2:0}))
+ const lakes=h.ladyCheckHistory?.length?h.ladyCheckHistory:raw?.ladyCheckHistory||[]
+ const lakeOffset=lakes[0]?.round===1?1:0
+ const checks=x.checks||lakes.map(a=>({r:a.round+lakeOffset,from:idx(a.holder),to:idx(a.target),claim:a.result==='good'?1:a.result==='evil'?2:a.result==='skip'?3:0}))
  return validate({cloudId:row.id,game_id:v?._uuid||raw?._uuid,names,roles,factions,date,dateOnly:h.startTime?'':h.date,end:x.end||readTime(h.endTime)||null,logs,checks,lady:checks.at(-1)?.to||0,sword:!!h.excaliburEnabled,mode:x.mode||(h.lancelotEnabled||draws.some(v=>typeof v==='boolean')?1:0),deck:draws,w:h.winner==='good'?'正义':'邪恶',why:x.why||(h.assassinSuccess?'刺杀成功':'原版导入'),kill:h.assassinTarget?seat(h.assassinTarget):0,stage:'done',r:Math.max(1,...logs.map(a=>a.r))})
 }
 let syncing
@@ -77,8 +78,16 @@ function syncArchive(quiet=false){
      const h=legacyImport(row)
      if(seen.has(h.game_id)||times.has(h.date)){
       const old=db.history.find(a=>a.date===h.date)
-      if(old&&old.cloudId===row.id&&!row.game_data?.realmExtra&&old.checks?.length===h.checks.length){
-       old.checks.forEach((c,i)=>{const b=h.checks[i];if(c.r===b.r+1&&c.from===b.from&&c.to===b.to){c.r=b.r;enriched=true}})
+      if(old&&h.checks.length&&(old.cloudId===row.id||old.original&&old.names.join()===h.names.join())){
+       old.checks??=[]
+       for(const b of h.checks){
+        const c=old.checks.find(t=>t.from===b.from&&t.to===b.to)
+        if(c){
+         if(c.r===b.r+1&&!row.game_data?.realmExtra){c.r=b.r;enriched=true}
+         if(!c.claim&&b.claim){c.claim=b.claim;enriched=true}
+        }else if(!old.checks.some(t=>t.r===b.r)){old.checks.push(b);enriched=true}
+       }
+       old.checks.sort((a,b)=>a.r-b.r)
       }
       if(old&&!old.rites103&&(old.original||old.cloudId===row.id)&&old.logs.length===h.logs.length&&old.names.join()===h.names.join()){
        old.rites103=true;enriched=true

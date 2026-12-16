@@ -134,7 +134,7 @@ async function paintReport(h,reveal){
  }
  for(const c of (h.checks||[]).filter(c=>c.r===r)){
  p.drawImage(sheets[3],49,y+3,31,47)
- label('湖中女神　'+c.from+' → '+(c.to||'待录入')+'　'+['未声明','称正义','称邪恶'][c.claim]+(c.note?'　'+c.note:''),105,y+26,21,navy,700,'left')
+ label('湖中女神　'+c.from+' → '+(c.to||'待录入')+'　'+['待声明','称正义','称邪恶','拒绝声明'][c.claim]+(c.note?'　'+c.note:''),105,y+26,21,navy,700,'left')
  y+=54
  }
  if(hasDraw(r)){

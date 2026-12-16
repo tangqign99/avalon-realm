@@ -163,7 +163,7 @@ function roundView(b,r){
  const result=last.f===null?'未发车':last.ok?'✓ 成功':'× 失败'
  const outcome='<strong class="'+(last.ok?'blue':'red')+'">'+result+(last.f?' · '+last.f+' 失败票':'')+'</strong>'
  const line=(img,from,to,label)=>'<div class="roundRelic">'+emblem(img)+'<span>'+chip(from)+(to?' → '+chip(to):'')+'</span><b>'+esc(label)+'</b></div>'
- const checks=(h.checks||[]).filter(c=>c.r===r).map(c=>line('lake',c.from,c.to,['未声明','称正义','称邪恶'][c.claim]||'未声明')+(c.note?'<p>'+esc(c.note)+'</p>':'')).join('')
+ const checks=(h.checks||[]).filter(c=>c.r===r).map(c=>line('lake',c.from,c.to,['待声明','称正义','称邪恶','拒绝声明'][c.claim]||'未声明')+(c.note?'<p>'+esc(c.note)+'</p>':'')).join('')
  const swap=h.mode&&typeof h.deck?.[r-1]==='boolean'?'<div class="roundRelic">'+emblem('shift')+'<span>兰斯洛特</span><b>'+(h.deck[r-1]?'阵营互换':'不变')+'</b></div>':''
  d.innerHTML='<div class="roundTop"><h2>'+roundTitle(r)+'</h2>'+outcome+'<button aria-label="关闭">×</button></div>'+
  rows.map((a,j)=>'<div class="roundAttempt"><div class="roundHeading"><small>#'+(j+1)+'</small><span>'+icon('crown')+chip(a.l)+' → '+a.team.map(chip).join('')+'</span><b>'+(a.unknown?'':(h.names.length-a.no.length)+' : '+a.no.length+'　')+(a.f===null?'否决':'发车')+'</b></div>'+

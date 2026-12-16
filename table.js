@@ -37,9 +37,9 @@ function swordChoices(lead){
 function statementCard(row,sword,r){
  const source=sword?row.holder:row.from,target=sword?row.target:row.to
  const list=sword?row.team.filter(n=>n!==source):seats().filter(n=>!g.checks.some(c=>c.r<=r&&c.from===n))
- const labels=sword?swordClaims:['未声明','称为正义方','称为邪恶方']
+ const labels=sword?swordClaims:['待声明','称为正义方','称为邪恶方','拒绝声明']
  if(row.confirmed)return '<button class="foldClaim" onclick="claimFold('+sword+','+r+',false)">'+emblem(sword?'sword':'lake')+chip(source)+' → '+chip(target)+'<b>'+labels[row.claim||0]+'</b>　✎</button>'
- return '<div class="statement"><h3>'+(sword?'<img src="media/sword.webp" alt=""> 王者之剑':emblem('lake')+' 湖中女神')+'</h3><b>'+person(source)+(sword?' 用剑对象':' 传给 '+(target?person(target):'待录入'))+'</b>'+(sword||!target||g.stage==='done'?'<div class="pills">'+list.map(n=>'<button aria-pressed="'+(n===target)+'" onclick="setRecipient('+sword+','+(n===target?0:n)+','+r+')">'+person(n)+'</button>').join('')+'</div>':'')+'<div class="pills claims">'+labels.map((v,k)=>'<button '+(!target?'disabled':'')+' aria-pressed="'+((row.claim||0)===k)+'" onclick="recordClaim('+sword+','+k+',false,'+r+');refresh()">'+v+'</button>').join('')+'</div>'+(!sword?'<input placeholder="公开声明备注（选填）" value="'+esc(row.note||'')+'" oninput="recordClaim(false,this.value,true,'+r+')">':'')+(target?btn('✓ 确认声明','claimFold('+sword+','+r+',true)',true):'')+'</div>'
+ return '<div class="statement"><h3>'+(sword?'<img src="media/sword.webp" alt=""> 王者之剑':emblem('lake')+' 湖中女神')+'</h3><b>'+person(source)+(sword?' 用剑对象':' 传给 '+(target?person(target):'待录入'))+'</b>'+(sword||!target||g.stage==='done'?'<div class="pills">'+list.map(n=>'<button aria-pressed="'+(n===target)+'" onclick="setRecipient('+sword+','+(n===target?0:n)+','+r+')">'+person(n)+'</button>').join('')+'</div>':'')+'<div class="pills claims">'+labels.map((v,k)=>!sword&&!k?'':'<button '+(!target?'disabled':'')+' aria-pressed="'+((row.claim||0)===k)+'" onclick="recordClaim('+sword+','+k+',false,'+r+');refresh()">'+v+'</button>').join('')+'</div>'+(!sword?'<input placeholder="公开声明备注（选填）" value="'+esc(row.note||'')+'" oninput="recordClaim(false,this.value,true,'+r+')">':'')+(target&&(sword||row.claim)?btn('✓ 确认声明','claimFold('+sword+','+r+',true)',true):'')+'</div>'
 }
 function editDraw(j){
  if(g.pendingCard)return tablePrompt('请先确认当前抽牌结果')
@@ -83,7 +83,7 @@ function ledgerLine(r,from,to,text,tone=''){
 }
 function lakeLedger(h){
  if(!h.lady)return ''
- return relicSection('lake','湖中女神',chip(h.lady)+'持有',(h.checks||[]).map(c=>ledgerLine(c.r,c.from,c.to,['未声明','称正义','称邪恶'][c.claim]||'未声明',['','blue','red'][c.claim]||'')+(c.note?'<small>'+esc(c.note)+'</small>':'')).join(''))
+ return relicSection('lake','湖中女神',chip(h.lady)+'持有',(h.checks||[]).map(c=>ledgerLine(c.r,c.from,c.to,['待声明','称正义','称邪恶','拒绝声明'][c.claim]||'未声明',['','blue','red'][c.claim]||'')+(c.note?'<small>'+esc(c.note)+'</small>':'')).join(''))
 }
 function swordLedger(h){
  const rows=h.logs.filter(a=>a.holder&&a.f!==null)

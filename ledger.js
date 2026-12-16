@@ -22,7 +22,7 @@ function archiveSource(){
  w:esc(h.w||''),why:esc(h.why||''),kill:h.kill,mode:h.mode,
  logs:h.logs.map(a=>({r:a.r,l:a.l,team:a.team,no:a.unknown?null:a.no,f:a.f,ok:a.ok,
  by:String(a.by||'').split(/[ ,，]+/).map(Number).filter(n=>a.team.includes(n)),holder:a.holder,target:a.target,claim:swordClaims[a.claim]||''})),
- checks:(h.checks||[]).map(c=>({r:c.r,from:c.from,to:c.to,claim:['','正义方','邪恶方'][c.claim]||''}))
+ checks:(h.checks||[]).map(c=>({r:c.r,from:c.from,to:c.to,claim:['','正义方','邪恶方','拒绝声明'][c.claim]||''}))
  }))
 }
 function archiveTools(i){

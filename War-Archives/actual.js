@@ -54,7 +54,8 @@ function draw(){
  const icon=t=>'<img alt="'+(t==='lake'?'湖中女神':'王者之剑')+'" src="War-Archives/'+t+'.jpg">'
  const badge=n=>(n===a.l&&!killing?'<em>♛ 队长</em>':'')+(n===holder||n===sword?'<aside>'+(n===holder?icon('lake'):'')+(n===sword?icon('sword'):'')+'</aside>':'')
  const who=n=>n?n+'号 '+names[n-1]:missing
- const check=lake?who(lake.from)+' → '+who(lake.to)+' · '+(events.slice(0,pos+1).some(e=>e.phase==='声明'&&e.a.r===lake.r+1)?'声明'+(lake.claim||missing):'待声明'):who(holder)+' 持有'
+ const statement=c=>c.claim==='拒绝声明'?c.claim:c.claim?'声明'+c.claim:missing
+ const check=lake?who(lake.from)+' → '+who(lake.to)+' · '+statement(lake):who(holder)+' 持有'
  const blade=who(sword)+(a.target===0?' · 未使用':a.target?' → '+who(a.target):' · '+missing)+(a.claim?' · '+a.claim:'')
  $('relics').innerHTML=(holder?'<button class="lake" '+(!lake?'disabled':'onclick="jump(events.findIndex(e=>e.a.r==='+lake.r+'&&e.phase===&quot;验人&quot;))"')+'>'+icon('lake')+'<span>湖中女神<br>'+check+'</span></button>':'')+(sword?'<button class="sword" onclick="jump(events.findIndex(e=>e.i==='+i+'&&e.phase===&quot;授剑&quot;))">'+icon('sword')+'<span>王者之剑<br>'+blade+'</span></button>':'')
  const oldScore=$('arena').querySelector('strong')?.textContent
@@ -177,7 +178,12 @@ function proposalActions(g,a,i){
  }
  if(a.f!==null){
   const c=g.checks.find(c=>c.r===a.r)
-  if(c)add('lake','湖中女神','验人',c.from+'→'+c.to,who(c.from)+' → '+who(c.to)+' · '+(c.claim?'声明'+c.claim:'未声明'))
+  if(c){
+   const refused=c.claim==='拒绝声明'
+   const label=refused?'拒绝声明':c.claim?'声明'+c.claim:missing
+   const tone=refused?'refused':c.claim==='正义方'?'just':c.claim==='邪恶方'?'evil':''
+   add('lake','湖中女神','验人',c.from+'→'+c.to+'<small class="lakeVerdict '+tone+'">'+(c.claim||missing)+'</small>',who(c.from)+' → '+who(c.to)+' · '+label)
+  }
   const v=g.shifts[a.r-1]
   if(typeof v==='boolean')add('shift','兰斯洛特','抽牌',v?'互换':'不变',v?'阵营互换':'阵营不变')
  }

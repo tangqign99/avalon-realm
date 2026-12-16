@@ -107,3 +107,4 @@ button.share:hover{color:white;filter:brightness(1.15)}
 #proposalDetail .inlineRite{display:grid;grid-template-columns:30px auto 1fr;align-items:center;text-align:left;width:100%;gap:9px;padding:8px;margin:4px 0;background:transparent;color:var(--ink);white-space:normal;line-height:1.55;font-size:14px;letter-spacing:0}
 #proposalDetail .inlineRite[aria-pressed=true]{border-color:var(--gold);background:#b9894814}
 .inlineRite img{width:30px;height:34px;object-fit:contain}.inlineRite b{color:var(--gold);font-size:13px}
+.heat .lakeVerdict{display:block;font-size:11px;line-height:1.65;letter-spacing:0;color:var(--muted)}.heat .lakeVerdict.just{color:var(--blue)}.heat .lakeVerdict.evil{color:var(--red)}.heat .lakeVerdict.refused{color:var(--gold)}.heat:has(.lakeVerdict){grid-template-columns:74px repeat(var(--n),minmax(56px,1fr))}

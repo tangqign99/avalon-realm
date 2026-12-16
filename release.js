@@ -1,0 +1,138 @@
+const VERSION='1.0.0',SYNC_ORIGIN='',canBrowser=typeof navigator!=='undefined'
+const hostedPages=()=>location.hostname?.endsWith('.github.io')
+const canSync=()=>canBrowser&&/^https?:$/.test(location.protocol)&&(!hostedPages()||SYNC_ORIGIN)
+const apiURL=p=>SYNC_ORIGIN+p
+const roomLink=id=>new URL('./?view='+id,location.href).href
+let localMusic,wake,lockBusy=false,storageWarned=false,upgrade,installApp
+function loadTunes(){
+ if(location.protocol!=='file:'||window.tuneData)return Promise.resolve()
+ return localMusic??=new Promise((ok,no)=>{const s=document.createElement('script');s.onload=ok;s.onerror=()=>{localMusic=null;no()};s.src='music-data.js';document.head.append(s)})
+}
+function persistRealm(data){
+ try{store.realm=JSON.stringify(data);storageWarned=false}
+ catch{
+  snapshotRealm('空间不足')
+  if(!storageWarned){storageWarned=true;tablePrompt('浏览器空间不足，最新进度未写入本地存储。请立即下载完整备份。',()=>exportSession(db))}
+ }
+}
+function exportSession(data){
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([JSON.stringify({schema:'realm1',games:data.history,registry:data.registry,parties:data.parties,pool:data.pool,session:data})],{type:'application/json'}))
+ a.download='Avalon-'+data.history.length+'局-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
+let vault
+function storageVault(){
+ return vault??=new Promise((ok,no)=>{
+  const req=indexedDB.open('AvalonRealmCopies',1)
+  req.onupgradeneeded=()=>req.result.createObjectStore('copies',{keyPath:'id',autoIncrement:true})
+  req.onsuccess=()=>ok(req.result);req.onerror=()=>no(req.error)
+ })
+}
+async function snapshotRealm(reason){
+ if(!canBrowser||watch)return
+ try{
+  const json=JSON.stringify(db),v=await storageVault(),tx=v.transaction('copies','readwrite'),s=tx.objectStore('copies')
+  s.add({at:Date.now(),reason,json,count:JSON.parse(json).history.length})
+  const req=s.getAllKeys()
+  req.onsuccess=()=>req.result.slice(0,-10).forEach(id=>s.delete(id))
+  await new Promise((ok,no)=>{tx.oncomplete=ok;tx.onabort=no})
+  return true
+ }catch{if(typeof console!=='undefined')console.warn('本机快照不可用');return false}
+}
+async function releasePanel(){
+ const d=document.createElement('dialog');d.className='releasePanel'
+ d.innerHTML='<h2>备份与设置</h2><small>本机 '+db.history.length+' 局 · v'+VERSION+'</small><p><label>对局屏幕常亮<input type="checkbox" id="light" '+(store.awake==='off'?'':'checked')+' '+(navigator.wakeLock?'':'disabled')+'></label></p>'+
+ (!navigator.wakeLock?'<small>此环境不支持屏幕常亮</small>':'')+
+ '<p><button id="full">下载完整备份</button><button id="take">立即备份</button></p><label>合并对局<input id="merge" type="file" accept=".json"></label><p>支持原应用全量 JSON 或本应用备份。合并会跳过重复对局。</p><details><summary>最近删除 · '+(db.trash?.length||0)+'</summary><div id="bin"></div></details><details open><summary>本机快照 · 最近 10 份</summary><div id="copies">正在读取</div></details><p id="space"></p><p id="pwa"></p><footer><button id="closeSettings">完成</button></footer>'
+ document.body.append(d);d.onclose=()=>d.remove();d.showModal()
+ const q=k=>d.querySelector('#'+k)
+ q('full').onclick=()=>exportSession(db)
+ q('take').onclick=async()=>{const ok=await snapshotRealm('手动');d.close();if(ok)releasePanel();else tablePrompt('快照不可用，请下载完整备份',()=>exportSession(db))}
+ q('light').onchange=e=>{store.awake=e.target.checked?'on':'off';updateDevice()}
+ q('merge').onchange=e=>{const f=e.target.files[0];if(f){d.close();importData(f)}}
+ q('closeSettings').onclick=()=>d.close()
+ function item(where,text,label,click){
+  const row=document.createElement('p'),b=document.createElement('button')
+  row.textContent=text+' ';b.textContent=label;b.onclick=click;row.append(b);q(where).append(row)
+ }
+ for(const h of db.trash||[])item('bin',dateLabel(h),'恢复',()=>{
+  if(db.history.some(x=>x.game_id===h.game_id))return tablePrompt('这局已在档案中')
+  db.trash=db.trash.filter(x=>x!==h);db.history.push(h);db.history.sort((x,y)=>y.date-x.date);save();d.close();render();releasePanel()
+ })
+ if(installApp)item('pwa','桌面应用','安装',()=>installApp?.prompt())
+ else q('pwa').textContent=location.protocol==='file:'?'在线版支持添加到主屏幕':'可在浏览器菜单选择安装或添加到主屏幕。'
+ if(upgrade&&!g)item('pwa','发现新版','立即更新',()=>upgrade.postMessage('activate'))
+ if(navigator.storage?.estimate)navigator.storage.estimate().then(x=>{q('space').textContent='浏览器存储已用 '+Math.ceil(x.usage/1048576)+' MB · 快照仅保存在本机'})
+ try{
+  const v=await storageVault(),req=v.transaction('copies').objectStore('copies').getAll()
+  req.onsuccess=()=>{
+   q('copies').textContent=req.result.length?'':'暂无记录'
+   for(const x of req.result.reverse())item('copies',new Date(x.at).toLocaleString()+' · '+x.reason+' · '+x.count+' 局','恢复',()=>{
+    if(g)return tablePrompt('请先结束当前对局')
+    tablePrompt('将替换本机当前档案，恢复前会自动备份。继续吗？',async()=>{
+     if(!await snapshotRealm('恢复前'))return tablePrompt('恢复前备份失败，未替换')
+     try{const copy=JSON.parse(x.json);if(copy.game){delete copy.game.room;delete copy.game.key}store.realm=JSON.stringify(copy);location.reload()}catch{tablePrompt('恢复失败，请检查存储空间')}
+    })
+   })
+  }
+ }catch{q('copies').textContent='本机快照不可用，请下载完整备份'}
+}
+async function updateDevice(){
+ if(!canBrowser||watch)return
+ if(g?.stage==='night'&&location.protocol==='file:')loadTunes().catch(()=>{})
+ if(!navigator.wakeLock)return
+ const needed=g&&g.stage!=='done'&&store.awake!=='off'&&!document.hidden
+ if(!needed){wake?.release().catch(()=>{});wake=null;return}
+ if(wake&&!wake.released||lockBusy)return
+ lockBusy=true
+ try{wake=await navigator.wakeLock.request('screen')}catch{}finally{lockBusy=false}
+}
+async function invite(){
+ if(!canSync())return tablePrompt('当前站点尚未连接同步服务。局域网使用请通过电脑的局域网地址打开。')
+ if(!g.room)await share()
+ if(!g?.room)return
+ const url=roomLink(g.room)
+ if(!window.qrcode)await new Promise(ok=>{const s=document.createElement('script');s.src='qrcode.js';s.onload=s.onerror=ok;document.head.append(s)})
+ const d=document.createElement('dialog');d.className='invite'
+ let svg=''
+ if(window.qrcode){const qr=qrcode(0,'M');qr.addData(url);qr.make();svg=qr.createSvgTag(5,18)}
+ d.innerHTML='<h2>扫码加入 · '+g.room.slice(0,6).toUpperCase()+'</h2>'+svg+'<p>同桌只读 · 无需登录</p><input readonly><footer><button>复制链接</button><button>完成</button></footer>'
+ document.body.append(d);d.onclose=()=>d.remove();d.showModal()
+ const input=d.querySelector('input');input.value=url;input.onclick=()=>input.select()
+ const [copy,close]=d.querySelectorAll('button');close.onclick=()=>d.close()
+ copy.onclick=async()=>{input.select();try{await navigator.clipboard.writeText(url);copy.textContent='已复制'}catch{if(document.execCommand('copy'))copy.textContent='已复制';else copy.textContent='请长按复制'}}
+}
+function connectTable(){
+ if(!canSync()||watch||!g||g.stage==='done')return
+ if(g.room)publish();else share()
+}
+if(canBrowser){
+ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installApp=e})
+ document.addEventListener('visibilitychange',()=>{updateDevice();if(!document.hidden)connectTable()})
+ window.addEventListener('online',connectTable)
+ window.addEventListener('load',()=>{
+  connectTable()
+  if(!watch&&location.hash.startsWith('#import='))receiveArchive()
+  if(!watch&&db.history.length&&!store.copiedV1)snapshotRealm('首次启动').then(ok=>{if(ok)store.copiedV1='yes'})
+  if('serviceWorker' in navigator&&location.protocol!=='file:'){
+   const controlled=!!navigator.serviceWorker.controller
+   navigator.serviceWorker.register('./sw.js').then(reg=>{
+    function notify(sw){upgrade=sw;if(!watch&&!g&&sw)tablePrompt('新版已就绪，立即更新？',()=>sw.postMessage('activate'))}
+    if(reg.waiting)notify(reg.waiting)
+    reg.onupdatefound=()=>{const sw=reg.installing;if(sw)sw.onstatechange=()=>{if(sw.state==='installed'&&controlled)notify(sw)}}
+   }).catch(()=>{})
+   navigator.serviceWorker.oncontrollerchange=()=>{if(controlled&&!g)location.reload()}
+  }
+ })
+}
+async function receiveArchive(){
+ const input=location.hash.slice(8)
+ history.replaceState(null,'',location.pathname+location.search)
+ try{
+  const zip=Uint8Array.from(atob(input),c=>c.charCodeAt(0))
+  const text=await new Response(new Blob([zip]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
+  const data=JSON.parse(text)
+  if(data.schema!=='realm1'||!Array.isArray(data.games))throw Error()
+  tablePrompt('从本机备份合并 '+data.games.length+' 局？已有记录会保留，重复对局会跳过。',()=>importData(new Blob([text])))
+ }catch{tablePrompt('自动迁移不可用，请从备份与设置中选择历史 JSON 合并。')}
+}

@@ -72,15 +72,15 @@ function syncArchive(quiet=false){
     if(!await cloudRpc('append',legacyExport(h.revisions?.length?{...h,...h.revisions[0].before}:h)))throw Error()
     delete h.awaitingSync;save()
    }catch{break}
-   const known=[...db.history,...(db.trash||[])],seen=new Set(known.map(h=>h.game_id).filter(Boolean)),times=new Set(known.map(h=>h.date)),games=[]
+   const known=[...db.history,...(db.trash||[])],seen=new Set(known.map(h=>h.game_id).filter(Boolean)),times=new Set(known.flatMap(h=>[h.date,h.revisions?.[0]?.before?.date])),games=[]
    let cursor=forceRead?0:db.cloudCursor
    for(let offset=0;;){
     const rows=await cloudRequest('game_records?select=id,game_data,game_data_v2,created_at&order=id.asc&limit=100&id=gt.'+cursor)
     if(!rows.length)break
     for(const row of rows)try{
      const h=legacyImport(row)
-     if(seen.has(h.game_id)||times.has(h.date)){
-      const old=db.history.find(a=>a.date===h.date||h.game_id&&a.game_id===h.game_id)
+     if(seen.has(h.game_id)||times.has(h.date)||known.some(a=>a.cloudId===row.id)){
+      const old=db.history.find(a=>a.cloudId===row.id||h.game_id&&a.game_id===h.game_id)||db.history.find(a=>!a.cloudId&&(a.date===h.date||a.revisions?.[0]?.before?.date===h.date))
       if(old&&!old.cloudId){old.cloudId=row.id;enriched=true}
       if(old?.revisions?.length)continue
       const prior=old?revisionState(old):null

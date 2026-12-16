@@ -83,7 +83,7 @@ async function importData(file,quiet=false){
  if(!file)return
  try{
  let d=JSON.parse((await file.text()).replace(/^\uFEFF/,''));if(!['avalon-export-v1','realm1'].includes(d.schema))throw Error()
- let ids=new Set(db.history.map(h=>h.date)),rows=d.games.map(h=>validate(d.schema==='realm1'?h:convert(h))).filter(h=>{if(ids.has(h.date)||db.history.some(x=>x.original&&h.original&&x.original.date===h.original.date&&x.original.index===h.original.index&&x.original.startTime===h.original.startTime))return false;ids.add(h.date);return true})
+ let ids=new Set(db.history.flatMap(h=>[h.date,h.revisions?.[0]?.before?.date])),rows=d.games.map(h=>validate(d.schema==='realm1'?h:convert(h))).filter(h=>{if(ids.has(h.date)||db.history.some(x=>h.game_id&&x.game_id===h.game_id||h.cloudId&&x.cloudId===h.cloudId||x.original&&h.original&&x.original.date===h.original.date&&x.original.index===h.original.index&&x.original.startTime===h.original.startTime))return false;ids.add(h.date);return true})
  const merged={...db,history:[...db.history,...rows].sort((a,b)=>b.date-a.date),pool:[...new Set([...poolList(),...(d.pool||[]).filter(n=>typeof n==='string')])]}
  if(Array.isArray(d.parties)){
   merged.parties=[...(db.parties||[])]
@@ -118,41 +118,6 @@ function frameHTML(h,n){
  return '<article>'+roundTitle(a.r)+'　♛ '+a.l+' → '+a.team.join(' · ')+'<p>'+(a.unknown?'原版未收录逐人票型':h.names.map((x,i)=>'<span class="'+(a.no.includes(i+1)?'red':'blue')+'">'+esc(x)+(a.no.includes(i+1)?' ×':' ✓')+'</span>').join('　'))+'</p>'+(a.f===null?'否决':a.ok?'成功':'失败')+missionSummary(a)+'</article>'
 }
 function frame(i,n){el('frame'+i).innerHTML=frameHTML(db.history[i],+n)}
-function editRecord(i){
- let h=db.history[i],dlg=document.createElement('dialog')
- dlg.innerHTML='<h2>纠正战报</h2><select id="winner">'+opt(['正义','邪恶'],h.w==='邪恶'?1:0)+'</select>'+h.names.map((n,j)=>'<label>'+(j+1)+'<input id="nickname'+j+'" value="'+esc(n)+'"></label>').join('')+h.logs.map((a,j)=>a.unknown?'':'<label>'+roundTitle(a.r)+' · '+a.l+'号组队　反对座号<input id="nay'+j+'" value="'+a.no.join(' ')+'"></label>').join('')+h.logs.map((a,j)=>a.f?'<label>'+roundTitle(a.r)+' · '+a.f+' 张失败牌 · 提交座号<input id="submitters'+j+'" placeholder="暂无记录，多个座号用空格分隔" value="'+esc(a.by||'')+'"></label>':'').join('')+'<p>修改票型须保留实际发车结果。</p><footer><button>确认保存</button><button>取消</button></footer>'
- document.body.append(dlg);dlg.onclose=()=>dlg.remove()
- let [yes,no]=dlg.querySelectorAll('button');no.onclick=()=>dlg.close()
- yes.onclick=()=>{
- let names=h.names.map((_,j)=>read('nickname'+j).trim())
- if(names.some(n=>!n)||new Set(names).size!==names.length)return tablePrompt('昵称重复或空白')
- let logs=structuredClone(h.logs)
- for(let [j,a] of logs.entries()){
- if(a.f){
- const ids=read('submitters'+j).trim().split(/[ ,，]+/).filter(Boolean).map(Number)
- if((ids.length||a.by)&&(ids.length!==a.f||new Set(ids).size!==ids.length||ids.some(n=>!a.team.includes(n))))return tablePrompt(roundTitle(a.r)+'请填写对应数量的出征座号')
- a.by=ids.join(' ')
- }
- if(a.unknown)continue
- let nay=read('nay'+j).trim().split(/[ ,，]+/).filter(Boolean).map(Number)
- if(new Set(nay).size!==nay.length||nay.some(n=>!Number.isInteger(n)||n<1||n>names.length)||(nay.length*2>=names.length)!==(a.f===null))return tablePrompt('请检查反对座号与发车结果')
- a.no=nay
- }
- let w=+read('winner')?'邪恶':'正义'
- const ids=h.player_ids.slice()
- for(let k=0;k<names.length;k++)if(names[k]!==h.names[k]){
- const hits=db.registry.players.filter(p=>!p.merged_into&&(p.name===names[k]||regLabel(p)===names[k]))
- if(hits.length>1)return tablePrompt('重名玩家请使用名册中的昵称·ID前六位')
- ids[k]=hits[0]?.player_id||null
- }
- if(new Set(ids.filter(Boolean).map(id=>rootPlayer(id))).size!==ids.filter(Boolean).length)return tablePrompt('同一玩家不能重复入座')
- const player_ids=ids.map((id,k)=>id||registerName(names[k]).player_id)
- if(applyRevision(h,{...h,player_ids,names,logs,why:w===h.w?h.why:'赛后修正',w},'纠正记录'))dlg.close()
- }
- dlg.showModal()
-}
-
-
 function removeMatch(i){
  const h=db.history[i],d=document.createElement('dialog')
  d.innerHTML='<h2>删除这局记录？</h2><p>'+esc(dateLabel(h))+'　'+h.names.length+'人 · '+esc(h.w)+'方胜</p><p>'+h.names.map(esc).join('、')+'</p><p>仅删除本机记录，玩家统计会重新计算。可在最近删除中恢复。</p><footer><button autofocus>取消</button><button class="danger">确认删除</button></footer>'

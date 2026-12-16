@@ -8,7 +8,7 @@ function replay(g){
  const hit=g.w==='邪恶',killer=g.roles.indexOf('刺客')+1
  g.ending=g.kill&&!killer?'刺客暂无记录 · 目标 '+g.kill+'号':g.kill?(killer+'号 '+names[killer-1]+' → '+g.kill+'号 '+names[g.kill-1]+' · '+g.roles[g.kill-1]+' · '+(hit?'刺杀成功':'刺杀失败')):''
  if(g.kill&&g.logs.length)events.push({a:g.logs.at(-1),i:g.logs.length-1,phase:'刺杀'})
- $('detail').innerHTML=`<div class="row warActions"><div><button onclick="closeGame()">‹ 全部战役</button><button onclick="parent.editActions(game.index)">补录行动</button><button onclick="parent.versionsFor(game.index)">历史版本</button><button class="share" onclick="this.disabled=true;parent.shareArchive(game.index).finally(()=>this.disabled=false)">↗ 保存分享复盘</button></div><label>NO. ${g.id}　 /　${g.date}</label><b>${g.w}方胜利</b></div>
+ $('detail').innerHTML=`<div class="row warActions"><div><button onclick="closeGame()">‹ 全部战役</button><button onclick="parent.editRecord(game.index)">纠正记录</button><button onclick="parent.editActions(game.index)">补录行动</button><button onclick="parent.versionsFor(game.index)">历史版本</button><button class="share" onclick="this.disabled=true;parent.shareArchive(game.index).finally(()=>this.disabled=false)">↗ 保存分享复盘</button></div><label>NO. ${g.id}　 /　${g.date}</label><b>${g.w}方胜利</b></div>
  <article class="roster"><div id="identities"></div></article>
  ${g.kill?verdict(killer,g.kill,hit):""}
  <div class="grid"><article class="map"><div class="row"><h3>圆桌战术图</h3><small>◆ 出征　·　点座位看表现</small></div><nav id="rounds"></nav><div id="arena"></div><div id="relics"></div><div id="personal"></div></article>

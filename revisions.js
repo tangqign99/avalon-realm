@@ -1,5 +1,5 @@
 // Only editable public fields travel in patches. Seat ids and notes stay on the device.
-const revisionFields=['names','player_ids','w','why','checks','lady','sword','deck','mode','factions','logs']
+const revisionFields=['date','dateOnly','end','events','roles','kill','follow','r','memo','l','me','good','bad','names','player_ids','w','why','checks','lady','sword','deck','mode','factions','logs']
 function revisionState(h){
  return structuredClone(Object.fromEntries(revisionFields.map(k=>[k,h[k]??null])))
 }
@@ -16,19 +16,19 @@ function revisionPatch(before,after){
  }
  return changes
 }
-function applyRevision(h,next,reason,remoteId,restoreId){
+function applyRevision(h,next,reason,remoteId,restoreId,registry=db.registry){
  if(!db.history.includes(h)){tablePrompt('战报已更新，请重新打开');return false}
  const before=revisionState(h),after=revisionState(next)
  if(sameValue(before,after))return true
- const changes=revisionPatch(before,after)
+ const changes=reason==='整局纠正'||restoreId&&h.revisions?.some(v=>v.reason==='整局纠正'||v.reason==='同步整局纠正')?fullPatch(before,after):revisionPatch(before,after)
  const v={at:Date.now(),reason,id:remoteId||registryId(),before}
  if(restoreId)changes.restore=restoreId
  if(!remoteId&&Object.keys(changes).length)v.pending=changes
  const updated={...h,...after,revisions:[...(h.revisions||[]),v]}
  for(const k of revisionFields)if(updated[k]===null)delete updated[k]
- const history=db.history.map(a=>a===h?updated:a)
- try{store.realm=JSON.stringify({...db,history})}catch{tablePrompt('本机空间不足，未修改战报，请先导出完整备份');return false}
- db.history=history
+ const history=db.history.map(a=>a===h?updated:a).sort((a,b)=>b.date-a.date)
+ try{store.realm=JSON.stringify({...db,registry,history})}catch{tablePrompt('本机空间不足，未修改战报，请先导出完整备份');return false}
+ db.history=history;db.registry=registry
  if(!remoteId){render();if(typeof cloudEnabled!=='undefined'&&cloudEnabled)syncArchive(true)}
  return true
 }
@@ -43,11 +43,11 @@ function versionsFor(i){
  const h=db.history[i],d=revisionDialog(h,'历史版本'),list=h.revisions||[]
  if(h.syncConflict)d.insertAdjacentHTML('beforeend','<p>云端有不同的修改。本机版本已保留，请核对后再补录。</p>')
  if(list.some(v=>v.pending))d.insertAdjacentHTML('beforeend','<p>修改已保存在本机，联网后会继续同步。</p>')
- const states=[...list.map(v=>v.before),revisionState(h)]
+ const states=[...list.map(v=>({...revisionState(h),...v.before})),revisionState(h)]
  for(let j=states.length-1;j>=0;j--){
   const s=states[j],v=list[j-1],line=document.createElement('section')
   const msg=v?esc(v.reason)+' · '+new Date(v.at).toLocaleString():'原始战报 · 首次留存'
-  line.innerHTML='<b>V'+(j+1)+'　'+msg+'</b><p>'+esc(s.w)+'方胜 · 验人 '+(s.checks?.length||0)+' 次 · 授剑 '+s.logs.filter(a=>a.holder).length+' 次 · 互换 '+(s.deck||[]).filter(Boolean).length+' 次</p><details><summary>查看战报</summary>'+report({...h,...s,deck:s.deck||[],checks:s.checks||[]},true)+'</details>'
+  line.innerHTML='<b>V'+(j+1)+'　'+msg+'</b><p>'+esc(s.w)+'方胜 · 验人 '+(s.checks?.length||0)+' 次 · 授剑 '+s.logs.filter(a=>a.holder).length+' 次 · 互换 '+(s.deck||[]).filter(Boolean).length+' 次</p><details><summary>查看战报</summary>'+'<p>'+esc(shortDate(s))+' · '+s.names.map((n,k)=>(k+1)+' '+esc(n)+' '+esc(s.roles?.[k]||'')).join('　')+'</p>'+report({...h,...s,deck:s.deck||[],checks:s.checks||[]},true)+'</details>'
   const b=document.createElement('button')
   b.textContent=j===list.length?'当前版本':'恢复此版'
   b.disabled=j===list.length
@@ -208,11 +208,11 @@ async function syncRevisions(){
     if(!Number.isSafeInteger(row.seq)||row.seq<=db.revisionSeq)throw Error()
     const h=db.history.find(x=>x.cloudId===row.record_id)
     if(h&&!h.revisions?.some(v=>v.id===row.edit_id)){
-     let next
-     try{next=mergePatch(h,row.changes)}catch{next=null}
+     let next,reg
+     try{if(row.changes.edit108){const result=readFullPatch(h,row.changes.edit108);next=result?.state;reg=result?.registry}else next=mergePatch(h,row.changes)}catch{next=null}
      if(!next){h.syncConflict=true}
      else if(!sameValue(next,revisionState(h))){
-      if(!applyRevision(h,next,'同步修订',row.edit_id))throw Error()
+      if(!applyRevision(h,next,row.changes.edit108?'同步整局纠正':'同步修订',row.edit_id,null,reg))throw Error()
       changed=true
      }
     }

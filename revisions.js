@@ -200,6 +200,13 @@ async function syncRevisions(){
     delete v.pending;save()
    }
   }
+  // A revision can arrive between fetching games and fetching edits.
+  // Replay from the earliest unmatched revision when its game is available.
+  db.waitingEdits??={}
+  for(const item of db.history){
+   const first=db.waitingEdits[item.cloudId]
+   if(first){db.revisionSeq=Math.min(db.revisionSeq||0,first-1);delete db.waitingEdits[item.cloudId]}
+  }
   for(;;){
    const cursor=Number(db.revisionSeq)||0
    const rows=await cloudRequest('ar_realm_v1_revisions?select=seq,record_id,edit_id,changes&order=seq.asc&seq=gt.'+cursor+'&limit=100')
@@ -207,6 +214,7 @@ async function syncRevisions(){
    for(const row of rows){
     if(!Number.isSafeInteger(row.seq)||row.seq<=db.revisionSeq)throw Error()
     const h=db.history.find(x=>x.cloudId===row.record_id)
+    if(!h&&Number.isSafeInteger(row.record_id))db.waitingEdits[row.record_id]??=row.seq
     if(h&&!h.revisions?.some(v=>v.id===row.edit_id)){
      let next,reg
      try{if(row.changes.edit108){const result=readFullPatch(h,row.changes.edit108);next=result?.state;reg=result?.registry}else next=mergePatch(h,row.changes)}catch{next=null}

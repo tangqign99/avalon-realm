@@ -12,14 +12,14 @@ function legacyExport(h){
  identities.forEach(({role},i)=>{if(role.startsWith('兰斯洛特'))flips[i]=draws.filter(Boolean).length%2===1})
  const missions=Array.from({length:5},(_,round)=>{
   const rows=h.logs.filter(a=>a.r===round+1),a=rows.at(-1)
-  const launchAttempts=rows.map(x=>({leader:label(x.l),team:x.team.map(label),votes:x.unknown?{}:Object.fromEntries(h.names.map((_,i)=>[label(i+1),x.no.includes(i+1)?'reject':'approve'])),approved:x.f!==null,ex:x.holder?{holder:x.holder-1,holderName:label(x.holder),used:!!x.target,target:x.target?x.target-1:null,targetName:x.target?label(x.target):''}:null}))
+  const launchAttempts=rows.map(x=>({leader:label(x.l),team:x.team.map(label),votes:x.unknown?{}:Object.fromEntries(h.names.map((_,i)=>[label(i+1),x.no.includes(i+1)?'reject':'approve'])),approved:x.f!==null,ex:x.holder?{holder:x.holder-1,holderName:label(x.holder),used:x.target==null?null:!!x.target,target:x.target?x.target-1:null,targetName:x.target?label(x.target):''}:null}))
   return {round,size:[[2,3,4,3,4],[2,3,3,4,4],[3,4,4,5,5]][Math.min(h.names.length-6,2)][round],leader:a?label(a.l):'',team:a?.team.map(label)||[],votes:launchAttempts.at(-1)?.votes||{},result:a?.f!=null?(a.ok?'success':'fail'):rows.length>=5?'fail':null,failCount:a?.f||0,failVoters:String(a?.by||'').split(/[ ,，]+/).map(Number).filter(Boolean).map(label),launchFailures:rows.filter(x=>x.f===null).length,launchAttempts}
  })
  const original={_uuid:h.game_id,_tzMigrated:true,date:stamp(h.date).slice(0,10),startTime:stamp(h.date),endTime:h.end?stamp(h.end):'',identities,playerCount:h.names.length,winner:h.w==='正义'?'good':'evil',missions,currentRound:h.r-1,activeRoles:identities.map(i=>i.role),assassinTarget:h.kill?label(h.kill):null,assassinSuccess:!!h.kill&&h.w==='邪恶',lancelotEnabled:!!h.mode,lancelotFlips:flips,lancelotDrawResults:draws,lancelotFlipCount:draws.filter(Boolean).length,lancelotFlipRounds:draws.flatMap((x,i)=>x?[i]:[]),lancelotDrawRounds:draws.flatMap((v,i)=>typeof v==='boolean'?[i]:[]),huntFollow:h.follow?h.follow-1:null,excaliburEnabled:!!h.sword,
  ladyCheckHistory:(h.checks||[]).filter(c=>c.to).map(c=>({round:c.r-1,holder:c.from-1,target:c.to-1,holderName:label(c.from),targetName:label(c.to),result:['','good','evil','skip'][c.claim]||''})),
- excaliburHistory:h.logs.filter(a=>a.holder&&a.f!==null).map(a=>({round:a.r-1,leader:a.l-1,leaderName:label(a.l),team:a.team.map(label),holder:a.holder-1,holderName:label(a.holder),used:!!a.target,target:a.target?a.target-1:null,targetName:a.target?label(a.target):'',feedbackRecorded:!!a.claim}))}
+ excaliburHistory:h.logs.filter(a=>a.holder&&a.f!==null).map(a=>({round:a.r-1,leader:a.l-1,leaderName:label(a.l),team:a.team.map(label),holder:a.holder-1,holderName:label(a.holder),used:a.target==null?null:!!a.target,target:a.target?a.target-1:null,targetName:a.target?label(a.target):'',feedbackRecorded:!!a.claim}))}
  const compact={...legacyCodec.encode(original),_uuid:h.game_id}
- original.realmExtra={date:h.date,end:h.end,why:h.why,mode:h.mode,checks:h.checks,deck:draws,claims:h.logs.map(a=>a.claim),factions:h.names.map((_,i)=>side(h,i))}
+ original.realmExtra={date:h.date,end:h.end,why:h.why,mode:h.mode,lady:h.lady||0,follow:h.follow||0,checks:h.checks,deck:draws,claims:h.logs.map(a=>a.claim),factions:h.names.map((_,i)=>side(h,i))}
  return {original,compact}
 }
 function legacyImport(row){
@@ -57,12 +57,12 @@ function legacyImport(row){
  const lakes=h.ladyCheckHistory?.length?h.ladyCheckHistory:raw?.ladyCheckHistory||[]
  const lakeOffset=lakes[0]?.round===1?1:0
  const checks=x.checks||lakes.map(a=>({r:a.round+lakeOffset,from:idx(a.holder),to:idx(a.target),claim:a.result==='good'?1:a.result==='evil'?2:a.result==='skip'?3:0}))
- return validate({cloudId:row.id,game_id:v?._uuid||raw?._uuid,names,roles,factions,date,dateOnly:h.startTime?'':h.date,end:x.end||readTime(h.endTime)||null,logs,checks,lady:checks.at(-1)?.to||0,sword:!!h.excaliburEnabled,mode:x.mode||(h.lancelotEnabled||draws.some(v=>typeof v==='boolean')?1:0),deck:draws,w:h.winner==='good'?'正义':'邪恶',why:x.why||(h.assassinSuccess?'刺杀成功':'原版导入'),kill:h.assassinTarget?seat(h.assassinTarget):0,stage:'done',r:Math.max(1,...logs.map(a=>a.r))})
+ return validate({cloudId:row.id,game_id:v?._uuid||raw?._uuid,names,roles,factions,date,dateOnly:h.startTime?'':h.date,end:x.end||readTime(h.endTime)||null,logs,checks,follow:x.follow??(h.huntFollow!=null?h.huntFollow+1:0),lady:x.lady??(checks.at(-1)?.to||0),sword:!!h.excaliburEnabled,mode:x.mode||(h.lancelotEnabled||draws.some(v=>typeof v==='boolean')?1:0),deck:draws,w:h.winner==='good'?'正义':'邪恶',why:x.why||(h.assassinSuccess?'刺杀成功':'原版导入'),kill:h.assassinTarget?seat(h.assassinTarget):0,stage:'done',r:Math.max(1,...logs.map(a=>a.r))})
 }
-let syncing
+let syncing,syncAgain=false
 function syncArchive(quiet=false){
  if(typeof db==='undefined'||!cloudEnabled||watch||!navigator.onLine){if(!quiet)tablePrompt('请联网后重试');return}
- if(syncing)return syncing
+ if(syncing){if(!quiet||db.history.some(h=>h.awaitingSync||h.revisions?.some(v=>v.pending)))syncAgain=true;return syncing}
  syncing=(async()=>{
   let skipped=0,added=0,enriched=false
   try{
@@ -125,7 +125,7 @@ function syncArchive(quiet=false){
    store.cloudStatus='新增 '+added+' 局 · 本机 '+db.history.length+' 局'+ (db.history.some(a=>a.awaitingSync)?' · 有待上传对局':'')+(skipped?' · '+skipped+' 条待检查':'')+revStatus
   }catch{store.cloudStatus='同步未完成 · 本机记录保留，联网后重试'}
   if(!quiet)tablePrompt(store.cloudStatus)
- })().finally(()=>syncing=null)
+ })().finally(()=>{syncing=null;if(syncAgain){syncAgain=false;return syncArchive(true)}})
  return syncing
 }
 if(cloudEnabled&&typeof window!=='undefined'){
@@ -133,5 +133,5 @@ if(cloudEnabled&&typeof window!=='undefined'){
  window.addEventListener('load',refreshHistory)
  window.addEventListener('online',refreshHistory)
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshHistory()})
- setInterval(()=>{if(typeof page!=='undefined'&&page==='history'&&!document.hidden)refreshHistory()},60000)
+ setInterval(()=>{if(typeof db!=='undefined'&&!document.hidden&&(page==='history'||db.history.some(h=>h.awaitingSync||h.revisions?.some(v=>v.pending))))refreshHistory()},60000)
 }

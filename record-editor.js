@@ -152,6 +152,8 @@ function validateEdit(s,old){
   if(!unchanged){
    check(counts[a.r]<=5&&!launched.has(a.r),m+'每轮最多五次提案，发车后不能再提案')
    check(a.team.length>0,m+'请填写出征成员')
+   const expected=[[2,3,2,3,3],[2,3,4,3,4],[2,3,3,4,4],[3,4,4,5,5]][Math.min(n-5,3)][a.r-1]
+   if(old?.names.length!==n||!sameValue(old.logs[i]?.team,a.team)||a.r!==old.logs[i]?.r)check(a.team.length===expected,m+'出征人数应为 '+expected+' 人')
    check(a.unknown||(a.no.length*2>=n)===(a.f===null),m+'反对票数与提案结果不符')
    if(a.f!=null){
     check(a.f<=(n===10?4:n>=7?3:2),m+'失败票数超过邪恶方人数')
@@ -177,7 +179,16 @@ const sharedEditFields=['date','dateOnly','end','names','roles','factions','w','
 function publicPart(k,value){
  if(!value||!['checks','logs'].includes(k))return value
  const fields=k==='checks'?['r','from','to','claim']:['r','l','team','no','unknown','ok','f','by','holder','target','claim']
- return value.map(row=>Object.fromEntries(fields.map(f=>[f,row[f]??null])))
+ return value.map(row=>{
+  const item=Object.fromEntries(fields.map(f=>[f,row[f]??null]))
+  if(k==='logs'){
+   item.no=[...item.no].sort((a,b)=>a-b)
+   item.unknown=!!item.unknown
+   item.by=String(item.by||'').trim().split(/[ ,，]+/).filter(Boolean).map(Number).sort((a,b)=>a-b).join(' ')
+  }
+  item.claim=item.claim||0
+  return item
+ })
 }
 function fullPatch(before,after){
  const fields={}
@@ -194,8 +205,8 @@ function readFullPatch(h,{fields,seats}){
  for(const [k,[old,value]] of Object.entries(fields)){
   if(!sharedEditFields.includes(k))throw Error()
   const now=publicPart(k,base[k])
-  if(sameValue(now,value))continue
-  if(!sameValue(old,now))return null
+  if(sameValue(now,publicPart(k,value)))continue
+  if(!sameValue(publicPart(k,old),now))return null
   if(k==='logs'||k==='checks'){
    s[k]=publicPart(k,value)?.map((a,i)=>{
     const prev=k==='checks'?base.checks?.find(x=>x.r===a.r):base.logs[i]

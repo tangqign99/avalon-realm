@@ -75,6 +75,7 @@ function reveal(){
 }
 function assign(i,v){g.roles[i]=['',...new Set([...g.good,...g.bad,...(g.neutral||[])])][v];refresh()}
 function archive(confirmed=false){
+ if(!g)return
  if(!confirmed){
   const missing=archiveWarnings(g)
   if(missing.length)return tablePrompt('尚缺：'+missing.join('、')+'。取消可返回补录，确认将按暂无记录归档。',()=>archive(true))
@@ -83,7 +84,17 @@ function archive(confirmed=false){
  let pool=[...g.good,...g.bad,...(g.neutral||[])]
  for(let role of g.roles.filter(Boolean)){if(['忠臣','爪牙'].includes(role)&&pool.includes(role))continue;if(!pool.includes(role))return tablePrompt('身份数量超出阵容');pool.splice(pool.indexOf(role),1)}
  for(let a of g.logs)if(a.f){let ids=(a.by||'').trim().split(/[ ,，]+/).map(Number);if(ids.length!==a.f||new Set(ids).size!==ids.length||ids.some(i=>!a.team.includes(i)))return tablePrompt('请检查'+roundTitle(a.r)+'失败票归属')}
- db.lastSetup={...defaults(g.names.length),count:g.names.length,roles:[...new Set([...g.good,...g.bad,...(g.neutral||[])].map(x=>allRoles.indexOf(x)).filter(i=>i>=0))],ids:g.player_ids.slice(),mode:g.mode,sword:g.sword,lady:!!g.lady,timing:g.timing,total:g.timing===1?g.seconds:240,per:g.timing===2?g.seconds:60};if(g.room)publish(true);delete g.key;delete g.room;if(typeof cloudEnabled!=='undefined'&&cloudEnabled)g.awaitingSync=true;db.history.unshift(g);g=null;db.undo=[];save();snapshotRealm('归档');show('victory');if(typeof cloudEnabled!=='undefined'&&cloudEnabled)syncArchive(true)
+ const lastSetup={...defaults(g.names.length),count:g.names.length,roles:[...new Set([...g.good,...g.bad,...(g.neutral||[])].map(x=>allRoles.indexOf(x)).filter(i=>i>=0))],ids:g.player_ids.slice(),mode:g.mode,sword:g.sword,lady:!!g.lady,timing:g.timing,total:g.timing===1?g.seconds:240,per:g.timing===2?g.seconds:60}
+ const archived={...g}
+ delete archived.key
+ delete archived.room
+ if(typeof cloudEnabled!=='undefined'&&cloudEnabled)archived.awaitingSync=true
+ const next={...db,lastSetup,game:null,history:[archived,...db.history],undo:[]}
+ try{store.realm=JSON.stringify(next)}catch{
+  return tablePrompt('归档写入失败，当前对局已保留。请先下载完整备份，清理空间后重试。',()=>exportSession({...db,game:g}))
+ }
+ if(g.room)publish(true)
+ Object.assign(db,next);g=null;snapshotRealm('归档');show('victory');if(typeof cloudEnabled!=='undefined'&&cloudEnabled)syncArchive(true)
 }
 function report(h,full=false){
  const done=h.logs.filter(a=>a.f!==null),wins=done.filter(a=>a.ok).length

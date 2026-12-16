@@ -75,6 +75,10 @@ function reveal(){
 }
 function assign(i,v){g.roles[i]=['',...new Set([...g.good,...g.bad,...(g.neutral||[])])][v];refresh()}
 function archive(confirmed=false){
+ if(!confirmed){
+  const missing=archiveWarnings(g)
+  if(missing.length)return tablePrompt('尚缺：'+missing.join('、')+'。取消可返回补录，确认将按暂无记录归档。',()=>archive(true))
+ }
  if(manual(g)&&!g.roundEnd&&g.deck.slice(0,g.r).includes(null)&&!confirmed)return tablePrompt('存在待记录轮次，两位兰斯洛特的最终阵营将留空。仍要归档吗？',()=>archive(true))
  let pool=[...g.good,...g.bad,...(g.neutral||[])]
  for(let role of g.roles.filter(Boolean)){if(['忠臣','爪牙'].includes(role)&&pool.includes(role))continue;if(!pool.includes(role))return tablePrompt('身份数量超出阵容');pool.splice(pool.indexOf(role),1)}

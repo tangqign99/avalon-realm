@@ -66,18 +66,24 @@ function syncArchive(quiet=false){
  syncing=(async()=>{
   let skipped=0,added=0,enriched=false
   try{
+   let forceRead=!quiet||!db.cloudCursor||db.history.some(h=>!h.cloudId)
    for(const h of db.history.filter(a=>a.awaitingSync))try{
-    if(!await cloudRpc('append',legacyExport(h)))throw Error()
+    forceRead=true
+    if(!await cloudRpc('append',legacyExport(h.revisions?.length?{...h,...h.revisions[0].before}:h)))throw Error()
     delete h.awaitingSync;save()
    }catch{break}
    const known=[...db.history,...(db.trash||[])],seen=new Set(known.map(h=>h.game_id).filter(Boolean)),times=new Set(known.map(h=>h.date)),games=[]
+   let cursor=forceRead?0:db.cloudCursor
    for(let offset=0;;){
-    const rows=await cloudRequest('game_records?select=id,game_data,game_data_v2,created_at&order=id.asc&limit=100&offset='+offset)
+    const rows=await cloudRequest('game_records?select=id,game_data,game_data_v2,created_at&order=id.asc&limit=100&id=gt.'+cursor)
     if(!rows.length)break
     for(const row of rows)try{
      const h=legacyImport(row)
      if(seen.has(h.game_id)||times.has(h.date)){
-      const old=db.history.find(a=>a.date===h.date)
+      const old=db.history.find(a=>a.date===h.date||h.game_id&&a.game_id===h.game_id)
+      if(old&&!old.cloudId){old.cloudId=row.id;enriched=true}
+      if(old?.revisions?.length)continue
+      const prior=old?revisionState(old):null
       if(old&&h.checks.length&&(old.cloudId===row.id||old.original&&old.names.join()===h.names.join())){
        old.checks??=[]
        for(const b of h.checks){
@@ -97,12 +103,15 @@ function syncArchive(quiet=false){
        if(h.sword)old.sword=true
        old.logs.forEach((a,i)=>{const b=h.logs[i];if(b.holder&&a.r===b.r&&(!a.holder||!Number.isInteger(a.holder)||a.target==null)){a.holder=b.holder;a.target=b.target}})
       }
+      if(old&&prior&&!sameValue(prior,revisionState(old))){
+       old.revisions=[{at:Date.now(),before:prior,id:registryId(),reason:'补齐云端记录'}]
+      }
       continue
      }
      if(h.game_id)seen.add(h.game_id)
      times.add(h.date);games.push(h)
     }catch{skipped++}
-    offset+=rows.length
+    cursor=Number(rows.at(-1).id);if(!Number.isSafeInteger(cursor))throw Error()
     if(rows.length<100)break
    }
    if(enriched){save();if(page==='history'&&!g)render()}
@@ -111,7 +120,9 @@ function syncArchive(quiet=false){
     await importData(new Blob([JSON.stringify({schema:'realm1',games})]),true)
     added=db.history.length-before
    }
-   store.cloudStatus='新增 '+added+' 局 · 本机 '+db.history.length+' 局'+ (db.history.some(a=>a.awaitingSync)?' · 有待上传对局':'')+(skipped?' · '+skipped+' 条待检查':'')
+   if(!g&&added===games.length&&!skipped&&cursor>0&&cursor!==db.cloudCursor){db.cloudCursor=cursor;save()}
+   const revStatus=typeof syncRevisions==='function'&&!g?await syncRevisions():''
+   store.cloudStatus='新增 '+added+' 局 · 本机 '+db.history.length+' 局'+ (db.history.some(a=>a.awaitingSync)?' · 有待上传对局':'')+(skipped?' · '+skipped+' 条待检查':'')+revStatus
   }catch{store.cloudStatus='同步未完成 · 本机记录保留，联网后重试'}
   if(!quiet)tablePrompt(store.cloudStatus)
  })().finally(()=>syncing=null)

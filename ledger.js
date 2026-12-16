@@ -146,8 +146,8 @@ function editRecord(i){
  ids[k]=hits[0]?.player_id||null
  }
  if(new Set(ids.filter(Boolean).map(id=>rootPlayer(id))).size!==ids.filter(Boolean).length)return tablePrompt('同一玩家不能重复入座')
- h.player_ids=ids.map((id,k)=>id||registerName(names[k]).player_id)
- Object.assign(h,{names,logs,why:w===h.w?h.why:'赛后修正',w});save();dlg.close();render()
+ const player_ids=ids.map((id,k)=>id||registerName(names[k]).player_id)
+ if(applyRevision(h,{...h,player_ids,names,logs,why:w===h.w?h.why:'赛后修正',w},'纠正记录'))dlg.close()
  }
  dlg.showModal()
 }
@@ -160,7 +160,7 @@ function removeMatch(i){
  const [cancel,ok]=d.querySelectorAll('button')
  cancel.onclick=()=>d.close()
  ok.onclick=()=>{
- snapshotRealm('删除前');const updated={...db,trash:[h,...(db.trash||[])].slice(0,20),pool:poolList(),history:db.history.filter(row=>row!==h)}
+ snapshotRealm('删除前');const updated={...db,trash:[h,...(db.trash||[])],pool:poolList(),history:db.history.filter(row=>row!==h)}
  try{store.realm=JSON.stringify(updated)}catch{return tablePrompt('空间不足，未删除。请先导出备份')}db=updated;d.close();render()
  }
  d.showModal()

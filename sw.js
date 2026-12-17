@@ -1,22 +1,48 @@
-const VERSION='avalon-realm-1.0.13'
+const VERSION='avalon-realm-1.0.14'
 const CORE=['./','sounds.js','legacy-codec.js','cloud.js','pack.js','assets.json','realm.css','settings.js','council.js','realm.js','extras.js','record-editor.js','revisions.js','ledger.js','print.js','night337.js','release.js','table.js','rounds.js','Player-Intelligence/bridge.js','Player-Intelligence/live.js','festival.js','app.js','qrcode.js','app.webmanifest','media/icon-192.png','media/shift.webp','media/cups.webp','media/deck-hd.webp','media/lake.webp','media/sword.webp','media/herald.webp','media/heraldry.webp','media/classic-clean.webp']
+
+let progress={version:VERSION.slice('avalon-realm-'.length),percent:0,notes:'新增手动检查更新、进度提示与增量下载'}
+self.addEventListener('message',e=>{if(e.data==='status')e.source?.postMessage({realmUpdate:progress})})
+async function announce(percent){
+ progress={...progress,percent}
+ for(const client of await self.clients.matchAll({includeUncontrolled:true}))if(client.url.startsWith(self.registration.scope))client.postMessage({realmUpdate:progress})
+}
 self.addEventListener('install',event=>event.waitUntil((async()=>{
- const c=await caches.open(VERSION)
- await c.addAll(CORE.map(f=>new Request(new URL(f,self.registration.scope),{cache:'reload'})))
- // Carry forward verified resources, including older installations without hashes.
- const manifest=await (await c.match(new URL('assets.json',self.registration.scope))).json()
- for(const old of (await caches.keys()).filter(k=>k.startsWith('avalon-realm-')&&k!==VERSION)){
-  const before=await caches.open(old)
-  const available=new Set((await before.keys()).map(r=>r.url))
-  for(const f of manifest.files){
-   const url=new URL(f.url,self.registration.scope).href
-   if(!available.has(url)||CORE.includes(f.url)||await c.match(url))continue
-   const hit=await before.match(url)
-   if(!hit)continue
-   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await hit.clone().arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('')
-   if(hash===f.hash)await c.put(url,hit)
+ const c=await caches.open(VERSION),scope=self.registration.scope
+ const key=f=>new URL(f,scope).href
+ const oldName=(await caches.keys()).reverse().find(k=>k.startsWith('avalon-realm-')&&k!==VERSION)
+ const old=oldName&&await caches.open(oldName)
+ const available=new Set(old?(await old.keys()).map(r=>r.url):[])
+ const res=await fetch(key('assets.json'),{cache:'no-store'})
+ const manifest=await res.clone().json()
+ if(!res.ok||manifest.version!==progress.version)throw Error('version mismatch')
+ await c.put(key('assets.json'),res)
+ const tasks=manifest.files.filter(f=>CORE.includes(f.url)||available.has(key(f.url)))
+ const prior=old&&await old.match(key('assets.json'))
+ if(prior){
+  const hashes=new Map((await prior.json()).files.map(f=>[f.url,f.hash]))
+  progress.bytes=tasks.reduce((n,f)=>n+(available.has(key(f.url))&&hashes.get(f.url)===f.hash?0:f.bytes),0)
+ }
+ const home=await fetch(key('./'),{cache:'reload'})
+ if(!home.ok)throw Error('home')
+ await c.put(key('./'),home)
+ const valid=async(r,f)=>r&&r.ok&&Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await r.clone().arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('')===f.hash
+ let done=0,index=0
+ async function worker(){
+  while(index<tasks.length){
+   const f=tasks[index++],url=key(f.url)
+   let hit=available.has(url)?await old.match(url):null
+   if(!await valid(hit,f)){
+    hit=await fetch(url,{cache:'reload'})
+    if(!await valid(hit,f))throw Error(f.url)
+   }
+   await c.put(url,hit)
+   const pct=Math.floor(++done/tasks.length*99)
+   if(pct>=progress.percent+4)await announce(pct)
   }
  }
+ await Promise.all(Array.from({length:5},worker))
+ await announce(100)
 })()))
 self.addEventListener('message',event=>{if(event.data==='activate')self.skipWaiting()})
 self.addEventListener('activate',event=>event.waitUntil((async()=>{

@@ -1,4 +1,4 @@
-const VERSION='1.0.13',SYNC_ORIGIN='',canBrowser=typeof navigator!=='undefined'
+const VERSION='1.0.14',SYNC_ORIGIN='',canBrowser=typeof navigator!=='undefined'
 const hostedPages=()=>location.hostname?.endsWith('.github.io')
 const canSync=()=>canBrowser&&/^https?:$/.test(location.protocol)&&(!hostedPages()||SYNC_ORIGIN||typeof cloudEnabled!=='undefined'&&cloudEnabled)
 const apiURL=p=>SYNC_ORIGIN+p
@@ -74,7 +74,7 @@ async function releasePanel(){
  })
  if(installApp)item('pwa','桌面应用','安装',()=>installApp?.prompt())
  else q('pwa').append(document.createTextNode(location.protocol==='file:'?'在线版支持添加到主屏幕':'可在浏览器菜单选择安装或添加到主屏幕。'))
- if(upgrade&&!g)item('pwa','发现新版','立即更新',()=>upgrade.postMessage('activate'))
+ if(!watch&&navigator.serviceWorker&&location.protocol!=='file:')item('pwa','当前版本 '+VERSION,'检查更新',()=>checkRealm(true))
  if(navigator.storage?.estimate)navigator.storage.estimate().then(x=>{q('space').textContent='浏览器存储已用 '+Math.ceil(x.usage/1048576)+' MB · 快照仅保存在本机'})
  try{
   const v=await storageVault(),req=v.transaction('copies').objectStore('copies').getAll()
@@ -129,13 +129,9 @@ if(canBrowser){
   if(!watch&&location.hash.startsWith('#import='))receiveArchive()
   if(!watch&&db.history.length&&!store.copiedV1)snapshotRealm('首次启动').then(ok=>{if(ok)store.copiedV1='yes'})
   if('serviceWorker' in navigator&&location.protocol!=='file:'){
-   const controlled=!!navigator.serviceWorker.controller
-   navigator.serviceWorker.register('./sw.js').then(reg=>{
-    function notify(sw){upgrade=sw;if(!watch&&!g&&sw)tablePrompt('新版已就绪，立即更新？',()=>sw.postMessage('activate'))}
-    if(reg.waiting)notify(reg.waiting)
-    reg.onupdatefound=()=>{const sw=reg.installing;if(sw)sw.onstatechange=()=>{if(sw.state==='installed'&&controlled)notify(sw)}}
-   }).catch(()=>{})
-   navigator.serviceWorker.oncontrollerchange=()=>{if(controlled&&!g)location.reload()}
+   let controlled=!!navigator.serviceWorker.controller
+   navigator.serviceWorker.oncontrollerchange=()=>{if(controlled&&!g)location.reload();controlled=true}
+   checkRealm()
   }
  })
 }
@@ -149,4 +145,67 @@ async function receiveArchive(){
   if(data.schema!=='realm1'||!Array.isArray(data.games))throw Error()
   tablePrompt('从本机备份合并 '+data.games.length+' 局？已有记录会保留，重复对局会跳过。',()=>importData(new Blob([text])))
  }catch{tablePrompt('自动迁移不可用，请从备份与设置中选择历史 JSON 合并。')}
+}
+let realmReg,updateBox,updateState={},later=false,autoApply=false,checking=false,lastCheck=0
+function updatePrompt(force=false){
+ if(g||watch||(!force&&(later||(!updateBox?.open&&document.querySelector('dialog[open]')))))return
+ if(!updateBox?.open){
+  const d=updateBox=document.createElement('dialog')
+  d.className='releasePanel'
+  d.innerHTML='<h2></h2><p></p><progress max="100" style="width:100%;accent-color:#a56a31"></progress><p aria-live="polite"></p><button>稍后更新</button> <button>立即更新</button>'
+  d.onclose=()=>{d.remove();if(updateBox===d){later=true;autoApply=false}}
+  document.body.append(d);d.showModal()
+  d.querySelector('button').onclick=()=>d.close()
+ }
+ const d=updateBox,[note,status]=d.querySelectorAll('p'),[cancel,ok]=d.querySelectorAll('button'),bar=d.querySelector('progress')
+ const {version,percent,notes,error,current,bytes}=updateState
+ const ready=upgrade?.state==='installed'
+ d.querySelector('h2').textContent=error?'更新未完成':current?'已是最新版本':upgrade?'发现新版本':'正在检查更新'
+ note.textContent='V'+VERSION+(version?' → V'+version:'')+(notes?' · '+notes:'')+(bytes?' · 资源约 '+Math.ceil(bytes/1024)+' KB':'')
+ bar.hidden=!!(error||current)
+ if(percent==null)bar.removeAttribute('value');else bar.value=ready?100:percent
+ status.textContent=error|| (current?'无需更新':ready?'已就绪 · 100%':upgrade?'正在校验并补齐资源 '+(percent??0)+'%':'正在连接更新服务…')
+ cancel.textContent=error||current?'关闭':'稍后更新'
+ ok.hidden=!!current;ok.disabled=autoApply&&!error
+ ok.textContent=error?'重试':autoApply?'准备完成后自动更新':'立即更新'
+ ok.onclick=()=>{if(error)return checkRealm(true);autoApply=true;updatePrompt()}
+ if(autoApply&&ready&&!g&&d.open)upgrade.postMessage('activate')
+}
+function trackRealm(sw){
+ if(!sw||!navigator.serviceWorker.controller||watch||upgrade===sw)return
+ upgrade=sw;updateState={};later=false
+ sw.onstatechange=()=>{
+  if(upgrade!==sw)return
+  if(sw.state==='redundant'){upgrade=null;autoApply=false;updateState={error:'新版资源未能完整加载，已保留当前版本。请联网重试。'}}
+  updatePrompt()
+ }
+ sw.postMessage('status')
+ updatePrompt()
+}
+async function checkRealm(manual=false){
+ if(watch||!navigator.serviceWorker||location.protocol==='file:')return
+ if(manual&&g)return tablePrompt('对局结束后可安装更新')
+ if(manual){later=false;if(!upgrade)updateState={};updatePrompt(true)}
+ if(checking||upgrade||(!manual&&Date.now()-lastCheck<60000))return
+ lastCheck=Date.now();checking=true
+ try{
+  realmReg ||= await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'})
+  realmReg.onupdatefound=()=>trackRealm(realmReg.installing)
+  trackRealm(realmReg.waiting||realmReg.installing)
+  if(!upgrade&&navigator.serviceWorker.controller){
+   await realmReg.update()
+   trackRealm(realmReg.waiting||realmReg.installing)
+  }
+  if(!upgrade)updateState=navigator.onLine===false?{error:'当前离线，请联网后重试。'}:{current:true}
+ }catch{if(!upgrade)updateState={error:'检查失败，请确认网络连接后重试。当前版本可以继续使用。'}}
+ finally{checking=false;if(updateBox?.open)updatePrompt()}
+}
+if(canBrowser&&navigator.serviceWorker){
+ navigator.serviceWorker.addEventListener('message',e=>{
+  if(e.source!==upgrade||!e.data?.realmUpdate)return
+  updateState=e.data.realmUpdate;updatePrompt()
+ })
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkRealm()})
+ window.addEventListener('online',()=>{lastCheck=0;checkRealm()})
+ setInterval(()=>{if(upgrade&&!later&&!g&&!updateBox?.open&&!document.hidden)updatePrompt()},2000)
 }

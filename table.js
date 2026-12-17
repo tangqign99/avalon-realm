@@ -2,13 +2,14 @@ const tunes=['湖畔晨光','庭院拨弦','远山和声']
 let tuneIndex=[0,1,2].includes(Number(localStorage.realmTune))?Number(localStorage.realmTune):2
 let sampler,musicNode,musicGain,liveTrack
 function musicOptions(){
- return '<div class="musicOptions"><h3>夜间配乐</h3>'+tunes.map((s,i)=>'<button onclick="chooseTune('+i+')" aria-pressed="'+(i===tuneIndex)+'">'+s+'</button>').join('')+'</div>'
+ return '<div class="musicOptions" role="group" aria-label="夜间配乐">'+tunes.map((s,i)=>'<button onclick="chooseTune('+i+')" aria-pressed="'+(i===tuneIndex)+'">'+s+'</button>').join('')+'<select aria-label="夜间配乐" onchange="chooseTune(Number(this.value))">'+tunes.map((s,i)=>'<option value="'+i+'" '+(i===tuneIndex?'selected':'')+'>'+s+'</option>').join('')+'</select></div>'
 }
 function stopSample(){
  sampler?.pause();sampler=null
  if(el('listenTune'))el('listenTune').textContent='▶ 试听'
 }
 function chooseTune(i){
+ document.querySelectorAll(".musicOptions select").forEach(s=>s.value=i)
  stopSample();tuneIndex=i;localStorage.realmTune=i
  musicNode?.pause()
  document.querySelectorAll('.musicOptions [aria-pressed]').forEach((b,j)=>b.setAttribute('aria-pressed',i===j))

@@ -1,4 +1,4 @@
-const VERSION='avalon-realm-1.0.9'
+const VERSION='avalon-realm-1.0.10'
 const CORE=['./','sounds.js','legacy-codec.js','cloud.js','pack.js','assets.json','realm.css','settings.js','council.js','realm.js','extras.js','record-editor.js','revisions.js','ledger.js','print.js','night337.js','release.js','table.js','rounds.js','Player-Intelligence/bridge.js','festival.js','app.js','qrcode.js','app.webmanifest','media/icon-192.png','media/shift.webp','media/cups.webp','media/deck-hd.webp','media/lake.webp','media/sword.webp','media/herald.webp','media/heraldry.webp','media/classic-clean.webp']
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const c=await caches.open(VERSION)

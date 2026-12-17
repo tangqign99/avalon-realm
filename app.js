@@ -69,11 +69,41 @@ function turn(){
  return reveal()
 }
 function side(h,i){if(h.factions)return h.factions[i]||'';let role=h.roles[i];if(role==='混子')return h.follow&&h.roles[h.follow-1]!=='混子'?side(h,h.follow-1):'';if(!role)return '';let good=h.good.includes(role);if(role.includes('兰斯')&&manual(h)&&!h.roundEnd&&h.deck.slice(0,h.r).includes(null))return '';if(role.includes('兰斯')&&h.mode&&h.deck.slice(0,h.r).filter(Boolean).length%2)good=!good;return good?'正义':'邪恶'}
-function reveal(){
- let roles=['未揭晓',...new Set([...g.good,...g.bad,...(g.neutral||[])])]
- return Array.from({length:score()===3?g.r-1:g.r},(_,i)=>declarations(i+1)).join('')+'<h2>赛后补录 · 初始身份</h2>'+seats().map(i=>'<label>'+person(i)+'<select style="width:55%" onchange="assign('+(i-1)+',this.value)">'+opt(roles,Math.max(0,roles.indexOf(g.roles[i-1])))+'</select>'+side(g,i-1)+'</label><br>').join('')+followUI()+'<p>点选每张失败牌的提交者，归档后公开。</p>'+g.logs.map((a,i)=>a.f?failChips(a,i):'').join('')+cta('保存战报 · 结束本局','archive()')
+let identitySwap=null
+function swapIdentity(i){
+ if(i===undefined)identitySwap=identitySwap?.game===g?null:{game:g,first:null}
+ else if(identitySwap?.game===g&&seats().includes(i+1)){
+  const j=identitySwap.first
+  if(j===null||j===i)identitySwap.first=j===i?null:i
+  else{
+   const a=g.roles[i]||'',b=g.roles[j]||''
+   g.roles[i]=b;g.roles[j]=a
+   identitySwap=null
+   return refresh()
+  }
+ }
+ render()
 }
-function assign(i,v){g.roles[i]=['',...new Set([...g.good,...g.bad,...(g.neutral||[])])][v];refresh()}
+function roleChoices(i){
+ const pool=[...g.good,...g.bad,...(g.neutral||[])]
+ return ['',...new Set(pool)].filter(r=>!r||r==='忠臣'||g.roles[i]===r||!g.roles.includes(r))
+}
+function identityGrid(){
+ const swap=identitySwap?.game===g?identitySwap:null
+ const count=seats().filter(n=>g.roles[n-1]).length
+ return '<section class="idReview"><header><strong>初始身份 · '+count+' / '+g.names.length+'</strong><button onclick="swapIdentity()">'+(swap?'取消对调':'⇄ 对调身份')+'</button></header>'+
+ (swap?'<p>'+(swap.first===null?'请选择两名玩家':(swap.first+1)+' 号 ⇄ 请选择另一名玩家')+'</p>':'')+
+ '<div class="idSeats">'+seats().map(n=>{
+  const i=n-1,r=g.roles[i]||'',options=roleChoices(i)
+  const tag=swap?'button':'label'
+  return '<'+tag+(swap?' onclick="swapIdentity('+i+')" aria-pressed="'+(swap.first===i)+'"':'')+'><span>'+person(n)+'</span><small>'+side(g,i)+'</small>'+
+  (swap?'<strong>'+(r||'未揭晓')+'</strong>':'<select aria-label="'+n+' 号初始身份" onchange="assign('+i+',this.value)">'+opt(options.map(x=>x||'未揭晓'),options.indexOf(r))+'</select>')+'</'+tag+'>'
+ }).join('')+'</div></section>'
+}
+function reveal(){
+ return Array.from({length:score()===3?g.r-1:g.r},(_,i)=>declarations(i+1)).join('')+identityGrid()+followUI()+'<p>点选每张失败牌的提交者，归档后公开。</p>'+g.logs.map((a,i)=>a.f?failChips(a,i):'').join('')+cta('保存战报 · 结束本局','archive()')
+}
+function assign(i,v){const role=roleChoices(i)[v];if(role===undefined)return;g.roles[i]=role;refresh()}
 function archive(confirmed=false){
  if(!g)return
  if(!confirmed){
@@ -82,7 +112,7 @@ function archive(confirmed=false){
  }
  if(manual(g)&&!g.roundEnd&&g.deck.slice(0,g.r).includes(null)&&!confirmed)return tablePrompt('存在待记录轮次，两位兰斯洛特的最终阵营将留空。仍要归档吗？',()=>archive(true))
  let pool=[...g.good,...g.bad,...(g.neutral||[])]
- for(let role of g.roles.filter(Boolean)){if(['忠臣','爪牙'].includes(role)&&pool.includes(role))continue;if(!pool.includes(role))return tablePrompt('身份数量超出阵容');pool.splice(pool.indexOf(role),1)}
+ for(let role of g.roles.filter(Boolean)){if(role==='忠臣'&&pool.includes(role))continue;if(!pool.includes(role))return tablePrompt('身份数量超出阵容');pool.splice(pool.indexOf(role),1)}
  for(let a of g.logs)if(a.f){let ids=(a.by||'').trim().split(/[ ,，]+/).map(Number);if(ids.length!==a.f||new Set(ids).size!==ids.length||ids.some(i=>!a.team.includes(i)))return tablePrompt('请检查'+roundTitle(a.r)+'失败票归属')}
  const lastSetup={...defaults(g.names.length),count:g.names.length,roles:[...new Set([...g.good,...g.bad,...(g.neutral||[])].map(x=>allRoles.indexOf(x)).filter(i=>i>=0))],ids:g.player_ids.slice(),mode:g.mode,sword:g.sword,lady:!!g.lady,timing:g.timing,total:g.timing===1?g.seconds:240,per:g.timing===2?g.seconds:60}
  const archived={...g}

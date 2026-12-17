@@ -49,8 +49,8 @@ async function prepareHost(mode,file){
   info.textContent='正在检查资源清单…'
   const {cache,files,size}=await loadPackIndex()
   // 1.0.10 has the same file order. Never replace current scripts with older ones.
-  const oldLengths={'pack.js':3967,'release.js':10241}
-  const previous=file?.size===42732177&&VERSION==='1.0.11'
+  const oldLengths=file?.size===42732177?{'realm.js':11449,'pack.js':3967,'release.js':10241}:{'realm.js':11449,'pack.js':6175,'release.js':10702}
+  const previous=[42732177,42734846].includes(file?.size)&&VERSION==='1.0.12'
   if(previous){
    let offset=0
    for(const f of files){f.start=offset;offset+=oldLengths[f.url]??f.bytes}

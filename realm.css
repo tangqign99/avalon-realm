@@ -1109,3 +1109,26 @@ body[data-theme=paper] #ui .watchShell{--yes:#106359;--no:#a43526;--wGold:#89531
 #ui .idSeats small{font-size:13px;opacity:.85}
 #ui .idSeats :is(select,strong){grid-column:1/-1;width:100%;min-width:0;min-height:42px;margin:0;font-size:16px}
 #ui .idSeats button[aria-pressed=true]{outline:2px solid #c98939;background:#d49c4740}
+
+dialog.vaultUI{padding:clamp(14px,4vw,24px);text-align:left;border-radius:22px;width:min(94vw,470px);overscroll-behavior:contain}
+.vaultUI [hidden]{display:none!important}
+.vaultUI .vaultHead,.vaultUI p,.vaultUI .wakeRow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0}
+.vaultUI h2{font-size:22px;margin:0;letter-spacing:.06em}
+.vaultUI button,.vaultUI .vaultActions label{min-height:42px;white-space:nowrap;margin:0;border:1px solid var(--line);border-radius:11px;padding:6px 10px;font-size:14px;cursor:pointer}
+.vaultUI #closeSettings{font:24px/1 sans-serif;min-width:42px;border-radius:50%;background:transparent;color:inherit}
+.vaultUI .vaultTabs,.vaultUI .vaultActions{display:flex;gap:6px;margin:12px 0}
+.vaultUI .vaultTabs{background:#94857420;padding:4px;border-radius:14px;margin-bottom:18px}
+.vaultUI .vaultTabs button{flex:1;background:none!important;color:inherit!important;border:0}
+.vaultUI .vaultTabs button[aria-pressed=true],.vaultUI #full{background:#86421e!important;color:#fff6dd!important;box-shadow:0 2px 6px #28190e26}
+.vaultUI .offlineTools{border:1px solid var(--line);background:#cd974313;border-radius:15px;padding:14px;margin:0 0 8px}
+.vaultUI .vaultActions>*{flex:auto;justify-content:center;position:relative;overflow:hidden}
+.vaultUI .vaultActions input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.vaultUI .offlineTools .vaultActions{margin-bottom:0}
+.vaultUI #packState,.vaultUI small{display:block;font-size:13px;line-height:1.6;opacity:.83;margin:5px 0;overflow-wrap:anywhere}
+.vaultUI :is(#pwa,#backupPane) p,.vaultUI .wakeRow,.vaultUI details{padding:9px 0;border-bottom:1px solid var(--line);line-height:1.4;font-size:14px}
+.vaultUI .wakeRow{border:0;padding-bottom:0}
+.vaultUI #light{appearance:none;width:45px;height:26px;padding:3px;border:0;border-radius:20px;background:#887e74;cursor:pointer;margin:0}
+.vaultUI #light:checked{background:#ae5821}
+.vaultUI #light:before{content:'';display:block;background:#fff9e9;width:20px;height:20px;border-radius:50%}
+.vaultUI #light:checked:before{transform:translateX(19px)}
+@media(max-width:360px){.vaultUI .offlineTools{padding:9px}.vaultUI .vaultActions>*{padding:6px!important;font-size:13px}}

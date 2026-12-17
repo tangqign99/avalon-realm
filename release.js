@@ -1,4 +1,4 @@
-const VERSION='1.0.14',SYNC_ORIGIN='',canBrowser=typeof navigator!=='undefined'
+const VERSION='1.0.15',SYNC_ORIGIN='',canBrowser=typeof navigator!=='undefined'
 const hostedPages=()=>location.hostname?.endsWith('.github.io')
 const canSync=()=>canBrowser&&/^https?:$/.test(location.protocol)&&(!hostedPages()||SYNC_ORIGIN||typeof cloudEnabled!=='undefined'&&cloudEnabled)
 const apiURL=p=>SYNC_ORIGIN+p
@@ -41,15 +41,30 @@ async function snapshotRealm(reason){
 }
 async function releasePanel(){
  const d=document.createElement('dialog');d.className='releasePanel'
- d.innerHTML='<h2>备份与设置</h2><small>本机 '+db.history.length+' 局 · v'+VERSION+'</small><p><label>对局屏幕常亮<input type="checkbox" id="light" '+(store.awake==='off'?'':'checked')+' '+(navigator.wakeLock?'':'disabled')+'></label></p>'+
- (!navigator.wakeLock?'<small>此环境不支持屏幕常亮</small>':'')+
- '<p><button id="full">下载完整备份</button><button id="take">立即备份</button></p><label>合并对局<input id="merge" type="file" accept=".json"></label><p>支持原应用全量 JSON 或本应用备份。合并会跳过重复对局。</p><details><summary>最近删除 · '+(db.trash?.length||0)+'</summary><div id="bin"></div></details><details open><summary>本机快照 · 最近 10 份</summary><div id="copies">正在读取</div></details><p id="space"></p><p id="pwa"></p><footer><button id="closeSettings">完成</button></footer>'
+ d.classList.add('vaultUI')
+ d.innerHTML=`<div class="vaultHead"><h2>备份与设置</h2><button id="closeSettings" aria-label="关闭设置">×</button></div>
+ <div class="vaultTabs"><button aria-pressed="true">常用设置</button><button aria-pressed="false">备份与恢复</button></div>
+ <div id="generalPane"><div id="pwa"></div>
+ <label class="wakeRow">对局屏幕常亮<input type="checkbox" id="light" ${store.awake==='off'?'':'checked'} ${navigator.wakeLock?'':'disabled'}></label>
+ ${navigator.wakeLock?'':'<small>当前环境不支持屏幕常亮</small>'}</div>
+ <div id="backupPane" hidden><strong>本机档案 · ${db.history.length} 局</strong>
+ <div class="vaultActions"><button id="full">下载完整备份</button><label>合并对局<input id="merge" aria-label="合并对局" type="file" accept=".json"></label></div>
+ <small>导入 JSON 备份时自动跳过重复对局。</small>
+ <p>本机快照<button id="take">创建快照</button></p>
+ <details><summary>恢复快照 · 最近 10 份</summary><div id="copies">正在读取</div></details>
+ <details ${db.trash?.length?'':'hidden'}><summary>最近删除 · ${db.trash?.length||0}</summary><div id="bin"></div></details>
+ <small id="space"></small></div>`
+ const tabs=[...d.querySelectorAll('.vaultTabs button')]
+ tabs.forEach((button,i)=>button.onclick=()=>{
+  tabs.forEach(t=>t.setAttribute('aria-pressed',t===button))
+  q('generalPane').hidden=!!i;q('backupPane').hidden=!i;d.scrollTop=0
+ })
  document.body.append(d);d.onclose=()=>d.remove();d.showModal()
  const q=k=>d.querySelector('#'+k)
  if(!watch&&window.isSecureContext&&navigator.serviceWorker&&location.protocol!=='file:'){
   const box=document.createElement('section')
   box.className='offlineTools'
-  box.innerHTML='<h3>完整离线安装</h3><p id="packState">检查资源中…</p><label id="pickPack" style="display:inline-flex;position:relative;overflow:hidden;border-radius:10px;padding:12px;background:#874017;color:white">导入离线包<input type="file" aria-label="导入离线包" id="packInput" style="position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer"></label> <button id="onlinePack">在线补齐</button> <button id="verifyPack">校验</button><p>包含全部高清战报、配乐与语音。iPhone 和 iPad 请先添加到主屏幕，再从桌面打开并导入。</p>'
+  box.innerHTML='<strong>离线资源</strong><p id="packState">检查资源中…</p><div class="vaultActions"><label id="pickPack" style="display:inline-flex;position:relative;overflow:hidden;border-radius:10px;padding:12px;background:#874017;color:white">导入离线包<input type="file" aria-label="导入离线包" id="packInput" style="position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer"></label> <button id="onlinePack">在线补齐</button> <button id="verifyPack">校验</button></div>'
   q('pwa').before(box)
   q('packInput').onclick=e=>{e.target.value='';q('packState').textContent='请选择“文件”中的 Avalon-'+VERSION+'.avalon，无需解压。'}
   q('packInput').oncancel=()=>{q('packState').textContent='未选择文件，未开始导入。可重新选择。'}
@@ -60,7 +75,7 @@ async function releasePanel(){
  }
  if(typeof cloudEnabled!=='undefined'&&cloudEnabled)item('pwa',store.cloudStatus||'历史记录','同步历史',()=>{d.close();syncArchive()})
  q('full').onclick=()=>exportSession(db)
- q('take').onclick=async()=>{const ok=await snapshotRealm('手动');d.close();if(ok)releasePanel();else tablePrompt('快照不可用，请下载完整备份',()=>exportSession(db))}
+ q('take').onclick=async()=>{const ok=await snapshotRealm('手动');d.close();if(ok){releasePanel();document.querySelector('.vaultUI[open] .vaultTabs button:last-child')?.click()}else tablePrompt('快照不可用，请下载完整备份',()=>exportSession(db))}
  q('light').onchange=e=>{store.awake=e.target.checked?'on':'off';updateDevice()}
  q('merge').onchange=e=>{const f=e.target.files[0];if(f){d.close();importData(f)}}
  q('closeSettings').onclick=()=>d.close()
@@ -73,7 +88,6 @@ async function releasePanel(){
   db.trash=db.trash.filter(x=>x!==h);db.history.push(h);db.history.sort((x,y)=>y.date-x.date);save();d.close();render();releasePanel()
  })
  if(installApp)item('pwa','桌面应用','安装',()=>installApp?.prompt())
- else q('pwa').append(document.createTextNode(location.protocol==='file:'?'在线版支持添加到主屏幕':'可在浏览器菜单选择安装或添加到主屏幕。'))
  if(!watch&&navigator.serviceWorker&&location.protocol!=='file:')item('pwa','当前版本 '+VERSION,'检查更新',()=>checkRealm(true))
  if(navigator.storage?.estimate)navigator.storage.estimate().then(x=>{q('space').textContent='浏览器存储已用 '+Math.ceil(x.usage/1048576)+' MB · 快照仅保存在本机'})
  try{

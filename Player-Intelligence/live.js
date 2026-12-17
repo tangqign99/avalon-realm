@@ -135,7 +135,7 @@ function radar(id){
 const $=id=>document.getElementById(id),modal=$('modal'),view=$('view')
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
 const tabs=['玩家名册','综合排行','角色专精','荣誉墙','好友默契','创建对局']
-let tab=0,query='',archived=false,focusID,limit=10,order='rate',role='梅林',month='',left,right,seat=null
+let tab=0,query='',archived=false,focusID,limit=10,order='rate',rankRole='梅林',month='',left,right,seat=null
 const short=id=>id.slice(0,6).toUpperCase(),name=id=>esc(find(id)?.name||na)
 const avatar=p=>`<i class="avatar" style="background-position:${p.avatar%4*100/3}% ${Math.floor(p.avatar/4)*100/3}%"></i>`
 const opt=(value,label,sel)=>`<option value="${esc(value)}" ${value===sel?'selected':''}>${esc(label)}</option>`
@@ -162,8 +162,8 @@ function roster(){
  cards()
 }
 function cards(){
- $('cards').innerHTML=db.players.filter(p=>!p.merged_into&&p.archived===(tab===0&&archived)&&(p.name+p.player_id).toLowerCase().includes(query.trim().toLowerCase())).map(p=>{
- const id=p.player_id,a=rows(id),s=stats(a),tag=medals(id).at(-1),picked=db.draft.includes(id)
+ $('cards').innerHTML=db.players.filter(p=>!p.merged_into&&p.archived===(tab===0&&archived)&&(p.name+p.player_id).toLowerCase().includes(query.trim().toLowerCase())).map(p=>({p,a:rows(p.player_id)})).sort((x,y)=>y.a.length-x.a.length).map(({p,a})=>{
+ const id=p.player_id,s=stats(a),tag=medals(id).at(-1),picked=db.draft.includes(id)
  return `<button class="card" ${tab===5&&picked?'disabled':''} onclick="${tab===5?'addSeat':'openProfile'}('${id}')"><span class="id">◆　${short(id)}</span>${avatar(p)}<b>${name(id)}</b><small>${tab===5?(picked?'已入座':'＋ 加入圆桌'):tag?'✧ '+tag.title:'未获称号'}</small><div>${s.count} 局 <em>${rate(s)}</em></div></button>`
  }).join('')||'<article>暂无记录</article>'
 }
@@ -218,10 +218,10 @@ function ranking(){
  const months=[...new Set(db.games.filter(g=>g.status==='completed').map(g=>date(g).slice(0,7)))].sort().reverse()
  if(!month)month=months[0]
  const roleOnly=tab===2||order==='role',monthly=tab===1&&order==='month'
- let scores=active().map(p=>({p,...stats(rows(p.player_id).filter(r=>(!roleOnly||r.role===role)&&(!monthly||date(r).startsWith(month))))})).filter(x=>x.n>=3)
+ let scores=active().map(p=>({p,...stats(rows(p.player_id).filter(r=>(!roleOnly||r.role===rankRole)&&(!monthly||date(r).startsWith(month))))})).filter(x=>x.n>=3)
  scores.sort((a,b)=>tab===1&&order==='wins'?b.w-a.w||b.rate-a.rate:b.rate-a.rate||b.n-a.n)
  view.innerHTML=`<div class="toolbar">${tab===1?`<select onchange="order=this.value;ranking()">＠</select>`.replace('＠',[['rate','总胜率'],['wins','总胜场'],['role','角色表现'],['month','月度胜率']].map(([v,l])=>opt(v,l,order)).join('')):'<h2>角色专精</h2>'}
- ${roleOnly?`<select onchange="role=this.value;ranking()">${[...new Set([...roles,...db.game_players.map(r=>r.role).filter(Boolean),'莫德雷德','正义兰斯洛特','邪恶兰斯洛特'])].map(r=>opt(r,r,role)).join('')}</select>`:''}
+ ${roleOnly?`<select onchange="rankRole=this.value;ranking()">${[...new Set([...roles,...db.game_players.map(r=>r.role).filter(Boolean),'莫德雷德','正义兰斯洛特','邪恶兰斯洛特'])].map(r=>opt(r,r,rankRole)).join('')}</select>`:''}
  ${monthly?`<select onchange="month=this.value;ranking()">${months.map(m=>opt(m,m,month)).join('')}</select>`:''}<small>仅在册玩家 · 至少 3 局有效样本</small></div>
  <div class="ranking">${scores.map((x,i)=>`<button class="rank" onclick="openProfile('${x.p.player_id}')"><strong>${i<3?'♛ ':''}${i+1}</strong>${avatar(x.p)}<b>${name(x.p.player_id)}<small>　${short(x.p.player_id)}</small></b><div class="bar"><i style="width:${percent(x.rate)}"></i></div><span>${x.w} 胜 / ${x.n} 局</span><em>${percent(x.rate)}</em></button>`).join('')||na}</div>`
 }

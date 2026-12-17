@@ -22,23 +22,53 @@ async function packValid(f,data){
  return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')===f.hash
 }
 async function prepareHost(mode,file){
+ if(document.querySelector('dialog[open][data-pack]'))return
  const d=document.createElement('dialog')
- d.className='releasePanel'
- d.innerHTML='<h2>'+({file:'导入完整离线包',online:'补齐离线资源',check:'校验离线资源'})[mode]+'</h2><p aria-live="polite">正在检查本机缓存…</p><progress style="width:100%;accent-color:#a56a31"></progress><p><button hidden>在线修复</button> <button>取消</button></p>'
+ d.dataset.pack='';d.className='releasePanel'
+ d.innerHTML='<h2>'+({file:'导入完整离线包',online:'补齐离线资源',check:'校验离线资源'})[mode]+'</h2><p aria-live="polite">正在启动离线服务，请保持页面开启…</p><progress style="width:100%;accent-color:#a56a31"></progress><p><button hidden>在线修复</button> <button>取消</button></p>'
  const [retry,close]=d.querySelectorAll('button'),info=d.querySelector('p'),bar=d.querySelector('progress')
  document.body.append(d);d.showModal()
+ const again=document.createElement('button')
+ again.hidden=true;close.before(again)
+ again.onclick=()=>{d.close();prepareHost(mode,file)}
  const controller=new AbortController()
  d.onclose=()=>{controller.abort();d.remove()}
  close.onclick=()=>d.close()
  retry.onclick=()=>{d.close();prepareHost('online')}
  try{
   if(mode!=='check')navigator.storage?.persist?.().catch(()=>{})
-  await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('请联网刷新，等待离线服务启用')),12000))])
+  if(file)info.textContent='已选择 '+file.name+'，正在等待离线服务…'
+  let timer,notice=setTimeout(()=>{info.textContent='首次启动正在联网准备基础资源，请保持页面开启，无需重复点击。'},5000)
+  try{
+   await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>{
+    timer=setTimeout(()=>reject(Error('离线服务未就绪。请确认网络可用后点重试，无需重新选文件。')),90000)
+    controller.signal.onabort=()=>reject(Error('已取消'))
+   })])
+  }finally{clearTimeout(timer);clearTimeout(notice)}
+  if(!d.open)return
+  info.textContent='正在检查资源清单…'
   const {cache,files,size}=await loadPackIndex()
-  if(file&&file.size!==size)throw Error('文件大小不符，请使用 Avalon-'+VERSION+'.avalon')
+  // 1.0.10 has the same file order. Never replace current scripts with older ones.
+  const oldLengths={'pack.js':3967,'release.js':10241}
+  const previous=file?.size===42732177&&VERSION==='1.0.11'
+  if(previous){
+   let offset=0
+   for(const f of files){f.start=offset;offset+=oldLengths[f.url]??f.bytes}
+   if(offset!==file.size)throw Error('资源清单已变化，请使用当前版本的离线包')
+  }
+  if(file&&!previous&&file.size!==size){
+   again.textContent='重新选文件';again.onclick=()=>{d.close();releasePanel()}
+   throw Error('文件不匹配。所选 '+file.name+'（'+file.size.toLocaleString()+' 字节），本版需要 Avalon-'+VERSION+'.avalon（'+size.toLocaleString()+' 字节）。请确认版本及下载是否完整。')
+  }
+  let source
+  if(file){
+   info.textContent='正在读取 '+file.name+' · '+(file.size/1e6).toFixed(1)+' MB'
+   try{source=new Uint8Array(await file.arrayBuffer())}
+   catch{throw Error('文件读取失败。请先在“文件”中下载到本机，再重试。')}
+  }
   if(!await cache.match('./'))throw Error('首页缓存缺失，请联网重新打开应用')
   const mime={js:'text/javascript',css:'text/css',webmanifest:'application/manifest+json',html:'text/html;charset=utf-8',mp3:'audio/mpeg',wav:'audio/wav',jpg:'image/jpeg',png:'image/png',webp:'image/webp'}
-  let i=0,done=0,bytes=0,failed=0,repaired=0
+  let reason="",i=0,done=0,bytes=0,failed=0,repaired=0
   bar.max=size
   async function work(){
    while(i<files.length&&d.open){
@@ -48,26 +78,35 @@ async function prepareHost(mode,file){
      if(!hit||!await packValid(f,await hit.arrayBuffer())){
       if(mode==='check')throw Error()
       let data
-      if(file)data=await file.slice(f.start,f.start+f.bytes).arrayBuffer()
+      if(previous&&oldLengths[f.url])throw Error('新版基础文件缺失，请点在线修复')
+      if(file)data=source.subarray(f.start,f.start+f.bytes)
       else{
        const res=await fetch(f.url+'?offline='+VERSION,{signal:controller.signal,cache:'no-store'})
-       if(!res.ok)throw Error()
+       if(!res.ok)throw Error('下载失败 HTTP '+res.status)
        data=await res.arrayBuffer()
       }
-      if(!await packValid(f,data))throw Error()
+      if(!await packValid(f,data))throw Error('内容校验未通过')
       if(!d.open)return
       await cache.put(f.url,new Response(data,{headers:{'Content-Type':mime[f.url.split('.').pop()]||'application/octet-stream'}}))
       repaired++
      }
      done++
-    }catch{failed++}
+    }catch(e){
+     failed++
+     reason ||= e.name==='QuotaExceededError'?'本机存储空间不足，请释放空间后重试':mode==='check'?'缓存缺失或损坏':e instanceof TypeError&&!file?'网络或缓存写入异常':e.message
+    }
     bar.value=bytes+=f.bytes
-    info.textContent=Math.floor(bytes/size*100)+'% · 已校验 '+done+' / '+files.length+' 件 · '+(bytes/1e6).toFixed(1)+' MB'
+    info.textContent=Math.floor(bytes/size*100)+'% · 校验通过 '+done+' / '+files.length+' 件 · '+(bytes/1e6).toFixed(1)+' MB · 已补齐 '+repaired+' 件'
    }
   }
   await Promise.all(Array.from({length:file?3:5},work))
-  if(failed){retry.hidden=false;throw Error(failed+' 件缺失或校验失败，请检查空间后重新导入或在线修复')}
+  if(!d.open)return
+  if(failed){retry.hidden=false;throw Error(reason+'。通过 '+done+' 项，剩余 '+failed+' 项。已成功的资源会保留。')}
   info.textContent='离线已就绪 · '+done+' 件 · '+(size/1e6).toFixed(1)+' MB · 本次补齐 '+repaired+' 件'
- }catch(e){info.textContent=e.message}
- close.textContent='完成'
+  close.textContent='完成'
+ }catch(e){
+  info.textContent='尚未完成 · '+e.message
+  again.textContent ||= '重试'
+  again.hidden=false;close.textContent='关闭';bar.hidden=true
+ }
 }

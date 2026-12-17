@@ -1,4 +1,4 @@
-const VERSION='1.0.10',SYNC_ORIGIN='',canBrowser=typeof navigator!=='undefined'
+const VERSION='1.0.11',SYNC_ORIGIN='',canBrowser=typeof navigator!=='undefined'
 const hostedPages=()=>location.hostname?.endsWith('.github.io')
 const canSync=()=>canBrowser&&/^https?:$/.test(location.protocol)&&(!hostedPages()||SYNC_ORIGIN||typeof cloudEnabled!=='undefined'&&cloudEnabled)
 const apiURL=p=>SYNC_ORIGIN+p
@@ -49,9 +49,10 @@ async function releasePanel(){
  if(!watch&&window.isSecureContext&&navigator.serviceWorker&&location.protocol!=='file:'){
   const box=document.createElement('section')
   box.className='offlineTools'
-  box.innerHTML='<h3>完整离线安装</h3><p id="packState">检查资源中…</p><input type="file" id="packInput" hidden><button id="pickPack">导入离线包</button> <button id="onlinePack">在线补齐</button> <button id="verifyPack">校验</button><p>包含全部高清战报、配乐与语音。iPad 请先添加到主屏幕，再从桌面打开并导入。</p>'
+  box.innerHTML='<h3>完整离线安装</h3><p id="packState">检查资源中…</p><label id="pickPack" style="display:inline-flex;position:relative;overflow:hidden;border-radius:10px;padding:12px;background:#874017;color:white">导入离线包<input type="file" aria-label="导入离线包" id="packInput" style="position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer"></label> <button id="onlinePack">在线补齐</button> <button id="verifyPack">校验</button><p>包含全部高清战报、配乐与语音。iPhone 和 iPad 请先添加到主屏幕，再从桌面打开并导入。</p>'
   q('pwa').before(box)
-  q('pickPack').onclick=()=>q('packInput').click()
+  q('packInput').onclick=e=>{e.target.value='';q('packState').textContent='请选择“文件”中的 Avalon-'+VERSION+'.avalon，无需解压。'}
+  q('packInput').oncancel=()=>{q('packState').textContent='未选择文件，未开始导入。可重新选择。'}
   q('packInput').onchange=e=>{const f=e.target.files[0];if(f){d.close();prepareHost('file',f)}}
   q('onlinePack').onclick=()=>{d.close();prepareHost('online')}
   q('verifyPack').onclick=()=>{d.close();prepareHost('check')}

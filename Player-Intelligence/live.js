@@ -214,6 +214,12 @@ function mergeDialog(id){popup('合并玩家档案',`<p>将「${name(id)}」并�
  merge(id,dest);focusID=dest
 })}
 
+function selectRank(b){
+ if(b.dataset.rank==='order')order=b.value
+ else if(b.dataset.rank==='role')rankRole=b.value
+ else month=b.value
+ ranking()
+}
 function ranking(){
  const months=[...new Set(db.games.filter(g=>g.status==='completed').map(g=>date(g).slice(0,7)))].sort().reverse()
  if(!month)month=months[0]
@@ -248,9 +254,12 @@ function ranking(){
  }
  let scores=active().map(p=>({p,...performance(p.player_id)})).filter(x=>today?x.n>0:kind?x.count>=3:x.n>=3)
  scores.sort((a,b)=>tab===1&&order==='wins'?b.w-a.w||b.rate-a.rate:b.rate-a.rate||b.n-a.n)
- view.innerHTML=`<div class="toolbar">${tab===1?`<select onchange="order=this.value;ranking()">＠</select>`.replace('＠',[['rate','总胜率'],['wins','总胜场'],['role','角色表现'],['month','月度胜率'],...Object.entries(kinds).map(([k,v])=>[k,v[0]])].map(([v,l])=>opt(v,l,order)).join('')):today?'<h2>今日胜率 · '+day+'</h2>':'<h2>角色专精</h2>'}
- ${roleOnly?`<select onchange="rankRole=this.value;ranking()">${[...new Set([...roles,...db.game_players.map(r=>r.role).filter(Boolean),'莫德雷德','正义兰斯洛特','邪恶兰斯洛特'])].map(r=>opt(r,r,rankRole)).join('')}</select>`:''}
- ${monthly?`<select onchange="month=this.value;ranking()">${months.map(m=>opt(m,m,month)).join('')}</select>`:''}<small>${today?'按本机日期 · 今日已结束的有效对局':(kind?kind[1]+' · ':'')+'仅在册玩家 · 至少 3 局有效样本'}</small></div>
+ const buttons=(key,items,current)=>'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,94px),1fr));gap:5px;width:100%;margin:5px 0">'+items.map(([v,label])=>'<button style="min-height:42px;font-size:13px;padding:6px 2px;letter-spacing:0;'+(v===current?'background:#935119;color:#fff8e7;border-color:#dcaa60':'')+'" aria-pressed="'+(v===current)+'" data-rank="'+key+'" value="'+esc(v)+'" onclick="selectRank(this)">'+esc(label)+'</button>').join('')+'</div>'
+ const categories=[['rate','总胜率'],['wins','总胜场'],['role','角色表现'],['month','月度胜率'],...Object.entries(kinds).map(([k,v])=>[k,v[0]])]
+ const cast=[...new Set([...roles,...db.game_players.map(r=>r.role).filter(Boolean),'莫德雷德','正义兰斯洛特','邪恶兰斯洛特'])]
+ view.innerHTML=`<div>${tab===1?buttons('order',categories,order):today?'<h2>今日胜率 · '+day+'</h2>':'<h2>角色专精</h2>'}
+ ${roleOnly?buttons('role',cast.map(r=>[r,r]),rankRole):''}
+ ${monthly?buttons('month',months.map(m=>[m,m]),month):''}<small>${today?'按本机日期 · 今日已结束的有效对局':(kind?kind[1]+' · ':'')+'仅在册玩家 · 至少 3 局有效样本'}</small></div>
  <div class="ranking">${scores.map((x,i)=>`<button class="rank" onclick="openProfile('${x.p.player_id}')"><strong>${i<3?'♛ ':''}${i+1}</strong>${avatar(x.p)}<b>${name(x.p.player_id)}<small>　${short(x.p.player_id)}</small></b><div class="bar"><i style="width:${percent(x.rate)}"></i></div><span>${x.w} ${kind?kind[2]:'胜'} / ${x.n} ${kind?kind[3]:'局'}</span><em>${percent(x.rate)}</em></button>`).join('')||na}</div>`
 }
 function friends(){

@@ -55,7 +55,9 @@ async function prepareHost(mode,file){
   if(file?.size===42735447)Object.assign(oldLengths,{'realm.js':11713,'pack.js':6432,'Player-Intelligence/live.js':24114})
   oldLengths['realm.css']=104194
   if(file?.size===42738952)Object.assign(oldLengths,{'realm.js':11713,'pack.js':6564,'release.js':14075,'Player-Intelligence/live.js':24114})
-  const previous=[42732177,42734846,42735221,42735447,42738952].includes(file?.size)&&VERSION==='1.0.15'
+  Object.assign(oldLengths,{'watch.html':1190,'guest.js':1679})
+  if(file?.size===42741790)Object.assign(oldLengths,{'realm.js':11713,'pack.js':6748,'release.js':14484,'Player-Intelligence/live.js':24114,'realm.css':106439})
+  const previous=[42741790,42732177,42734846,42735221,42735447,42738952].includes(file?.size)&&VERSION==='1.0.16'
   if(previous){
    let offset=0
    for(const f of files){f.start=offset;offset+=oldLengths[f.url]??f.bytes}

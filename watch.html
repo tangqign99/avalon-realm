@@ -1,7 +1,205 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f6e9cd"><title>抵抗组织 阿瓦隆 · 莫德雷德的叛徒版</title>
-<link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="media/icon-180.png"><link rel="icon" href="media/icon-192.png"><link rel="stylesheet" href="realm.css">
+<link rel="icon" href="data:,"><link rel="preconnect" href="https://nzbpopxrxniixnhnqktw.supabase.co" crossorigin><style>*{box-sizing:border-box}body{margin:0;background:#101f31;color:#fff1d9;font:15px system-ui}body[data-theme=paper]{background:#fff6e6;color:#36271b}button{cursor:pointer}.ico{width:15px;height:15px}article{max-width:520px;margin:auto;padding:18px}article a{display:block;border:1px solid #bc985988;border-radius:14px;padding:16px;text-decoration:none}#ui .watchScore .houseMark{display:none}.relicTag{color:var(--wGold);font-weight:600;margin-right:3px}
+#ui .watchShell{
+ --yes:#78dfcd;--no:#ffa297;--wGold:#edc384;--wb:#101f31ee;--wt:#fff1d9;--wBorder:#e3c18838;--wMuted:#c4c8cc;
+ --cell:clamp(26px,calc((100svh - 371px)/var(--n)),44px);
+ --rail:clamp(86px,25vw,140px);
+ margin:0 auto;width:min(100%,1000px);padding:6px clamp(8px,2.3vw,22px) max(8px,env(safe-area-inset-bottom));color:var(--wt);background:var(--wb);min-height:100svh;font:14px/1.25 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums
+}
+body[data-theme=paper] #ui .watchShell{--yes:#106359;--no:#a43526;--wGold:#89531e;--wb:#fff6e6e8;--wt:#36271b;--wBorder:#9c643435;--wMuted:#70593e}
+#ui .watchShell button{margin:0;padding:0;min-height:0;box-shadow:none;background:none;color:inherit;border:none;font:inherit;letter-spacing:normal}
+#ui .watchShell header,.watchScore,.watchScore span,.watchTabs,.watchKey,.watchTeam,.watchMarks,.watchMarks span,.watchKey span{display:flex;align-items:center}
+#ui .watchShell header{gap:6px;min-height:46px}
+.watchShell header>div{margin-right:auto;display:grid;gap:3px}
+.watchShell header strong{font-weight:650;letter-spacing:.04em}
+#ui .watchShell header button,#ui .watchKey button{border:1px solid var(--wBorder);padding:0 9px;height:34px;color:var(--wGold);border-radius:9px;font-size:13px}
+#ui .watchShell header button:first-of-type{font-size:18px}
+#watchStatus{color:var(--yes);font-size:11px;letter-spacing:.1em}
+#watchStatus[data-offline]{color:var(--no)}
+.watchScore{justify-content:center;gap:18px;padding:5px 0 8px;font:600 17px serif}
+.watchScore span{gap:9px}
+.watchScore b{font:600 30px/1.1 Georgia}.watchScore i{color:var(--wGold)}
+.watchScore .houseMark{width:32px;height:34px;background:none left center/200% 100% no-repeat}
+.watchScore .raven{background-position:right center}
+.watchTabs{gap:4px}
+#ui .watchTabs button{flex:1;border:1px solid var(--wBorder);height:36px;border-radius:8px;font-weight:600;font-size:clamp(12px,3.3vw,15px)}
+#ui .watchTabs button[aria-pressed=true]{background:#bc8b3430;border-color:var(--wGold)}
+.watchTabs b{margin-left:3px;font:700 15px system-ui}
+.watchKey{gap:10px;min-height:42px;font-size:12px;color:var(--wMuted)}
+#ui .watchKey button{margin-left:auto;height:28px;font-size:12px}
+#ui .watchKey button:disabled{opacity:.8;border-color:transparent}
+#ui .watchKey span:nth-child(3){color:var(--wGold)}
+.watchKey img,.watchMarks img{width:23px;height:23px;object-fit:cover;border-radius:50%;margin-right:4px}
+.watchScroll{overflow-x:auto;overscroll-behavior-x:contain;border-radius:12px;border:1px solid var(--wBorder);scrollbar-width:thin;scrollbar-color:var(--wBorder) transparent}
+.watchScroll{container-type:inline-size}
+.watchGrid{display:grid;min-width:calc(var(--rail) + var(--count) * 45px);grid-template-columns:var(--rail) repeat(var(--count),minmax(0,1fr));isolation:isolate}
+@supports(width:1cqw){
+ .watchGrid{min-width:calc(var(--rail) + var(--count) * max(44px,(100cqw - var(--rail)) / 5))}
+ @container(min-width:550px){.watchGrid{min-width:calc(var(--rail) + var(--count) * 54px)}}
+}
+#ui .watchGrid em{position:static;justify-content:center;text-align:center;padding:0;margin:0;line-height:1;letter-spacing:0}
+#ui .watchGrid em svg{margin:0;width:14px;height:14px}
+#ui .watchNames>div{min-width:0;overflow:hidden}
+#ui .watchNames>div span{min-width:0}
+#ui .watchGrid .watchNames{z-index:3}
+#ui .watchGrid .watchCol{overflow:hidden}
+.watchNames,#ui .watchGrid .watchCol{display:grid;grid-template-rows:23px 26px repeat(var(--n),var(--cell)) 26px 24px;text-align:center;align-items:stretch;min-width:0;border-radius:0;color:var(--wt)}
+.watchNames{position:sticky;left:0;z-index:1;background:#14273c;box-shadow:3px 0 7px #0001}
+[data-theme=paper] .watchNames{background:#faeed9}
+.watchNames>*,.watchCol>*{display:flex;align-items:center;justify-content:center;font-size:13px;font-style:normal}
+.watchNames>div{border-top:1px solid var(--wBorder);justify-content:start;gap:5px}
+.watchNames>div b{width:22px;color:var(--wGold);flex:none;font:600 16px Georgia}
+.watchNames>div span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:550}
+.watchNames>b,.watchNames>em,.watchNames>small,.watchNames>strong{font-size:12px;color:var(--wMuted)}
+.watchCol>b,.watchNames>b{background:#b3863514}
+.watchCol em{gap:2px;color:var(--wGold);font-weight:700}
+.watchCol .ico{height:15px;width:15px;margin:0}
+.watchCol span{margin:2px;border-radius:6px;font:600 17px system-ui}
+.watchShell .pos,.watchShell .vYes{color:var(--yes)}
+.watchShell .neg,.watchShell .vNo{color:var(--no)}
+.watchCol .pos{background:color-mix(in srgb,var(--yes) 14%,transparent)}
+.watchCol .neg{background:color-mix(in srgb,var(--no) 15%,transparent)}
+.watchCol .waiting{color:var(--wGold);background:#b4986410}
+.watchCol span.aboard{box-shadow:inset 0 0 0 1.6px #c39140;position:relative}
+.watchCol span.aboard:after{content:"";position:absolute;right:3px;top:3px;border:3px solid #be8c37;border-radius:50%}
+.watchCol strong,.watchNames>strong{border-top:1px solid var(--wBorder)}
+.watchCol .vReject{color:var(--wMuted)}
+#ui .watchGrid .watchCol.start{border-left:1px solid var(--wBorder)}
+#ui .watchGrid .watchCol[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px #b88742;background:#ba8b3916}
+.watchDetail{margin-top:8px;border:1px solid var(--wBorder);padding:8px 10px;border-radius:12px;background:#ad803010}
+.watchTeam,.watchMarks{gap:7px;flex-wrap:wrap;font-size:13px;justify-content:space-between}
+.watchTeam b,.watchTeam strong{color:var(--wGold)}
+.watchMarks{justify-content:start;margin-top:6px;column-gap:13px;font-size:12px}
+.watchEmpty{text-align:center;padding:15vh 10px;color:var(--wGold)}
+.watchEmpty .crest{width:65px;height:65px}
+@media(max-width:365px){.watchKey{gap:5px;font-size:11px}#ui .watchKey button{padding:0 4px}.watchTeam{font-size:12px}.watchNames>div{gap:2px}}
+@media(max-height:730px){#ui .watchShell{--cell:clamp(24px,calc((100svh - 325px)/var(--n)),36px)}.watchScore{padding:0 0 3px}.watchKey{min-height:34px}.watchMarks img{width:17px;height:17px}.watchCol span{margin:1px 2px;font-size:15px}}
+
+</style>
 <body data-theme="paper"><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="crest" viewBox="0 0 100 110">
 <path d="M50 3L56 17 53 61 50 88 47 61 44 17Z M29 31L40 35 50 31 60 35 71 31 66 39 50 42 34 39Z" fill="currentColor"/>
 <path id="wing" d="M45 27L31 11 34 25 12 17 24 35 17 33Q14 77 45 94L50 104M38 49L28 44Q30 66 43 77L38 49Z M9 48Q3 79 38 97M11 65L2 58M15 75L4 70M23 85L11 82M32 92L22 92" stroke="currentColor" fill="none" stroke-width="2.5"/><use href="#wing" transform="translate(100 0) scale(-1 1)"/>
-</symbol></defs></svg><main><div id="ui">正在连接同桌…</div></main><script src="cloud.js"></script><script src="council.js"></script><script src="realm.js"></script><script src="guest.js"></script>
+</symbol></defs></svg><main><div id="ui">正在连接同桌…</div></main><script>const cloudURL='https://nzbpopxrxniixnhnqktw.supabase.co',publicKey='sb_publishable_d63FdIEU3JPG_3wIbrBD_A_g7NSroZw',cloudEnabled=!!(cloudURL&&publicKey)
+async function cloudRequest(path,args){
+ const r=await fetch(cloudURL+'/rest/v1/'+path,{method:args?'POST':'GET',headers:{apikey:publicKey,'Content-Type':'application/json'},body:args?JSON.stringify(args):undefined,signal:AbortSignal.timeout(path.startsWith('game_records')?45000:12000),cache:'no-store'})
+ if(!r.ok)throw Error('服务未就绪 '+r.status)
+ return r.json()
+}
+const cloudRpc=(name,args)=>cloudRequest('rpc/ar_realm_v1_'+name,args)
+
+const crest='<svg class="crest" aria-hidden="true"><use href="#crest"/></svg>'
+const paths={
+ undo:'M9 5 3 11l6 6M3 11h11a6 6 0 0 1 6 6v2',
+ link:'M10 14a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 10a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2',
+ exit:'M10 4H4v16h6M9 12h12m-5-5 5 5-5 5',
+ home:'M4 4l16 16m-7-2 5-5M4 20L20 4m-9 14-5-5M4 4l1 5M4 4l5 1m11-1-1 5m1-5-5 1',
+ history:'M4 6v5h5M4 11a8 8 0 1 1 1 6M12 8v5l3 2',
+ stats:'M3 20v-3q0-4 6-4t6 4v3M9 4a3.5 3.5 0 1 0 .01 0M16 4q6 3 0 7m1 3q4 0 4 6',
+ crown:'M3 6l5 5 4-7 4 7 5-5-2 11H5ZM6 20h12',
+ moon:'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z',
+ magic:'M12 2l2 8 8 2-8 2-2 8-2-8-8-2 8-2Z',
+ shuffle:'M3 6h3c5 0 7 12 11 12h4l-3-3m3 3-3 3M3 18h3l3-4m5-6 3-2h4l-3-3m3 3-3 3'
+}
+
+function icon(k){return '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>'}
+const phases={draw:'兰斯洛特抽牌',team:'选择队员',revise:'调整队员',prepare:'准备发言',speech:'圆桌发言',adjust:'确认队伍',vote:'记录票型',quest:'执行任务',kill:'刺杀梅林',lady:'湖中女神',done:'身份揭晓'}
+function scoreCrest(lion){
+ return '<i class="houseMark '+(lion?'lion':'raven')+'" aria-hidden="true"></i>'
+}
+let watchPick=null,watchColumns=[],watchPanned=false
+window.addEventListener?.('resize',()=>{
+ if(typeof watch==='undefined'||!watch||!g||page!=='watch')return
+ const box=el('ui')?.querySelector('.watchScroll'),col=box?.querySelector('.watchCol')
+ if(!col)return
+ const width=col.getBoundingClientRect().width
+ if(watchPick===null&&!watchPanned)box.scrollLeft=box.scrollWidth
+ else box.scrollLeft=width*(watchPick===null?Math.round(box.scrollLeft/width):Math.max(0,watchPick-2))
+})
+function watchSelect(index){
+ if(!watch||!g)return
+ watchPick=index;watchPanned=false
+ watchBoard(el('ui'),g,true)
+}
+function watchRound(r){
+ const idx=watchColumns.findLastIndex(a=>a.r===r)
+ if(idx>=0)watchSelect(idx)
+}
+function watchBoard(ui,h,focus=false){
+ const old=ui.querySelector('.watchScroll'),scroll=old?.scrollLeft||0
+ const n=h.names.length,done=h.logs.filter(a=>a.f!==null),won=done.filter(a=>a.ok).length
+ const now=h.afterRound?.r||h.r,phase=h.w?h.w+'方胜利':h.stage==='night'?'夜间行动':phases[h.stage]||'进行中'
+ const counts={}
+ watchColumns=h.logs.map(a=>({...a,num:counts[a.r]=(counts[a.r]||0)+1}))
+ if(!h.w&&['team','revise','speech','prepare','adjust','vote','quest'].includes(h.stage)){
+  watchColumns.push({r:h.r,num:(counts[h.r]||0)+1,l:h.l,team:h.team||[],holder:h.holder,no:h.stage==='quest'?h.no:null,pending:true})
+ }
+ if(watchPick!==null&&(!watchColumns[watchPick]||watchPick>=watchColumns.length))watchPick=null
+ const pos=watchPick??watchColumns.length-1,a=watchColumns[pos],r=a?.r||now
+ const iconPic=(file,t)=>'<b class="relicTag">'+({lake:'湖中',sword:'剑',shift:'兰斯'})[file]+'</b>'
+ const stage=roundTitle(now)+' · '+esc(phase)
+ const tabs=[1,2,3,4,5].map(k=>{
+  const m=done.find(x=>x.r===k),has=watchColumns.some(x=>x.r===k)
+  return '<button '+(has?'':'disabled')+' aria-pressed="'+(k===r)+'" onclick="watchRound('+k+')">'+roundTitle(k)+'<b class="'+(!m?'':m.ok?'vYes':'vNo')+'">'+(m?m.ok?'✓':'×':k===now&&!h.w?'•':'')+'</b></button>'
+ }).join('')
+ const names=h.names.map((v,i)=>'<div title="'+esc(v)+'" onclick="tablePrompt(this.title)"><b>'+(i+1)+'</b><span>'+esc(v)+'</span></div>').join('')
+ const cols=watchColumns.map((x,i)=>{
+  const known=Array.isArray(x.no)&&!x.unknown,yes=known?n-x.no.length:0
+  const cells=h.names.map((name,k)=>{
+   const id=k+1,aboard=x.team.includes(id),no=known&&x.no.includes(id)
+   return '<span class="'+(aboard?'aboard ':'')+(known?no?'neg':'pos':'waiting')+'" title="'+esc(name)+(aboard?' · 出征提名':'')+'">'+(known?no?'×':'✓':aboard?'◆':'·')+'</span>'
+  }).join('')
+  const outcome=x.pending?(x.no?'执行':'待投'):x.f===null?'否决':x.ok?'成功':'失败'
+  return '<button aria-pressed="'+(i===pos)+'" aria-label="'+roundTitle(x.r)+'第'+x.num+'次提案，队长'+esc(x.l)+'号，'+outcome+'" onclick="watchSelect('+i+')" class="watchCol '+(x.num===1?'start':'')+'"><b>'+esc(x.r)+'·'+x.num+'</b><em>'+icon('crown')+esc(x.l||'—')+'</em>'+cells+'<strong>'+(known?yes+':'+x.no.length:'—')+'</strong><small class="'+(x.pending?'':x.f===null?'vReject':x.ok?'vYes':'vNo')+'">'+outcome+'</small></button>'
+ }).join('')
+ const lake=(h.checks||[]).find(c=>c.r===r)
+ const lakeInfo=lake?esc(lake.from)+' → '+esc(lake.to||'待选')+'　'+(['待声明','称正义','称邪恶','拒绝声明'][lake.claim]||'未声明'):''
+ const sword=a?.holder?esc(a.holder)+(a.f===null?' 持剑 · 否决':a.target===0?' 未使用':a.target?' → '+esc(a.target)+(a.claim?'　'+esc(swordClaims[a.claim]||''):'　未声明'):a.pending?' 持剑':' 持剑 · 待补录'):''
+ const shift=h.mode&&typeof h.deck?.[r-1]==='boolean'?(h.deck[r-1]?'阵营互换':'阵营不变'):''
+ const marks=(lakeInfo?'<span>'+iconPic('lake','湖中女神')+lakeInfo+'</span>':'')+(sword?'<span>'+iconPic('sword','王者之剑')+sword+'</span>':'')+(shift?'<span>'+iconPic('shift','兰斯洛特')+shift+'</span>':'')
+ const info=a?'<div class="watchTeam"><b>'+roundTitle(r)+' · '+a.num+' 提</b><span>'+(a.team.length?'队伍 '+esc(a.team.join(' · ')):'组队中')+'</span><strong>'+(Number.isInteger(a.f)?a.f+' 张失败':a.f===null?'未发车':'')+'</strong></div>':''
+ const holder=h.lady?'<span>'+iconPic('lake','湖中女神')+esc(h.lady)+' 持有</span>':''
+ ui.innerHTML='<div class="watchShell" style="--n:'+n+'"><header><div><small id="watchStatus">● 同桌只读</small><strong>'+stage+'</strong></div><button onclick="theme()" aria-label="切换主题">◐</button><button onclick="poster(g)" aria-label="保存公开战报">保存战报</button></header>'+
+ '<div class="watchScore"><span>'+scoreCrest(true)+'正义 <b>'+won+'</b></span><i>✦</i><span><b>'+(done.length-won)+'</b> 邪恶'+scoreCrest(false)+'</span></div>'+
+ '<div class="watchTabs">'+tabs+'</div><div class="watchKey"><span class="vYes">✓ 赞成</span><span class="vNo">× 反对</span><span>▣ 入队</span>'+holder+'<button onclick="watchSelect(null)" '+(watchPick===null&&!watchPanned?'disabled':'')+'>'+(watchPick===null&&!watchPanned?'最新':'回最新')+'</button></div>'+
+ (cols?'<div class="watchScroll"><div class="watchGrid" style="--count:'+watchColumns.length+';--n:'+n+'"><div class="watchNames"><b>轮 · 提案</b><em>队长</em>'+names+'<strong>赞 : 反</strong><small>结果</small></div>'+cols+'</div></div>':'<div class="watchEmpty">'+crest+'<p>等待第一支队伍</p></div>')+
+ '<div class="watchDetail">'+info+(marks?'<div class="watchMarks">'+marks+'</div>':'')+(h.kill?'<div>刺杀目标 · '+esc(h.kill)+' 号</div>':'')+'</div></div>'
+ const box=ui.querySelector('.watchScroll'),col=ui.querySelector('.watchCol[aria-pressed=true]')
+ if(!box||!col)return
+ box.onscroll=()=>{watchPanned=box.scrollWidth-box.scrollLeft-box.clientWidth>3;const b=ui.querySelector('.watchKey button');if(watchPick===null&&b){b.disabled=!watchPanned;b.textContent=watchPanned?'回最新':'最新'}}
+ if(watchPick===null)box.scrollLeft=watchPanned?scroll:box.scrollWidth
+ else{
+  box.scrollLeft=scroll
+  const label=ui.querySelector('.watchNames').getBoundingClientRect(),rect=col.getBoundingClientRect()
+  if(focus||rect.left<label.right||rect.right>box.getBoundingClientRect().right)box.scrollLeft+=rect.left-label.right-(box.clientWidth-label.width-rect.width)/2
+ }
+}
+const watch=new URLSearchParams(location.search).get('view'),page='watch',el=id=>document.getElementById(id)
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const swordClaims=['未声明','称原牌为成功','称原牌为失败'],roundTitle=r=>'第'+'〇一二三四五'[r]+'轮'
+let g
+function theme(){document.body.dataset.theme=document.body.dataset.theme==='paper'?'midnight':'paper'}
+function tablePrompt(t){alert(t)}
+function poster(){location.assign('./?view='+watch+'&report=1')}
+async function refreshBoard(){
+ const ui=el('ui')
+ try{
+  const data=cloudEnabled?await cloudRpc(watch?'view':'list',watch?{room:watch}:{}):await (await fetch(watch?'/room/'+watch:'/tables',{cache:'no-store',signal:AbortSignal.timeout(8000)})).json()
+  if(!watch){
+   ui.innerHTML='<article><h2>同桌对局</h2>'+data.filter(r=>/^[a-f0-9]{32}$/.test(r.id)).map(r=>'<p><a style="color:inherit" href="?view='+r.id+'">圆桌 '+r.id.slice(0,6).toUpperCase()+' · '+Number(r.n)+' 人 · '+roundTitle(Number(r.r))+'　'+Number(r.j)+' : '+Number(r.e)+' ›</a></p>').join('')+(data.length?'':'暂无进行中的对局')+'</article>'
+  }else{
+   if(!data)throw Error()
+   if(JSON.stringify(data)!==JSON.stringify(g)||el('watchStatus')?.dataset.offline){watchBoard(ui,data);g=data;try{sessionStorage.setItem('watch:'+watch,JSON.stringify(data))}catch{}}
+  }
+ }catch{
+  const status=el('watchStatus')
+  if(status){status.textContent='上次进度 · 重连中';status.dataset.offline='1'}
+  else ui.textContent='暂时无法连接同桌服务，正在重试…'
+ }finally{setTimeout(refreshBoard,watch?2000:8000)}
+}
+if(watch)try{
+ const saved=JSON.parse(sessionStorage.getItem('watch:'+watch))
+ if(saved){watchBoard(el('ui'),saved);g=saved;el('watchStatus').textContent='上次进度 · 同步中';el('watchStatus').dataset.offline='1'}
+}catch{}
+if(!watch||/^[a-f0-9]{32}$/.test(watch))refreshBoard()
+else el('ui').textContent='对局链接无效'</script>

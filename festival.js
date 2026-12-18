@@ -1,7 +1,11 @@
 // A gathering groups archived games without changing their seat or name snapshots.
 function gathering(){return db.parties?.at(-1)}
+function dayReport(){
+ const date=new Date().setHours(0,0,0,0),tomorrow=new Date(date)
+ return {daily:true,date,end:tomorrow.setDate(tomorrow.getDate()+1)}
+}
 function partyGames(p=gathering()){
- return p?db.history.filter(h=>h.party===p.id&&h.stage==='done').sort((a,b)=>a.date-b.date):[]
+ return p?db.history.filter(h=>h.stage==='done'&&(p.daily?(h.end||h.date)>=p.date&&(h.end||h.date)<p.end:h.party===p.id)).sort((a,b)=>a.date-b.date):[]
 }
 function partySwitch(){
  if(g)return tablePrompt('请先结束本局')
@@ -27,29 +31,29 @@ function partyTotals(p){
   return [['最长连胜','刺杀成功','出征最多'][i],top?ranks.filter(x=>x[k]===top).map(x=>x.name).join('、')+' · '+top+(i?' 次':' 局'):'暂无记录']
  })
  const count=w=>list.filter(h=>h.w===w).length
- return {ranks,awards,list,line:list.length+' 局　'+ranks.length+' 人　'+Math.round(((p?.end||Date.now())-(p?.date||Date.now()))/60000)+' 分钟',score:'正义  '+count('正义')+'   :   '+count('邪恶')+'  邪恶'}
+ return {ranks,awards,list,line:list.length+' 局　'+ranks.length+' 人　'+Math.round((p?.daily?list.reduce((n,h)=>n+Math.max(0,(h.end||h.date)-h.date),0):(p?.end||Date.now())-(p?.date||Date.now()))/60000)+' 分钟',score:'正义  '+count('正义')+'   :   '+count('邪恶')+'  邪恶'}
 }
 function portal(){
  initSettings()
- const p=gathering(),active=p&&!p.end,t=partyTotals(p)
+ const t=partyTotals(dayReport())
  return '<div class="gate"><div class="intro"><h1>阿瓦隆</h1><div class="emblem">'+crest+'</div><h2 class="order">抵抗组织</h2><p>莫德雷德的叛徒版</p></div><article class="entry">'+
  (g?'<p>'+g.names.length+' 人 · '+roundTitle(g.r)+' · '+(phases[g.stage]||'夜间行动')+'</p>'+cta('继续对局',go('play')):cta('开始新对局　→',go('home')))+
- '<div class="gatePair">'+btn(icon('link')+' 加入对局','joinTable()')+btn(icon('crown')+' '+(active?'今夜战况':p?'聚会战报':g?'我的聚会':'开启聚会'),p||g?go('party'):'partySwitch()')+'</div>'+
- (active?'<p>'+t.line+'<br><b>'+t.score+'</b></p>':'')+
+ '<div class="gatePair">'+btn(icon('link')+' 加入对局','joinTable()')+btn(icon('crown')+' '+'本日战报',"partyIndex=-1;show('party')")+'</div>'+
+ (t.list.length?'<p>'+t.line+'<br><b>'+t.score+'</b></p>':'')+
  '<div class="gatePair">'+btn(icon('history')+' 战争档案',go('history'))+btn(icon('stats')+' 玩家情报',go('stats'))+'</div><button class="releaseBtn" onclick="releasePanel()">备份与设置 · '+VERSION+'</button></article></div>'
 }
 let partyIndex=-1
 function gatheringView(){
- const all=db.parties||[],latest=gathering(),p=all[partyIndex]||latest
+ const all=db.parties||[],latest=gathering(),p=all[partyIndex]||dayReport()
  const t=partyTotals(p)
- return '<article class="feast"><small>AVALON　 /　 ROUND TABLE</small><h1>'+(p?.end?'聚会战报':'今夜战况')+'</h1>'+
- (all.length?'<select aria-label="聚会记录" onchange="partyIndex=+this.value;render()">'+all.map((x,i)=>'<option value="'+i+'" '+(x===p?'selected':'')+'>'+new Date(x.date).toLocaleString()+(x.end?'':' · 进行中')+'</option>').reverse().join('')+'</select>':'')+
+ return '<article class="feast"><small>AVALON　 /　 ROUND TABLE</small><h1>'+(p.daily?'本日战报':p.end?'历史聚会':'今夜战况')+'</h1>'+
+ (all.length?'<select aria-label="战报范围" onchange="partyIndex=+this.value;render()"><option value="-1">本日战报</option>'+all.map((x,i)=>'<option value="'+i+'" '+(x===p?'selected':'')+'>'+new Date(x.date).toLocaleString()+(x.end?'':' · 进行中')+'</option>').reverse().join('')+'</select>':'')+
  (p?'<p>'+t.line+'</p><h2>'+t.score+'</h2>':'')+
- (t.list.length?t.ranks.map((x,i)=>'<div class="rankLine"><b>'+(x.n?i+1:'—')+'</b><strong>'+esc(x.name)+'</strong><small>'+x.games+' 局</small><span>'+(x.n?x.w+' 胜 '+(x.n-x.w)+' 负':'暂无记录')+'</span></div>').join('')+'<small>按胜场排序 · 未知阵营不计胜负</small><h3>聚会荣誉</h3>'+t.awards.map(([k,v])=>'<p>'+k+'　<b>'+esc(v)+'</b></p>').join('')+cta('保存聚会战报','partyPoster()'):'<p>开启聚会后，归档的对局会计入本次战况。<br>跨过午夜，仍可继续记录。</p>')+
+ (t.list.length?t.ranks.map((x,i)=>'<div class="rankLine"><b>'+(x.n?i+1:'—')+'</b><strong>'+esc(x.name)+'</strong><small>'+x.games+' 局</small><span>'+(x.n?x.w+' 胜 '+(x.n-x.w)+' 负':'暂无记录')+'</span></div>').join('')+'<small>按胜场排序 · 未知阵营不计胜负</small><h3>'+(p.daily?'本日荣誉':'聚会荣誉')+'</h3>'+t.awards.map(([k,v])=>'<p>'+k+'　<b>'+esc(v)+'</b></p>').join('')+cta(p.daily?'保存本日战报':'保存历史战报','partyPoster()'):'<p>暂无已结束的对局</p>')+
  (!g?btn(latest&&!latest.end?'结束聚会':'开启新聚会','partyIndex=-1;partySwitch()'):'')+btn(g?'继续对局':'开局',go(g?'play':'home'))+'</article>'
 }
 function partyPoster(){
- const p=db.parties[partyIndex]||gathering(),t=partyTotals(p),paper=document.body.dataset.theme==='paper'
+ const p=db.parties?.[partyIndex]||dayReport(),t=partyTotals(p),paper=document.body.dataset.theme==='paper'
  const c=document.createElement('canvas'),ctx=c.getContext('2d'),ink=paper?'#392616':'#fff0d7',gold=paper?'#894418':'#eac68a'
  c.width=1080;c.height=720+82*t.ranks.length
  const bg=ctx.createLinearGradient(0,0,0,c.height)
@@ -58,12 +62,12 @@ function partyPoster(){
  for(const a of [26,36])ctx.strokeRect(a,a,c.width-2*a,c.height-2*a)
  const line=(s,y,size,x=540,align='center',w=920,color=ink)=>{ctx.fillStyle=color;ctx.font='600 '+size+'px serif';ctx.textAlign=align;ctx.fillText(s,x,y,w)}
  line('✦    A V A L O N    R E A L M    ✦',100,26,540,'center',900,gold)
- line('圆桌聚会战报',195,70);line(new Date(p.date).toLocaleDateString()+'　·　'+t.line,255,32);line(t.score,343,52,540,'center',900,gold)
+ line(p.daily?'本日战报':'历史聚会',195,70);line(new Date(p.date).toLocaleDateString()+'　·　'+t.line,255,32);line(t.score,343,52,540,'center',900,gold)
  let y=437
  t.ranks.forEach((x,i)=>{ctx.fillStyle=paper?'#93522010':'#ffffff09';ctx.fillRect(76,y-49,928,70)
  line(x.n?i+1:'—',y,34,126,'center',65,gold);line(x.name,y,37,200,'left',360);line(x.games+' 局',y,30,655);line(x.n?x.w+' 胜 '+(x.n-x.w)+' 负':'暂无记录',y,34,957,'right',235);y+=82})
  t.awards.forEach(([k,v])=>{line(k,y+25,32,105,'left',180,gold);line(v,y+25,32,973,'right',655);y+=62})
- const a=document.createElement('a');a.href=c.toDataURL();a.download='阿瓦隆聚会战报-'+p.date+'.png';a.click()
+ const a=document.createElement('a');a.href=c.toDataURL();a.download='阿瓦隆'+(p.daily?'本日战报':'历史聚会')+'-'+p.date+'.png';a.click()
 }
 function configSnapshot(){
  const {roles,lady,sword,mode,timing,total,per,people}=setupState
@@ -103,7 +107,7 @@ function celebration(h){
  return '<article class="victory '+(h.w==='邪恶'?'fallen':'')+'">'+scoreCrest(h.w==='正义')+'<h1>'+esc(h.w)+'方胜利</h1><h3>'+esc(h.why)+'</h3><h2>正义 '+j+'　✦　'+(a.length-j)+' 邪恶</h2>'+
  (h.kill?'<p>'+(assassin>=0?esc(h.names[assassin]):'刺客')+'　⚔　'+esc(h.names[h.kill-1])+'</p>':'')+
  '<p>'+Math.round((h.end-h.date)/60000)+' 分钟　·　'+h.names.length+' 人局</p><p>'+h.logs.length+' 次提案　'+(h.logs.length-a.length)+' 次否决　'+(h.mode?h.deck.slice(0,h.r).filter(Boolean).length+' 次转换':'')+'</p>'+
- btn('查看复盘','openLastBattle()')+btn('保存战报','shareArchive(0)')+cta('原班人马再来一局','rematch(0)')+btn('调整座位','rematch(1)')+btn('重新配置','rematch(2)')+(h.party?btn('聚会战况',"partyIndex=-1;show('party')"):'')+btn('跳过动效',"this.parentNode.classList.add('still')")+'</article>'
+ btn('查看复盘','openLastBattle()')+btn('保存战报','shareArchive(0)')+cta('原班人马再来一局','rematch(0)')+btn('调整座位','rematch(1)')+btn('重新配置','rematch(2)')+btn('本日战报',"partyIndex=-1;show('party')")+btn('跳过动效',"this.parentNode.classList.add('still')")+'</article>'
 }
 function openLastBattle(){
  archiveQuery(0,false,'');show('history')

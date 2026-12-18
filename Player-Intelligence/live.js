@@ -135,7 +135,7 @@ function radar(id){
 const $=id=>document.getElementById(id),modal=$('modal'),view=$('view')
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
 const tabs=['玩家名册','综合排行','角色专精','荣誉墙','好友默契','创建对局','今日胜率']
-let tab=0,query='',archived=false,focusID,limit=10,order='rate',rankRole='梅林',month='',left,right,seat=null
+let tab=0,query='',archived=false,focusID,limit=10,order='rate',rankRole='梅林',rankSide='',left,right,seat=null
 const short=id=>id.slice(0,6).toUpperCase(),name=id=>esc(find(id)?.name||na)
 const avatar=p=>`<i class="avatar" style="background-position:${p.avatar%4*100/3}% ${Math.floor(p.avatar/4)*100/3}%"></i>`
 const opt=(value,label,sel)=>`<option value="${esc(value)}" ${value===sel?'selected':''}>${esc(label)}</option>`
@@ -217,25 +217,39 @@ function mergeDialog(id){popup('合并玩家档案',`<p>将「${name(id)}」并�
 function selectRank(b){
  if(b.dataset.rank==='order')order=b.value
  else if(b.dataset.rank==='role')rankRole=b.value
- else month=b.value
+ else rankSide=b.value
  ranking()
 }
 function ranking(){
- const months=[...new Set(db.games.filter(g=>g.status==='completed').map(g=>date(g).slice(0,7)))].sort().reverse()
- if(!month)month=months[0]
  const today=tab===6,day=date({ended_at:Date.now()})
- const roleOnly=tab===2||tab===1&&order==='role',monthly=tab===1&&order==='month'
- const kinds={ride:['首轮上车率','首轮出征 / 首轮已发车的参赛局','上车','局'],launch:['发车成功率','通过提案 / 本人担任队长的提案','通过','次'],quest:['出征成功率','成功任务 / 本人出征任务','成功','次'],lead:['带队任务成功率','成功任务 / 本人带队发车任务','成功','次']}
+ const roleOnly=tab===2||tab===1&&order==='role',bySide=tab===1&&order==='rate'
+ const kinds={hidden:['神隐梅林','未被刺中 / 梅林进入刺杀','神隐','局'],guard:['挡刀率','被刺中且正义胜 / 正义方非梅林进入刺杀','挡刀','局'],hit:['刺杀成功率','刺中梅林 / 刺客执行刺杀','命中','局'],ride:['首轮上车率','首轮出征 / 首轮已发车的参赛局','上车','局'],launch:['发车成功率','通过提案 / 本人担任队长的提案','通过','次'],quest:['出征成功率','成功任务 / 本人出征任务','成功','次'],lead:['带队任务成功率','成功任务 / 本人带队发车任务','成功','次']}
  const kind=tab===1&&kinds[order],events=new Map()
- if(kind)for(const e of db.game_events){
+ const assassination=kind&&['hidden','guard','hit'].includes(order)
+ const targets=new Map()
+ if(assassination){
+  const kills=new Map(db.games.filter(g=>Number(g.kill)>0).map(g=>[g.game_id,Number(g.kill)]))
+  for(const p of db.game_players)if(kills.get(p.game_id)===p.seat)targets.set(p.game_id,p)
+ }
+ if(kind&&!assassination)for(const e of db.game_events){
   if(!events.has(e.game_id))events.set(e.game_id,[])
   events.get(e.game_id).push(e)
  }
  function performance(id){
   const samples=rows(id)
-  if(!kind)return stats(samples.filter(r=>(!today||date(r)===day)&&(!roleOnly||r.role===rankRole)&&(!monthly||date(r).startsWith(month))))
+  if(!kind)return stats(samples.filter(r=>(!today||date(r)===day)&&(!roleOnly||r.role===rankRole)&&(!bySide||!rankSide||r.side===rankSide)))
   let w=0,n=0,count=0
   for(const game of samples){
+   if(assassination){
+    const target=targets.get(game.game_id)
+    if(!target||!game.role)continue
+    const struck=target.seat===game.seat
+    if(order==='hidden'&&game.role==='梅林'){n++;w+=Number(!struck)}
+    if(order==='guard'&&game.valid&&game.side===good&&game.role!=='梅林'){n++;w+=Number(struck&&game.winner===good)}
+    if(order==='hit'&&game.role==='刺客'&&target.role){n++;w+=Number(target.role==='梅林')}
+    count=n
+    continue
+   }
    const before=n
    let pending=null
    for(const e of events.get(game.game_id)||[]){
@@ -253,13 +267,13 @@ function ranking(){
   return {count,w,n,rate:n?w/n:null}
  }
  let scores=active().map(p=>({p,...performance(p.player_id)})).filter(x=>today?x.n>0:kind?x.count>=3:x.n>=3)
- scores.sort((a,b)=>tab===1&&order==='wins'?b.w-a.w||b.rate-a.rate:b.rate-a.rate||b.n-a.n)
+ scores.sort((a,b)=>b.rate-a.rate||b.n-a.n)
  const buttons=(key,items,current)=>'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,94px),1fr));gap:5px;width:100%;margin:5px 0">'+items.map(([v,label])=>'<button style="min-height:42px;font-size:13px;padding:6px 2px;letter-spacing:0;'+(v===current?'background:#935119;color:#fff8e7;border-color:#dcaa60':'')+'" aria-pressed="'+(v===current)+'" data-rank="'+key+'" value="'+esc(v)+'" onclick="selectRank(this)">'+esc(label)+'</button>').join('')+'</div>'
- const categories=[['rate','总胜率'],['wins','总胜场'],['role','角色表现'],['month','月度胜率'],...Object.entries(kinds).map(([k,v])=>[k,v[0]])]
+ const categories=[['rate','总胜率'],['role','角色表现'],...Object.entries(kinds).map(([k,v])=>[k,v[0]])]
  const cast=[...new Set([...roles,...db.game_players.map(r=>r.role).filter(Boolean),'莫德雷德','正义兰斯洛特','邪恶兰斯洛特'])]
  view.innerHTML=`<div>${tab===1?buttons('order',categories,order):today?'<h2>今日胜率 · '+day+'</h2>':'<h2>角色专精</h2>'}
  ${roleOnly?buttons('role',cast.map(r=>[r,r]),rankRole):''}
- ${monthly?buttons('month',months.map(m=>[m,m]),month):''}<small>${today?'按本机日期 · 今日已结束的有效对局':(kind?kind[1]+' · ':'')+'仅在册玩家 · 至少 3 局有效样本'}</small></div>
+ ${bySide?buttons('side',[['','总胜率'],[good,'正义方胜率'],[bad,'邪恶方胜率']],rankSide):''}<small>${today?'按本机日期 · 今日已结束的有效对局':(kind?kind[1]+' · ':'')+'仅在册玩家 · 至少 3 局有效样本'}</small></div>
  <div class="ranking">${scores.map((x,i)=>`<button class="rank" onclick="openProfile('${x.p.player_id}')"><strong>${i<3?'♛ ':''}${i+1}</strong>${avatar(x.p)}<b>${name(x.p.player_id)}<small>　${short(x.p.player_id)}</small></b><div class="bar"><i style="width:${percent(x.rate)}"></i></div><span>${x.w} ${kind?kind[2]:'胜'} / ${x.n} ${kind?kind[3]:'局'}</span><em>${percent(x.rate)}</em></button>`).join('')||na}</div>`
 }
 function friends(){

@@ -66,7 +66,9 @@ async function prepareHost(mode,file){
   if(file?.size===42767391)Object.assign(oldLengths,{"watch.html":20155,"guest.js":1997,"pack.js":8198,"sounds.js":48622,"realm.css":107866,"council.js":7190,"realm.js":13226,"extras.js":15057,"night337.js":81131,"release.js":14484,"Player-Intelligence/live.js":25817})
   oldLengths['festival.js']=9513
   if(file?.size===42768132)Object.assign(oldLengths,{"watch.html":20155,"guest.js":1997,"pack.js":8477,"sounds.js":48622,"realm.css":107866,"council.js":7190,"realm.js":13226,"extras.js":15057,"night337.js":81131,"release.js":14484,"festival.js":9513,"Player-Intelligence/live.js":26279})
-  const previous=[42768132,42767391,42765409,42765144,42759713,42758782,42741790,42732177,42734846,42735221,42735447,42738952].includes(file?.size)&&VERSION==='1.0.22'
+  oldLengths['Player-Intelligence/ui.css']=9590
+  if(file?.size===42769599)Object.assign(oldLengths,{"watch.html":20155,"guest.js":1997,"pack.js":8808,"sounds.js":48622,"realm.css":107866,"council.js":7190,"realm.js":13226,"extras.js":15057,"night337.js":81131,"release.js":14484,"festival.js":9812,"Player-Intelligence/live.js":27116,"Player-Intelligence/ui.css":9590})
+  const previous=[42769599,42768132,42767391,42765409,42765144,42759713,42758782,42741790,42732177,42734846,42735221,42735447,42738952].includes(file?.size)&&VERSION==='1.0.23'
   if(previous){
    let offset=0
    for(const f of files){f.start=offset;offset+=oldLengths[f.url]??f.bytes}

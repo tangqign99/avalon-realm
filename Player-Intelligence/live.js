@@ -220,9 +220,17 @@ function selectRank(b){
  else rankSide=b.value
  ranking()
 }
+function rankDay(time){
+ const d=new Date(time)
+ if(d.getHours()<12)d.setDate(d.getDate()-1)
+ return date({ended_at:d})
+}
+let shownDay
+setInterval(()=>{if(tab===6&&!focusID&&shownDay!==rankDay(Date.now()))ranking()},15000)
 function ranking(){
- const today=tab===6,day=date({ended_at:Date.now()})
- const roleOnly=tab===2||tab===1&&order==='role',bySide=tab===1&&order==='rate'
+ const today=tab===6,day=rankDay(Date.now())
+ if(today)shownDay=day
+ const roleOnly=tab===2,bySide=tab===1&&order==='rate'
  const kinds={hidden:['神隐梅林','未被刺中 / 梅林进入刺杀','神隐','局'],guard:['挡刀率','被刺中且正义胜 / 正义方非梅林进入刺杀','挡刀','局'],hit:['刺杀成功率','刺中梅林 / 刺客执行刺杀','命中','局'],ride:['首轮上车率','首轮出征 / 首轮已发车的参赛局','上车','局'],launch:['发车成功率','通过提案 / 本人担任队长的提案','通过','次'],quest:['出征成功率','成功任务 / 本人出征任务','成功','次'],lead:['带队任务成功率','成功任务 / 本人带队发车任务','成功','次']}
  const kind=tab===1&&kinds[order],events=new Map()
  const assassination=kind&&['hidden','guard','hit'].includes(order)
@@ -237,7 +245,7 @@ function ranking(){
  }
  function performance(id){
   const samples=rows(id)
-  if(!kind)return stats(samples.filter(r=>(!today||date(r)===day)&&(!roleOnly||r.role===rankRole)&&(!bySide||!rankSide||r.side===rankSide)))
+  if(!kind)return stats(samples.filter(r=>(!today||rankDay(r.ended_at)===day)&&(!roleOnly||r.role===rankRole)&&(!bySide||!rankSide||r.side===rankSide)))
   let w=0,n=0,count=0
   for(const game of samples){
    if(assassination){
@@ -268,13 +276,13 @@ function ranking(){
  }
  let scores=active().map(p=>({p,...performance(p.player_id)})).filter(x=>today?x.n>0:kind?x.count>=3:x.n>=3)
  scores.sort((a,b)=>b.rate-a.rate||b.n-a.n)
- const buttons=(key,items,current)=>'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,94px),1fr));gap:5px;width:100%;margin:5px 0">'+items.map(([v,label])=>'<button style="min-height:42px;font-size:13px;padding:6px 2px;letter-spacing:0;'+(v===current?'background:#935119;color:#fff8e7;border-color:#dcaa60':'')+'" aria-pressed="'+(v===current)+'" data-rank="'+key+'" value="'+esc(v)+'" onclick="selectRank(this)">'+esc(label)+'</button>').join('')+'</div>'
- const categories=[['rate','总胜率'],['role','角色表现'],...Object.entries(kinds).map(([k,v])=>[k,v[0]])]
+ const buttons=(key,items,current)=>'<section class="rankMenu '+key+'"><h4>'+({order:'排行指标',side:'阵营筛选',role:'选择角色'})[key]+'</h4><div>'+items.map(([v,label])=>'<button aria-pressed="'+(v===current)+'" data-rank="'+key+'" value="'+esc(v)+'" onclick="selectRank(this)">'+esc(label)+'</button>').join('')+'</div></section>'
+ const categories=[['rate','胜率'],...Object.entries(kinds).map(([k,v])=>[k,v[0]])]
  const cast=[...new Set([...roles,...db.game_players.map(r=>r.role).filter(Boolean),'莫德雷德','正义兰斯洛特','邪恶兰斯洛特'])]
  view.innerHTML=`<div>${tab===1?buttons('order',categories,order):today?'<h2>今日胜率 · '+day+'</h2>':'<h2>角色专精</h2>'}
  ${roleOnly?buttons('role',cast.map(r=>[r,r]),rankRole):''}
- ${bySide?buttons('side',[['','总胜率'],[good,'正义方胜率'],[bad,'邪恶方胜率']],rankSide):''}<small>${today?'按本机日期 · 今日已结束的有效对局':(kind?kind[1]+' · ':'')+'仅在册玩家 · 至少 3 局有效样本'}</small></div>
- <div class="ranking">${scores.map((x,i)=>`<button class="rank" onclick="openProfile('${x.p.player_id}')"><strong>${i<3?'♛ ':''}${i+1}</strong>${avatar(x.p)}<b>${name(x.p.player_id)}<small>　${short(x.p.player_id)}</small></b><div class="bar"><i style="width:${percent(x.rate)}"></i></div><span>${x.w} ${kind?kind[2]:'胜'} / ${x.n} ${kind?kind[3]:'局'}</span><em>${percent(x.rate)}</em></button>`).join('')||na}</div>`
+ ${bySide?buttons('side',[['','总胜率'],[good,'正义方胜率'],[bad,'邪恶方胜率']],rankSide):''}<small>${today?'本机时间 · 当日 12:00 至次日 12:00 前结束的对局':(kind?kind[1]+' · ':'')+'仅在册玩家 · 至少 3 局有效样本'}</small></div>
+ <h3 class="rankHeading">${today?'今日胜率':roleOnly?esc(rankRole)+'胜率':kind?kind[0]:rankSide?rankSide+'方胜率':'总胜率'}<small>${scores.length} 人</small></h3><div class="ranking">${scores.map((x,i)=>`<button class="rank" onclick="openProfile('${x.p.player_id}')"><strong>${i<3?'♛ ':''}${i+1}</strong>${avatar(x.p)}<b>${name(x.p.player_id)}<small>　${short(x.p.player_id)}</small></b><div class="bar"><i style="width:${percent(x.rate)}"></i></div><span>${x.w} ${kind?kind[2]:'胜'} / ${x.n} ${kind?kind[3]:'局'}</span><em>${percent(x.rate)}</em></button>`).join('')||na}</div>`
 }
 function friends(){
  if(active().length<2){view.textContent=na;return}

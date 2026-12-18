@@ -1,7 +1,9 @@
 // A gathering groups archived games without changing their seat or name snapshots.
 function gathering(){return db.parties?.at(-1)}
 function dayReport(){
- const date=new Date().setHours(0,0,0,0),tomorrow=new Date(date)
+ const d=new Date()
+ if(d.getHours()<12)d.setDate(d.getDate()-1)
+ const date=d.setHours(12,0,0,0),tomorrow=new Date(date)
  return {daily:true,date,end:tomorrow.setDate(tomorrow.getDate()+1)}
 }
 function partyGames(p=gathering()){
@@ -48,7 +50,7 @@ function gatheringView(){
  const t=partyTotals(p)
  return '<article class="feast"><small>AVALON　 /　 ROUND TABLE</small><h1>'+(p.daily?'本日战报':p.end?'历史聚会':'今夜战况')+'</h1>'+
  (all.length?'<select aria-label="战报范围" onchange="partyIndex=+this.value;render()"><option value="-1">本日战报</option>'+all.map((x,i)=>'<option value="'+i+'" '+(x===p?'selected':'')+'>'+new Date(x.date).toLocaleString()+(x.end?'':' · 进行中')+'</option>').reverse().join('')+'</select>':'')+
- (p?'<p>'+t.line+'</p><h2>'+t.score+'</h2>':'')+
+ (p.daily?'<small>每日中午 12 点换日</small>':'')+(p?'<p>'+t.line+'</p><h2>'+t.score+'</h2>':'')+
  (t.list.length?t.ranks.map((x,i)=>'<div class="rankLine"><b>'+(x.n?i+1:'—')+'</b><strong>'+esc(x.name)+'</strong><small>'+x.games+' 局</small><span>'+(x.n?x.w+' 胜 '+(x.n-x.w)+' 负':'暂无记录')+'</span></div>').join('')+'<small>按胜场排序 · 未知阵营不计胜负</small><h3>'+(p.daily?'本日荣誉':'聚会荣誉')+'</h3>'+t.awards.map(([k,v])=>'<p>'+k+'　<b>'+esc(v)+'</b></p>').join('')+cta(p.daily?'保存本日战报':'保存历史战报','partyPoster()'):'<p>暂无已结束的对局</p>')+
  (!g?btn(latest&&!latest.end?'结束聚会':'开启新聚会','partyIndex=-1;partySwitch()'):'')+btn(g?'继续对局':'开局',go(g?'play':'home'))+'</article>'
 }

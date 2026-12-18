@@ -1,15 +1,26 @@
 const el=id=>document.getElementById(id)
 const allRoles=['梅林','派西维尔','忠臣','莫甘娜','刺客','莫德雷德','奥伯伦','爪牙','正义兰斯洛特','邪恶兰斯洛特','混子']
 
+function adjacentSpeaker(reverse){
+ const n=g.names.length
+ return (g.l+(reverse?-2:0)+n)%n
+}
+function selectSpeaker(reverse){
+ g.counter=reverse;g.firstSpeaker=adjacentSpeaker(reverse)
+ save();render()
+}
 function speechOrder(){
  if(g.timing!==2)return ''
- return '<details><summary>发言顺序 · '+person((g.firstSpeaker??g.l%g.names.length)+1)+(g.counter?' 逆时针':' 顺时针')+'</summary><select onchange="g.firstSpeaker=+this.value;save();render()">'+opt(seats().map(seatName),g.firstSpeaker??g.l%g.names.length)+'</select><select onchange="g.counter=+this.value;save();render()">'+opt(['顺时针','逆时针'],g.counter||0)+'</select></details>'
+ return '<div class="firstVoice"><span>首位发言</span>'+[1,0].map(reverse=>{
+  const id=adjacentSpeaker(reverse)+1
+  return '<button type="button" class="'+(!!g.counter===!!reverse?'on':'')+'" aria-pressed="'+(!!g.counter===!!reverse)+'" onclick="selectSpeaker('+reverse+')">'+(reverse?'↶ ':'↷ ')+person(id)+'</button>'
+ }).join('')+'</div>'
 }
 function speechSetup(){return speechOrder()+cta('进入发言','beginSpeech()')}
 function propose(){if(g.timing)beginSpeech();else next('vote')}
 function beginSpeech(){
  primeClock()
- const n=g.names.length,first=g.firstSpeaker??(g.l%n),dir=g.counter?-1:1
+ const n=g.names.length,first=adjacentSpeaker(g.counter),dir=g.counter?-1:1
  checkpoint();g.speech={order:g.timing===1?[0]:seats().map((_,i)=>(first+i*dir+n)%n+1),pos:0,seconds:g.seconds,until:Date.now()+1000*g.seconds}
  g.stage='speech';refresh()
 }

@@ -1,4 +1,4 @@
-const VERSION='1.0.16',SYNC_ORIGIN='',canBrowser=typeof navigator!=='undefined'
+const VERSION='1.0.17',SYNC_ORIGIN='',canBrowser=typeof navigator!=='undefined'
 const hostedPages=()=>location.hostname?.endsWith('.github.io')
 const canSync=()=>canBrowser&&/^https?:$/.test(location.protocol)&&(!hostedPages()||SYNC_ORIGIN||typeof cloudEnabled!=='undefined'&&cloudEnabled)
 const apiURL=p=>SYNC_ORIGIN+p

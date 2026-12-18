@@ -97,7 +97,7 @@ function stopDecodedLine(){
 }
 function playDecodedLine(index,seq){
  const unit=NV_AU.units?.[index]
- if(!unit||!useDecodedAudio()||seq!==NV.seq||!NV.playing||NV.paused)return false
+ if(!unit||nvAudioSegRate(unit)!==1||!useDecodedAudio()||seq!==NV.seq||!NV.playing||NV.paused)return false
  const url=nvAudioUrl(unit.text)
  if(!url)return false
  stopDecodedLine()
@@ -111,7 +111,7 @@ function playDecodedLine(index,seq){
   const ctx=soundContext
   if(ctx.state!=='running'){hintSound('音频暂停，请点继续播放');nvPause();return}
   nvmDuck(true)
-  t.node=playBuffer(ctx,buf,ctx.currentTime,1,nvAudioSegRate(unit))
+  t.node=playBuffer(ctx,buf,ctx.currentTime,1,1)
   t.node.onended=()=>{
    if(!valid())return
    NV_AU.failCount=0

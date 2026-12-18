@@ -1132,3 +1132,8 @@ dialog.vaultUI{padding:clamp(14px,4vw,24px);text-align:left;border-radius:22px;w
 .vaultUI #light:before{content:'';display:block;background:#fff9e9;width:20px;height:20px;border-radius:50%}
 .vaultUI #light:checked:before{transform:translateX(19px)}
 @media(max-width:360px){.vaultUI .offlineTools{padding:9px}.vaultUI .vaultActions>*{padding:6px!important;font-size:13px}}
+
+#ui .firstVoice{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;font-size:15px;margin:14px auto}
+#ui .firstVoice button{display:inline-flex;align-items:center;gap:5px;min-height:46px;margin:0;padding:7px 12px;border-radius:13px;border:1px solid var(--line)}
+#ui .firstVoice button[aria-pressed=true]{box-shadow:0 0 0 2px var(--gold)}
+@media(max-width:440px){#ui .firstVoice>span{width:100%;text-align:center}}

@@ -1,7 +1,7 @@
-const VERSION='avalon-realm-1.0.16'
+const VERSION='avalon-realm-1.0.17'
 const CORE=['./','watch.html','guest.js','sounds.js','legacy-codec.js','cloud.js','pack.js','assets.json','realm.css','settings.js','council.js','realm.js','extras.js','record-editor.js','revisions.js','ledger.js','print.js','night337.js','release.js','table.js','rounds.js','Player-Intelligence/bridge.js','Player-Intelligence/live.js','festival.js','app.js','qrcode.js','app.webmanifest','media/icon-192.png','media/shift.webp','media/cups.webp','media/deck-hd.webp','media/lake.webp','media/sword.webp','media/herald.webp','media/heraldry.webp','media/classic-clean.webp']
 
-let progress={version:VERSION.slice('avalon-realm-'.length),percent:0,notes:'精简同桌只读页，优先显示对局进度'}
+let progress={version:VERSION.slice('avalon-realm-'.length),percent:0,notes:'夜间变速保持音调，点选队长邻座开始轮流发言'}
 self.addEventListener('message',e=>{if(e.data==='status')e.source?.postMessage({realmUpdate:progress})})
 async function announce(percent){
  progress={...progress,percent}

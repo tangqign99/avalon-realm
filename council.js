@@ -29,7 +29,7 @@ function reviseShift(r){
  document.body.append(dialog);dialog.onclose=()=>dialog.remove()
  dialog.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{dialog.close();if(i<3)setShift(r,[false,true,null][i])});dialog.showModal()
 }
-const phases={draw:'兰斯洛特抽牌',team:'选择队员',revise:'调整队员',prepare:'准备发言',speech:'圆桌发言',adjust:'确认队伍',vote:'记录票型',quest:'执行任务',kill:'刺杀梅林',lady:'湖中女神',done:'身份揭晓'}
+const phases={draw:'兰斯洛特抽牌',team:'选择队员',revise:'队长调整名单',prepare:'准备发言',speech:'圆桌发言',adjust:'确认队伍',vote:'记录票型',quest:'执行任务',kill:'刺杀梅林',lady:'湖中女神',done:'身份揭晓'}
 function scoreBand(){
  const done=completed(),n=score()
  return '<div class="scoreBand '+(n>done.length-n?'aheadGood':n<done.length-n?'aheadEvil':'')+'"><div class="valley" aria-hidden="true"></div><div class="scoreTitle">'+roundTitle(g.afterRound?.r||g.r)+'　·　'+phases[g.stage]+'</div><div class="duel"><span><i class="crestRail">'+scoreCrest(true)+'</i>正义 <b>'+n+'</b></span><i class="royalBlade" aria-hidden="true"></i><span><b>'+(done.length-n)+'</b> 邪恶<i class="crestRail">'+scoreCrest(false)+'</i></span></div>'+track(g)+'</div>'
@@ -39,8 +39,8 @@ function proposed(){
  let selected=Array.from({length:size()},(_,i)=>g.team[i]?'<span>'+person(g.team[i])+'</span>':'<span class="vacant">＋</span>').join('')
  const choice=g.sword&&full&&!vote?swordChoices(lead):''
  const ok=full&&(!g.sword||g.holder)
- return '<div class="linehead"><h2>'+icon('crown')+person(lead)+' · 队长</h2><span>第 '+(1+g.logs.filter(a=>a.r===g.r).length)+' 次提案</span></div><div class="lineup">'+selected+'</div>'+choice+grid(seats(),vote?'no':'team',i=>"pick('"+(vote?'no':'team')+"',"+i+")")+(!revise&&!vote?speechOrder():'')+
- (vote?'<div class="fastVote">'+btn('✓ 全部赞成','bulkVote(false)',!g.no.length)+btn('× 全部反对','bulkVote(true)',g.no.length===g.names.length)+'</div>'+cta('确认投票　'+(g.names.length-g.no.length)+' 赞成 · '+g.no.length+' 反对','vote()'):ok?cta(g.timing&&!revise?'进入发言　→':'开始投票　→',revise?"next('vote')":'propose()'):'<big><button disabled>'+(full?'选择一名持剑人':'还需选择 '+(size()-g.team.length)+' 名队员')+'</button></big>')
+ return '<div class="linehead"><h2>'+icon('crown')+person(lead)+(revise?' · 调整名单':' · 队长')+'</h2><span>第 '+(1+g.logs.filter(a=>a.r===g.r).length)+' 次提案</span></div><div class="lineup">'+selected+'</div>'+choice+grid(seats(),vote?'no':'team',i=>"pick('"+(vote?'no':'team')+"',"+i+")")+(!revise&&!vote?speechOrder():'')+
+ (vote?'<div class="fastVote">'+btn('✓ 全部赞成','bulkVote(false)',!g.no.length)+btn('× 全部反对','bulkVote(true)',g.no.length===g.names.length)+'</div>'+cta('确认投票　'+(g.names.length-g.no.length)+' 赞成 · '+g.no.length+' 反对','vote()'):ok?cta(g.timing&&!revise?'进入发言　→':revise?'确认名单并投票　→':'开始投票　→',revise?"next('vote')":'propose()'):'<big><button disabled>'+(full?'选择一名持剑人':'还需选择 '+(size()-g.team.length)+' 名队员')+'</button></big>')
 }
 function changeTimer(){
  let d=document.createElement('dialog')

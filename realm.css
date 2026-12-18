@@ -1137,3 +1137,13 @@ dialog.vaultUI{padding:clamp(14px,4vw,24px);text-align:left;border-radius:22px;w
 #ui .firstVoice button{display:inline-flex;align-items:center;gap:5px;min-height:46px;margin:0;padding:7px 12px;border-radius:13px;border:1px solid var(--line)}
 #ui .firstVoice button[aria-pressed=true]{box-shadow:0 0 0 2px var(--gold)}
 @media(max-width:440px){#ui .firstVoice>span{width:100%;text-align:center}}
+
+#ui .watchShell .actionLine{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:3px;text-align:center;align-items:center;color:var(--wMuted)}
+#ui .watchShell .actionLine button{border-radius:6px;background:#64b4a81c;color:var(--yes);font:600 clamp(11px,3.2vw,14px)/1.15 system-ui;padding:4px 0;white-space:nowrap}
+#ui .watchShell .actionLine svg{vertical-align:middle;width:1em;margin-right:2px}
+#ui .watchShell .actionLine small{display:block;font-size:11px;font-weight:500;margin-top:1px}
+#ui .watchShell .actionLine.sword button{color:var(--wGold);background:#bf8c3420}
+#ui .watchShell .actionLine.shift button{color:var(--wMuted);background:#98989816}
+#ui .watchShell .actionLine button.evil,#ui .watchShell .actionLine button.flip{background:#d2524621;color:var(--no)}
+#ui .watchShell .actionLine button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--wGold)}
+#ui .watchShell:has(.actionLine){--cell:clamp(22px,calc((100svh - 430px)/var(--n)),44px)}

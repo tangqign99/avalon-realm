@@ -32,7 +32,7 @@ function clockChange(type){
  if(type==='pause'){if(s.until){s.left=v;s.pauseMs=Math.max(0,s.until-Date.now());s.until=0}else{s.until=Date.now()+(s.pauseMs??1000*v);delete s.pauseMs}}
  else if(type==='restart'){s.until=Date.now()+1000*s.seconds}
  else if(type==='reset'){if(!read('editSeconds')||!el('editSeconds').reportValidity())return;g.seconds=s.seconds=+read('editSeconds');s.until=Date.now()+s.seconds*1000}
- else{checkpoint();if(type==='end'||++s.pos>=s.order.length){g.stage='vote';delete g.speech}else s.until=Date.now()+s.seconds*1000}
+ else{checkpoint();if(type==='end'||++s.pos>=s.order.length){g.stage=g.timing===2?'revise':'vote';delete g.speech}else s.until=Date.now()+s.seconds*1000}
  refresh()
 }
 function clockUI(){

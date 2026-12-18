@@ -59,7 +59,9 @@ async function prepareHost(mode,file){
   if(file?.size===42741790)Object.assign(oldLengths,{'realm.js':11713,'pack.js':6748,'release.js':14484,'Player-Intelligence/live.js':24114,'realm.css':106439})
   Object.assign(oldLengths,{'night337.js':81151,'sounds.js':48615,'extras.js':14893})
   if(file?.size===42758782)Object.assign(oldLengths,{"watch.html":17630,"guest.js":1997,"pack.js":6982,"sounds.js":48615,"realm.css":106439,"realm.js":11713,"extras.js":14893,"night337.js":81151,"release.js":14484,"Player-Intelligence/live.js":24114})
-  const previous=[42758782,42741790,42732177,42734846,42735221,42735447,42738952].includes(file?.size)&&VERSION==='1.0.17'
+  oldLengths['council.js']=7116
+  if(file?.size===42759713)Object.assign(oldLengths,{"watch.html":17630,"guest.js":1997,"pack.js":7329,"sounds.js":48622,"realm.css":106880,"council.js":7116,"realm.js":11713,"extras.js":15049,"night337.js":81131,"release.js":14484,"Player-Intelligence/live.js":24114})
+  const previous=[42759713,42758782,42741790,42732177,42734846,42735221,42735447,42738952].includes(file?.size)&&VERSION==='1.0.18'
   if(previous){
    let offset=0
    for(const f of files){f.start=offset;offset+=oldLengths[f.url]??f.bytes}

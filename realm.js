@@ -86,6 +86,21 @@ function watchBoard(ui,h,focus=false){
  if(watchPick!==null&&(!watchColumns[watchPick]||watchPick>=watchColumns.length))watchPick=null
  const pos=watchPick??watchColumns.length-1,a=watchColumns[pos],r=a?.r||now
  const iconPic=(file,t)=>'<img src="media/'+file+'.webp" alt="'+t+'" title="'+t+'">'
+ const icons={
+  lake:'M2 9Q12 0 22 9Q12 19 2 9ZM9 9a3 3 0 1 0 6 0a3 3 0 1 0-6 0M2 18q3-3 6 0t6 0t7 0',
+  sword:'M9 16 20 5l1-3-4 1L6 14m-2-3 9 9m-5-4-5 5',
+  shift:'M3 7h17l-4-4m5 14H4l4 4'}
+ const glyph=k=>'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="'+icons[k]+'"/></svg>'
+ const rows=[1,2,3,4,5].map(k=>{
+  const lake=h.checks?.find(c=>c.r===k),s=watchColumns.findLast(x=>x.r===k&&x.holder&&x.f!==null),flip=h.mode&&k<=now?h.deck?.[k-1]:null
+  return {lake:lake&&[esc(lake.from)+'→'+esc(lake.to||'?'),['待声明','称正义','称邪恶','拒绝'][lake.claim]||'未声明',['','','evil',''][lake.claim]||''],
+   sword:s&&[esc(s.holder)+(s.target?'→'+esc(s.target):' 持剑'),s.target===0?'未用':s.pending?'待执行':!s.target?'待补录':['待声明','称原成功','称原失败'][s.claim]||'待声明',s.claim===2?'evil':''],
+   shift:typeof flip==='boolean'?[flip?'互换':'不变','',flip?'flip':'']:null}
+ })
+ const actions=['lake','sword','shift'].map(key=>rows.some(v=>v[key])?'<div class="actionLine '+key+'">'+rows.map((v,i)=>{
+  const x=v[key]
+  return x?'<button class="'+x[2]+'" aria-pressed="'+(r===i+1)+'" aria-label="'+roundTitle(i+1)+({lake:'湖中女神',sword:'王者之剑',shift:'兰斯洛特'})[key]+x[0]+x[1]+'" onclick="watchRound('+(i+1)+')">'+glyph(key)+x[0]+(x[1]?'<small>'+x[1]+'</small>':'')+'</button>':'<span>·</span>'
+ }).join('')+'</div>':'').join('')
  const stage=roundTitle(now)+' · '+esc(phase)
  const tabs=[1,2,3,4,5].map(k=>{
   const m=done.find(x=>x.r===k),has=watchColumns.some(x=>x.r===k)
@@ -110,7 +125,7 @@ function watchBoard(ui,h,focus=false){
  const holder=h.lady?'<span>'+iconPic('lake','湖中女神')+esc(h.lady)+' 持有</span>':''
  ui.innerHTML='<div class="watchShell" style="--n:'+n+'"><header><div><small id="watchStatus">● 同桌只读</small><strong>'+stage+'</strong></div><button onclick="theme()" aria-label="切换主题">◐</button><button onclick="poster(g)" aria-label="保存公开战报">保存战报</button></header>'+
  '<div class="watchScore"><span>'+scoreCrest(true)+'正义 <b>'+won+'</b></span><i>✦</i><span><b>'+(done.length-won)+'</b> 邪恶'+scoreCrest(false)+'</span></div>'+
- '<div class="watchTabs">'+tabs+'</div><div class="watchKey"><span class="vYes">✓ 赞成</span><span class="vNo">× 反对</span><span>▣ 入队</span>'+holder+'<button onclick="watchSelect(null)" '+(watchPick===null&&!watchPanned?'disabled':'')+'>'+(watchPick===null&&!watchPanned?'最新':'回最新')+'</button></div>'+
+ '<div class="watchTabs">'+tabs+'</div>'+actions+'<div class="watchKey"><span class="vYes">✓ 赞成</span><span class="vNo">× 反对</span><span>▣ 入队</span>'+holder+'<button onclick="watchSelect(null)" '+(watchPick===null&&!watchPanned?'disabled':'')+'>'+(watchPick===null&&!watchPanned?'最新':'回最新')+'</button></div>'+
  (cols?'<div class="watchScroll"><div class="watchGrid" style="--count:'+watchColumns.length+';--n:'+n+'"><div class="watchNames"><b>轮 · 提案</b><em>队长</em>'+names+'<strong>赞 : 反</strong><small>结果</small></div>'+cols+'</div></div>':'<div class="watchEmpty">'+crest+'<p>等待第一支队伍</p></div>')+
  '<div class="watchDetail">'+info+(marks?'<div class="watchMarks">'+marks+'</div>':'')+(h.kill?'<div>刺杀目标 · '+esc(h.kill)+' 号</div>':'')+'</div></div>'
  const box=ui.querySelector('.watchScroll'),col=ui.querySelector('.watchCol[aria-pressed=true]')

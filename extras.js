@@ -27,17 +27,18 @@ function beginSpeech(){
 function left(){let s=g.speech;return s.until?Math.max(0,Math.ceil((s.until-Date.now())/1000)):s.left}
 function clockText(v){return String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0')}
 function clockChange(type){
+ if(g?.stage!=='speech'||!g.speech)return
  primeClock()
  let s=g.speech,v=left()
  if(type==='pause'){if(s.until){s.left=v;s.pauseMs=Math.max(0,s.until-Date.now());s.until=0}else{s.until=Date.now()+(s.pauseMs??1000*v);delete s.pauseMs}}
  else if(type==='restart'){s.until=Date.now()+1000*s.seconds}
  else if(type==='reset'){if(!read('editSeconds')||!el('editSeconds').reportValidity())return;g.seconds=s.seconds=+read('editSeconds');s.until=Date.now()+s.seconds*1000}
- else{checkpoint();if(type==='end'||++s.pos>=s.order.length){g.stage=g.timing===2?'revise':'vote';delete g.speech}else s.until=Date.now()+s.seconds*1000}
+ else{checkpoint();if(++s.pos>=s.order.length){g.stage=g.timing===2?'revise':'vote';delete g.speech;cancelCountdown()}else s.until=Date.now()+s.seconds*1000}
  refresh()
 }
 function clockUI(){
  let s=g.speech,i=s.order[s.pos]
- return '<h2>'+(i?person(i):'全体')+' 发言</h2><p>'+s.order.filter(Boolean).map((v,k)=>'<span class="speaker '+(k<s.pos?'past':k===s.pos?'now':'')+'">'+chip(v)+(k<s.pos?'✓':'')+'</span>').join(' ')+'</p><div id="clock" style="--remain:'+(360*left()/s.seconds)+'deg">'+clockText(left())+'</div>'+timerBar(s)+cta(i&&s.pos<s.order.length-1?'下一位发言':'提前进入投票',"clockChange('next')")+(i?btn('结束所有发言',"clockChange('end')")+btn('调整队伍',"next('revise')"):'')+(i&&s.pos<s.order.length-1?'<p>计时结束后自动切换下一位</p>':'')
+ return '<h2>'+(i?person(i):'全体')+' 发言</h2><p>'+s.order.filter(Boolean).map((v,k)=>'<span class="speaker '+(k<s.pos?'past':k===s.pos?'now':'')+'">'+chip(v)+(k<s.pos?'✓':'')+'</span>').join(' ')+'</p><div id="clock" style="--remain:'+(360*left()/s.seconds)+'deg">'+clockText(left())+'</div>'+timerBar(s)+cta(i?(s.pos<s.order.length-1?'下一位发言':'结束发言，调整队伍'):'提前进入投票',"clockChange('next')")+(i&&s.pos<s.order.length-1?'<p>计时结束后自动切换下一位</p>':'')
 }
 function tick(){
  if(!watch&&g?.stage==='speech'&&g.speech.until)syncClockAudio()

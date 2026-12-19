@@ -109,3 +109,8 @@ button.share:hover{color:white;filter:brightness(1.15)}
 .inlineRite img{width:30px;height:34px;object-fit:contain}.inlineRite b{color:var(--gold);font-size:13px}
 .heat .lakeVerdict{display:block;font-size:11px;line-height:1.65;letter-spacing:0;color:var(--muted)}.heat .lakeVerdict.just{color:var(--blue)}.heat .lakeVerdict.evil{color:var(--red)}.heat .lakeVerdict.refused{color:var(--gold)}.heat:has(.lakeVerdict){grid-template-columns:74px repeat(var(--n),minmax(56px,1fr))}
 .warActions>div{display:flex;flex-wrap:wrap;gap:6px}.warActions>div button{margin:0;font-size:14px;padding:9px 12px}
+.speechLine{display:grid;grid-template-columns:minmax(1.5em,1fr) 6em minmax(0,1.65fr);align-items:center;gap:10px;padding:4px 0;text-align:left;font:400 15px/1.5 "PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;letter-spacing:0;overflow-wrap:anywhere}
+.speechLine>span:first-child{text-align:right}
+.speechLine>b{font:550 12px/1.65 system-ui,"Microsoft YaHei",sans-serif;letter-spacing:0;border-radius:6px;padding:1px 2px;background:color-mix(in srgb,var(--gold) 9%,transparent);color:var(--gold);text-align:center}
+.speechLine .saidPerson em{font:500 16px/1.35 "Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;color:inherit}
+.speechLine>span:first-child .saidPerson em{font-size:18px;font-weight:600;color:var(--gold)}

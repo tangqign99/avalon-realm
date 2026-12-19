@@ -1,7 +1,7 @@
 let game,events,pos,timer,selected
 function replay(g){
  game=g;names=g.names;seats=names.map((_,k)=>k+1);selected=1;events=[]
- g.logs.forEach((a,i)=>{events.push({a,i,phase:'组队'});if(g.logs[i-1]?.r!==a.r&&g.checks?.some(c=>c.r===a.r-1))events.push({a,i,phase:'声明'});events.push({a,i,phase:'表决'});if(a.holder&&a.f!==null)events.push({a,i,phase:'授剑'})
+ g.logs.forEach((a,i)=>{events.push({a,i,phase:'组队'});if(g.logs[i-1]?.r!==a.r&&g.checks?.some(c=>c.r===a.r-1))events.push({a,i,phase:'声明'});a.speechRows?.forEach((line,k)=>events.push({a,i,phase:'言行',line,k}));events.push({a,i,phase:'表决'});if(a.holder&&a.f!==null)events.push({a,i,phase:'授剑'})
  if(a.f!==null)events.push({a,i,phase:'任务'})
  if(a.f!==null&&g.checks?.some(c=>c.r===a.r))events.push({a,i,phase:'验人'})
  if(a.f!==null&&typeof g.shifts[a.r-1]==='boolean')events.push({a,i,phase:'抽牌'})})
@@ -66,16 +66,16 @@ function draw(){
  if(oldScore&&oldScore!==score.textContent&&!document.body.classList.contains('still')&&!matchMedia('(prefers-reduced-motion: reduce)').matches)score.animate([{opacity:.3,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:350})
  $('personal').innerHTML='<b>'+s+' '+names[s-1]+(s===g.me?' · 我':'')+'　'+(game.sides[s-1]?game.sides[s-1]+'方':missing)+'</b>　出征 '+g.done.filter(t=>t.team.includes(s)).length+' 次　赞成率 '+pct(votes.filter(t=>!t.no.includes(s)).length,votes.length)+'　带队 '+g.logs.filter(t=>t.l===s).length+' 次'
  $('index').textContent=(pos+1)+' / '+events.length;$('seek').value=pos;$('prev').disabled=!pos;$('next').disabled=pos===events.length-1
- $('now').innerHTML='<b>'+title(a.r)+' · '+phase+'</b>　'+(killing?g.ending:phase==='抽牌'?(g.shifts[a.r-1]?'兰斯洛特 · 阵营互换':'兰斯洛特 · 阵营不变'):['验人','声明'].includes(phase)?check:phase==='授剑'?blade:phase==='任务'?(a.ok?'成功':'失败')+'　'+failNames(a):phase==='表决'?(a.no?(seats.length-a.no.length)+' 赞成 / '+a.no.length+' 反对':'暂无记录')+'　'+(a.f===null?'否决':'通过'):'♛ '+names[a.l-1]+'　队伍 '+a.team.join(' · '))
+ $('now').innerHTML='<b>'+title(a.r)+' · 提案 '+g.logs.slice(0,i+1).filter(t=>t.r===a.r).length+' · '+phase+'</b>　'+(phase==='言行'?events[pos].line:killing?g.ending:phase==='抽牌'?(g.shifts[a.r-1]?'兰斯洛特 · 阵营互换':'兰斯洛特 · 阵营不变'):['验人','声明'].includes(phase)?check:phase==='授剑'?blade:phase==='任务'?(a.ok?'成功':'失败')+'　'+failNames(a):phase==='表决'?(a.no?(seats.length-a.no.length)+' 赞成 / '+a.no.length+' 反对':'暂无记录')+'　'+(a.f===null?'否决':'通过'):'♛ '+names[a.l-1]+'　队伍 '+a.team.join(' · '))
  $('proposalDetail').innerHTML=proposalDetail(g,a,i,phase)
  const cells=[...document.querySelector('.heat').children],cols=g.logs.length+1
- cells.forEach((b,k)=>{b.classList.toggle('focus',k%cols===i+1);b.classList.toggle('muted',b.classList.contains('cell')&&(k%cols>i+1||k%cols===i+1&&['组队','声明'].includes(phase)));b.classList.toggle('chosen',k===s*cols)})
+ cells.forEach((b,k)=>{b.classList.toggle('focus',k%cols===i+1);b.classList.toggle('muted',b.classList.contains('cell')&&(k%cols>i+1||k%cols===i+1&&['组队','声明','言行'].includes(phase)));b.classList.toggle('chosen',k===s*cols)})
  const el=cells[i+1],box=$('matrix');if(el.offsetLeft+el.offsetWidth>box.scrollLeft+box.clientWidth||el.offsetLeft<box.scrollLeft+62)box.scrollLeft=el.offsetLeft-70
 }
 
 const classicSlot=id=>[4,5,7,9].indexOf(id)
 const sheets=new Map()
-function faceIndex(name,s){return ({'爪牙':12,'混子':13,'正义兰斯洛特':10,'邪恶兰斯洛特':11,'莫德雷德':9,'莫甘娜':4,'奥伯伦':5,'刺客':7,'派西维尔':8,'梅林':6})[name]??(name==='忠臣'?(s-1)%4:14)}
+function faceIndex(name,s){return ({'爪牙':12,'混子':13,'正义兰斯洛特':10,'邪恶兰斯洛特':11,'莫德雷德':9,'莫甘娜':4,'奥伯伦':5,'刺客':7,'派西维尔':8,'梅林':6})[name]??(name==='忠臣'?game.roles.slice(0,s-1).filter(role=>role==='忠臣').length%4:14)}
 async function paintSeat(canvas,s,name){
  const id=faceIndex(name,s)
  const file=classicSlot(id)>=0?'classic-clean':id===8?'percival':'atlas'
@@ -202,7 +202,7 @@ function actionRows(g){
 }
 function proposalDetail(g,a,i,phase){
  const num=g.logs.slice(0,i+1).filter(b=>b.r===a.r).length
- const result=a.f===null?'否决':(a.ok?'任务成功':'任务失败')+(a.f?' · '+a.f+' 张失败':'')
- return '<div class="row"><b>'+title(a.r)+' · 第 '+num+' 提</b><strong class="'+(a.ok?'yes':'no')+'">'+result+'</strong></div><p>♛ '+a.l+' '+(names[a.l-1]||missing)+'　→　'+a.team.join(' · ')+'</p>'+
- Object.values(proposalActions(g,a,i)).map(x=>'<button class="inlineRite" aria-pressed="'+(phase===x.phase)+'" onclick="jump('+x.event+')"><img alt="" src="media/'+x.kind+'.webp"><b>'+x.label+'</b><span>'+x.detail+'</span></button>').join('')
+ const result=phase==='言行'?'发言中':a.f===null?'否决':(a.ok?'任务成功':'任务失败')+(a.f?' · '+a.f+' 张失败':'')
+ return '<div class="row"><b>'+title(a.r)+' · 提案 '+num+'</b><strong class="'+(a.ok?'yes':'no')+'">'+result+'</strong></div><p>♛ '+a.l+' '+(names[a.l-1]||missing)+'　→　'+a.team.join(' · ')+'</p>'+
+ (a.speechRows?.slice(0,phase==='言行'?events[pos].k+1:['组队','声明'].includes(phase)?0:undefined).join('')||'')+Object.values(proposalActions(g,a,i)).map(x=>'<button class="inlineRite" aria-pressed="'+(phase===x.phase)+'" onclick="jump('+x.event+')"><img alt="" src="media/'+x.kind+'.webp"><b>'+x.label+'</b><span>'+x.detail+'</span></button>').join('')
 }

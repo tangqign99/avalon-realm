@@ -13,6 +13,12 @@ function root(id){while(find(id)?.merged_into)id=find(id).merged_into;return id}
 const active=()=>db.players.filter(p=>!p.merged_into&&!p.archived)
 const validSide=s=>[good,bad].includes(s)
 function rebuild(){
+ reviewCache=null
+ honorEvents=new Map()
+ for(const e of db.game_events){
+  if(!honorEvents.has(e.game_id))honorEvents.set(e.game_id,[])
+  honorEvents.get(e.game_id).push(e)
+ }
  const finished=new Map(db.games.filter(g=>g.status==='completed').map(g=>[g.game_id,g]))
  records=new Map()
  for(const row of db.game_players){
@@ -24,41 +30,81 @@ function rebuild(){
  for(const a of records.values())a.sort((x,y)=>y.ended_at.localeCompare(x.ended_at))
  db.player_achievements=db.players.filter(p=>!p.merged_into).flatMap(p=>honors(p.player_id))
 }
-let records
+let records,honorEvents
 const rows=id=>records.get(root(id))||[]
 function stats(a){let games=a.filter(r=>r.valid),n=games.length,w=games.filter(r=>r.won).length;return {count:a.length,n,w,rate:n?w/n:null}}
 const percent=n=>n==null?na:Math.round(n*100)+'%'
 function trophies(id){
  const result=[],a=rows(id).slice().reverse()
- function medal(title,rule,goal,measure){
-  let at='',value=0
-  for(const r of a){value=measure(r,value);if(!at&&value>=goal)at=date(r)}
-  result.push({player_id:id,title,rule,goal,value,at})
+ function medal(title,rule,measure){
+  const levels=[3,6,10]
+  let value=0
+  const dates=[]
+  for(const r of a){
+   value=measure(r,value)
+   while(dates.length<3&&value>=levels[dates.length])dates.push(date(r))
+  }
+  const tier=dates.length
+  result.push({player_id:id,title,rule,levels,tier,dates,grade:['','铜','银','金'][tier],goal:levels[Math.min(tier,2)],value,at:dates.at(-1)||''})
  }
- const count=(title,rule,goal,test)=>medal(title,rule,goal,(r,v)=>v+Number(!!test(r)))
- count('圆桌常客','参与 50 局',50,()=>true)
- count('百战骑士','参与 100 局',100,()=>true)
- for(const side of [good,bad])count(side===good?'王庭守卫':'夜幕行者',side+'方获胜 5 局',5,r=>r.side===side&&r.won)
- for(const role of new Set([...roles,...a.map(x=>x.role).filter(Boolean)]))count(esc(role)+'专精',esc(role)+'获胜 3 局',3,r=>r.role===role&&r.won)
- let run=0,hidden=0,attempts=0,hits=0
- const wins=new Set()
- medal('连胜之王','连续获胜 5 局',5,(r,v)=>Math.max(v,run=r.won?run+1:0))
- medal('全能玩家','用 8 种角色获胜',8,r=>{if(r.won&&r.role)wins.add(r.role);return wins.size})
- count('命运双骑','担任兰斯洛特且一局互换两次',1,r=>r.role?.includes('兰斯洛特')&&r.swaps===2)
- medal('神隐梅林','连续 3 次进入刺杀阶段未被刺中',3,(r,v)=>{
+ const count=(title,rule,test)=>medal(title,rule,(r,v)=>v+Number(!!test(r)))
+ let hidden=0
+ medal('神隐梅林','作为梅林连续躲过刺杀',(r,v)=>{
   if(r.role==='梅林'&&r.kill)hidden=Number(r.kill)===r.seat?0:hidden+1
   return Math.max(v,hidden)
  })
- medal('精准刺客','至少 5 次刺杀，命中率达到 80%',5,r=>{
-  if(r.role==='刺客'&&r.kill&&validSide(r.winner)){attempts++;if(r.winner===bad)hits++}
-  return attempts>=5&&hits/attempts>=.8?5:Math.min(attempts,4)
- })
- result.at(-1).detail=attempts?hits+' / '+attempts+' 次 · '+percent(hits/attempts):na
+ const guard=r=>r.won&&r.side===good&&r.role&&r.role!=='梅林'&&Number(r.kill)===r.seat
+ count('替梅林挡枪','正义方非梅林被刺中，正义方获胜',guard)
+ count('以假乱真','以派西维尔身份成功挡枪',r=>r.role==='派西维尔'&&guard(r))
+ count('命运双骑','担任兰斯洛特，发生阵营互换后最终获胜',r=>r.role?.includes('兰斯洛特')&&r.swaps>0&&r.won)
+ count('一击定局','担任刺客刺中梅林并获胜',r=>r.role==='刺客'&&r.won&&r.side===bad&&r.kill&&db.game_players.some(p=>p.game_id===r.game_id&&p.seat===Number(r.kill)&&p.role==='梅林'))
+ const feats=new Map(a.map(r=>{
+  const events=honorEvents.get(r.game_id)||[]
+  const missions=new Map(events.filter(e=>e.type==='mission').map(e=>[e.round,e]))
+  let led=0,unanimous=false,infiltrated=false,decisive=false
+  let quests=0,warned=false,veto=false
+  const lake=events.some(e=>e.type==='lake'&&e.from===id&&e.to&&e.claim==='邪恶方'&&missions.get(e.round)?.sides?.[e.to]===bad)
+  const size=db.game_players.filter(p=>p.game_id===r.game_id).length
+  for(const e of events){
+   if(e.type!=='proposal'||!e.team?.length)continue
+   const m=missions.get(e.round),on=e.team.includes(id),own=e.leader===id
+   const votes=Object.values(e.votes||{})
+   const opposed=!own&&e.sides?.[id]===good&&e.votes?.[id]===false
+   if(!e.accepted){
+    const need=e.round===4&&size>=7?2:1
+    if(e.accepted===false&&opposed&&votes.length===size&&votes.every(v=>typeof v==='boolean')&&votes.filter(Boolean).length===Math.floor(size/2)&&e.team.filter(p=>e.sides[p]===bad).length>=need)veto=true
+    continue
+   }
+   if(opposed&&m?.success===false)warned=true
+   if(own&&votes.length===size&&votes.every(v=>v===true))unanimous=true
+   if(m?.success===true){
+    if(on&&e.sides?.[id]===good)quests++
+    if(own&&e.sides?.[id]===good)led++
+    if(!own&&e.sides?.[id]===good&&votes.length===size&&votes.every(v=>typeof v==='boolean')&&e.votes[id]&&votes.filter(Boolean).length===Math.floor(size/2)+1)decisive=true
+   }
+   if(on&&e.sides?.[id]===bad&&e.sides[e.leader]===good&&m?.success===false&&m.target!==id&&m.fail_submitters?.includes(id))infiltrated=true
+  }
+  const comeback=r.won&&r.side===good&&[1,2].every(k=>missions.get(k)?.success===false)&&[3,4,5].every(k=>missions.get(k)?.success===true)
+  return [r.game_id,{led,unanimous,infiltrated,decisive,comeback,quests,warned,veto,lake}]
+ }))
+ const feat=(title,rule,key,min=1)=>count(title,rule,r=>feats.get(r.game_id)[key]>=min)
+ feat('众望所归','本人带队获得全票赞成','unanimous')
+ feat('常胜队长','单局以正义方队长身份带队完成 2 次成功任务','led',2)
+ feat('关键一票','正义方赞成他人提案，改票即可否决，且任务成功的局数','decisive')
+ feat('暗度陈仓','邪恶方随正义方队长出征，本人出败且任务失败，排除被剑翻转','infiltrated')
+ feat('绝境翻盘','前两轮任务失败，后三轮全部成功，最终以正义方获胜','comeback')
+ feat('湖光识影','持湖中女神查验后声明邪恶方，且目标在该轮确属邪恶方','lake')
+ feat('三战告捷','单局以正义方身份出征并成功 3 次','quests',3)
+ feat('提前示警','正义方反对他人提案，该队仍发车且任务失败','warned')
+ feat('力挽狂澜','正义方关键反对票否决他人提案，队中邪恶人数达到破坏门槛','veto')
  return result
 }
 function honors(id){return trophies(id).filter(x=>x.at)}
 function trophyUI(id){
- return '<div class="trophies">'+trophies(id).sort((a,b)=>Number(!!b.at)-Number(!!a.at)).map(m=>'<div class="'+(m.at?'earned':'')+'"><i>⚜</i><div><b>'+m.title+'</b><small>'+m.rule+'</small><small>'+(m.at?'解锁于 '+m.at:m.detail||m.value+' / '+m.goal)+'</small><progress max="'+m.goal+'" value="'+(m.at?m.goal:m.value)+'"></progress></div></div>').join('')+'</div>'
+ return '<div class="trophies">'+trophies(id).sort((a,b)=>b.tier-a.tier).map(m=>{
+  const next=m.tier===3?'已达金级':'下一档 '+['铜','银','金'][m.tier]+' · '+m.value+' / '+m.goal
+  return '<div class="'+(m.at?'earned':'')+'"><i class="metal'+m.tier+'">'+(m.grade||'⚜')+'</i><div><b>'+m.title+'</b><small>'+m.rule+'</small><small>'+m.levels.map((n,i)=>'铜银金'[i]+' '+n).join('　')+'</small><small>'+(m.at?m.grade+'级 · '+m.at+'　':'')+next+'</small>'+(m.detail?'<small>'+m.detail+'</small>':'')+'<progress max="'+m.goal+'" value="'+(m.tier===3?m.goal:m.value)+'"></progress></div></div>'
+ }).join('')+'</div>'
 }
 function save(){rebuild();parent.persistRegistry(db)}
 function merge(source,target){
@@ -83,53 +129,131 @@ function pair(a,b){
  return {count:shared.length,same:stats(same),diff:stats(diff),agree,total}
 }
 
-function abilities(id){
- const axes=[
- ['投票判断','正义方投票时，赞成纯正义队伍或反对含邪恶成员的队伍。'],
- ['组队甄别','担任正义方队长时，提案中全员为正义方的比例。'],
- ['提案通过','担任队长时，提案获得表决通过的比例。'],
- ['出征守护','作为正义方出征时，任务成功的比例。'],
- ['潜入队伍','作为邪恶方时，参与出征的任务占已执行任务的比例。'],
- ['任务破坏','作为邪恶方出征时，任务失败的比例。按团队结果统计。']
- ].map(([label,rule])=>({label,rule,n:0,hits:0}))
- function add(k,hit){if(typeof hit==='boolean'){axes[k].n++;axes[k].hits+=Number(hit)}}
- for(const r of rows(id)){
-
-  const events=db.game_events.filter(e=>e.game_id===r.game_id)
-  const passed=new Map()
-  for(const e of events)if(e.type==='proposal'){
-   if(e.leader===r.player_id)add(2,e.accepted)
-   if(!e.team?.length)continue
-   if(e.accepted)passed.set(e.round,e.team)
-   if(e.sides[r.player_id]!==good||!e.team.every(p=>validSide(e.sides[p])))continue
-   const clean=e.team.every(p=>e.sides[p]===good),vote=e.votes?.[r.player_id]
-   if(typeof vote==='boolean')add(0,vote===clean)
-   if(e.leader===r.player_id)add(1,clean)
+const dimensions=[
+ ['投票判断','正义方对他人提案的投票是否符合任务安全方向。'],
+ ['关键表决','上述投票中，自己改票能逆转表决结果的部分。'],
+ ['组队方向','正义方带安全队，邪恶方带具备破坏条件的队。'],
+ ['提案通过','本人带队通过表决的次数，含无法判断队伍安全性的提案。'],
+ ['潜入出征','邪恶方每局只取最高分，按局平均。正义方带队时，未获提名 50，提名未通过 65，成功上车 80，本人出败且任务失败 90。破坏后再潜入 94，随正义方两次、三次破坏分别为 97、100。未记名或被剑翻转不计个人破坏。'],
+ ['对局胜率','按个人最终阵营计算。']
+]
+const signed=n=>(n>0?'+':'')+Number(n.toFixed(1))
+function reviewGame(r,events,seats){
+ const id=r.player_id,turn={},lines=[],axes=dimensions.map(()=>[0,0])
+ const count=(i,v)=>{axes[i][0]+=Number(v);axes[i][1]++}
+ let best=0,broken=false,strikes=0
+ const missions=new Map(events.filter(e=>e.type==='mission').map(e=>[e.round,e]))
+ let votes=0,weight=0,lead=0,finish=0
+ for(const e of events){
+  if(e.type!=='proposal')continue
+  const k=turn[e.round]=(turn[e.round]||0)+1
+  const team=e.team||[],side=e.sides||{},own=e.leader===id,chosen=team.includes(id)
+  const need=e.round===4&&seats.size>=7?2:1
+  const b=team.filter(p=>side[p]===bad).length,u=team.filter(p=>!validSide(side[p])).length
+  const extra=e.swordRule&&(!e.swordOwner||side[e.swordOwner]!==good)?1:0
+  const safe=!team.length?null:b>=need?false:b+u+extra<need?true:null
+  const vote=e.votes?.[id],yes=Object.values(e.votes||{}).filter(Boolean).length
+  const prefix=e.round+'轮'+k+'提 · '+(seats.get(e.leader)||'?')+'号带 '+team.map(p=>seats.get(p)||'?').join('·')
+  let label='不计',detail=''
+  if(team.length&&side[id]===bad&&validSide(side[e.leader])&&typeof e.accepted==='boolean'){
+   const m=missions.get(e.round),infiltrate=side[e.leader]===good
+   const sabotage=chosen&&e.accepted&&m?.success===false&&m.target!==id&&m.fail_submitters?.includes(id)
+   if(infiltrate){
+    const level=chosen&&e.accepted?(broken?94:80):broken?0:chosen?65:50
+    best=Math.max(best,level)
+    if(sabotage)best=Math.max(best,++strikes===1?90:strikes===2?97:100)
+   }
+   if(sabotage)broken=true
   }
-  for(const e of events)if(e.type==='mission'&&passed.has(e.round)){
-   const riding=passed.get(e.round).includes(r.player_id)
-   if(e.sides[r.player_id]===bad)add(4,riding)
-   if(!riding||typeof e.success!=='boolean')continue
-   if(e.sides[r.player_id]===good)add(3,e.success)
-   if(e.sides[r.player_id]===bad)add(5,!e.success)
+  if(own&&k<5&&typeof e.accepted==='boolean')count(3,e.accepted)
+  if(k>=5)detail='第五提案，跳过组队和表决'
+  else if(!validSide(side[id])||safe===null)detail='阵营、队伍或用剑影响不明'
+  else if(own){
+   const right=(side[id]===good)===safe
+   count(2,right);lead+=right?1:-1;label=right?'组队 +1':'组队 −1';detail='本人提案 · '+(safe?'安全':'可破坏')
+  }else if(side[id]!==good)detail='邪恶方投票动机未知'
+  else if(typeof vote!=='boolean'||Object.keys(e.votes).length!==seats.size)detail='票型不全'
+  else{
+   const pivot=yes===Math.floor(seats.size/2)+Number(vote),right=vote===safe,w=pivot?3:1
+   count(0,right);if(pivot)count(1,right)
+   votes+=right?w:-w;weight+=w;label=(pivot?'关键':'投票')+(right?' +':' −')+w
+   detail=(safe?'安全':'可破坏')+' · '+(vote?'赞成':'反对')+' · '+yes+'∶'+(seats.size-yes)
+  }
+  lines.push([prefix,detail+' · '+(chosen?'入队':'未入队')+' · '+(e.accepted?'通过':'否决')+' · '+(typeof vote==='boolean'?vote?'赞成':'反对':'票型未知'),label])
+ }
+ if(best){
+  axes[4]=[best,1]
+  lines.push(['潜入出征',({50:'未获提名',65:'提名未通过',80:'成功上车',90:'潜入并破坏',94:'破坏后再潜入',97:'两次潜入并破坏',100:'三次潜入并破坏'})[best],best+' 分'])
+ }
+ const won=r.valid?(r.won?3:-3):0
+ if(r.valid)count(5,r.won)
+ if(r.kill&&[...seats.values()].includes(Number(r.kill))&&r.valid){
+  const target=Number(r.kill)===r.seat
+  if(r.role==='刺客')finish=r.winner===bad?2:-2
+  else if(r.role==='梅林')finish=target?-2:2
+  else if(r.role&&target&&r.side===good&&r.won)finish=1
+  lines.push(['刺杀 · '+Number(r.kill)+'号',r.role==='刺客'?'刺客结算':r.role==='梅林'?'梅林结算':finish?'挡刀结果':'未计分',signed(finish)])
+ }
+ const v=weight?3*votes/weight:0,l=axes[2][1]?2*lead/axes[2][1]:0
+ return {axes,lines,total:v+l+finish+won,summary:'投票 '+signed(v)+'　组队 '+signed(l)+'　刺杀 '+signed(finish)+'　胜负 '+signed(won)}
+}
+let reviewCache=null
+function buildReviews(){
+ const events=new Map(),seats=new Map()
+ for(const e of db.game_events){if(!events.has(e.game_id))events.set(e.game_id,[]);events.get(e.game_id).push(e)}
+ for(const p of db.game_players){if(!seats.has(p.game_id))seats.set(p.game_id,new Map());seats.get(p.game_id).set(p.player_id,p.seat)}
+ function individual(id){
+ const games=rows(id).map(r=>reviewGame(r,events.get(r.game_id)||[],seats.get(r.game_id)))
+ const axes=dimensions.map(([label,rule],i)=>{
+  let n=0,hits=0,rateSum=0
+  const links=[]
+  games.forEach((g,j)=>{const [a,b]=g.axes[i];if(b){n+=b;hits+=a;rateSum+=a/b;links.push(j)}})
+  return {label,rule,n,hits,links,score:!n?null:Math.round(i===4?rateSum/n:40+60*(rateSum+2.5)/(links.length+5))}
+ })
+ return {games,axes}
+ }
+ const reviews=new Map([...records.keys()].map(id=>[id,individual(id)]))
+ for(const i of dimensions.keys()){
+  const group=[...reviews.values()].map(r=>r.axes[i])
+  const peers=group.filter(a=>a.links.length>=3)
+  const mean=f=>peers.reduce((sum,a)=>sum+f(a),0)/peers.length
+  const avg=peers.length?mean(a=>a.score):0
+  const spread=peers.length?Math.max(6,Math.sqrt(mean(a=>(a.score-avg)**2))):6
+  for(const a of group){
+   const n=a.links.length
+   if(!n)continue
+   a.base=a.score
+   a.peerCount=peers.length
+   if(peers.length<2)continue
+   const z=(a.base-avg)/spread*Math.sqrt(n/(n+5))
+   a.relative=Math.min(100,Math.max(0,70+25*z))
+   a.score=Math.round(.6*a.base+.4*a.relative)
   }
  }
- return axes
+ return reviews
 }
-function radar(id){
- const a=abilities(id),pt=(i,r)=>[180+Math.sin(i*Math.PI/3)*r,152-Math.cos(i*Math.PI/3)*r]
+function reviewSet(id){
+ if(!reviewCache)reviewCache=buildReviews()
+ return reviewCache.get(root(id))||{games:[],axes:dimensions.map(([label,rule])=>({label,rule,n:0,hits:0,links:[],score:null}))}
+}
+function goEvidence(i){
+ const d=document.getElementById('evidence'+i)
+ if(d){d.open=true;d.scrollIntoView({block:'start'})}
+}
+function radar(id,review){
+ const a=review.axes,pt=(i,r)=>[180+Math.sin(i*Math.PI/3)*r,152-Math.cos(i*Math.PI/3)*r]
  const ring=r=>a.map((_,i)=>pt(i,r).join(',')).join(' ')
- const dots=a.map((v,i)=>v.n?pt(i,105*v.hits/v.n):null)
+ const dots=a.map((v,i)=>v.n?pt(i,105*v.score/100):null)
  const path=dots.map((p,i)=>p&&dots[(i+1)%6]?`M${p} L${dots[(i+1)%6]}`:'').join('')
- return `<article class="ability"><div><label>TACTICAL PROFILE</label><h3>六维能力</h3>
- <svg viewBox="0 0 360 304" role="img" aria-label="六维能力图，中心为零，外圈为百分之百">
+ return `<article class="ability"><div><label>TACTICAL PROFILE</label><h3>六维表现 · 试算</h3>
+ <svg viewBox="0 0 360 304" role="img" aria-label="六维表现图，外圈为100分">
  <defs><linearGradient id="field" x2="0" y2="1"><stop stop-color="#63cfff" stop-opacity=".54"/><stop offset="1" stop-color="#da9b41" stop-opacity=".24"/></linearGradient></defs>
  <g stroke="currentColor" fill="none" opacity=".45">${[21,42,63,84,105].map(r=>`<polygon points="${ring(r)}"/>`).join('')}${a.map((_,i)=>`<path d="M180 152L${pt(i,105)}" stroke-dasharray="3 4"/>`).join('')}</g>
- <g class="radarShape">${dots.every(Boolean)?`<polygon points="${dots.join(' ')}" fill="url(#field)"/>`:''}<path d="${path}" stroke="currentColor" stroke-width="2" fill="none"/>${dots.map((p,i)=>p?`<circle cx="${p[0]}" cy="${p[1]}" r="4" stroke="var(--panel)" fill="currentColor"><title>${a[i].label} · ${a[i].hits}/${a[i].n}</title></circle>`:'').join('')}</g>
- ${a.map((v,i)=>{let [x,y]=pt(i,132);return `<text x="${x}" y="${y}" text-anchor="middle" fill="var(--ink)" font-size="14">${v.label}<tspan x="${x}" dy="17" fill="currentColor" font-weight="bold">${v.n?percent(v.hits/v.n):'—'}</tspan></text>`}).join('')}</svg></div>
+ <g class="radarShape">${dots.every(Boolean)?`<polygon points="${dots.join(' ')}" fill="url(#field)"/>`:''}<path d="${path}" stroke="currentColor" stroke-width="2" fill="none"/>${dots.map((p,i)=>p?`<circle cx="${p[0]}" cy="${p[1]}" r="4" stroke="var(--panel)" fill="currentColor"><title>${a[i].label} · ${a[i].score} 分</title></circle>`:'').join('')}</g>
+ ${a.map((v,i)=>{let [x,y]=pt(i,132);return `<text style="cursor:pointer" onclick="document.getElementById('axis${i}').open=true;document.getElementById('axis${i}').scrollIntoView()" x="${x}" y="${y}" text-anchor="middle" fill="var(--ink)" font-size="14">${v.label}<tspan x="${x}" dy="17" fill="currentColor" font-weight="bold">${v.n?v.score+'分':'—'}</tspan></text>`}).join('')}</svg></div>
  <div><h3>能力明细</h3><small>全部完赛对局 · 点击指标查看计算方式</small>
- ${a.map(v=>`<details><summary><span>${v.label}</span><b>${v.n?percent(v.hits/v.n):na}</b><small>${v.n?v.hits+' / '+v.n+' 次':'—'}</small></summary>${v.rule}</details>`).join('')}
- <small>每圈 20% · 无法确定当轮阵营时跳过相关指标 · 团队结果受队友和角色影响</small></div></article>`
+ ${a.map((v,i)=>`<details id="axis${i}"><summary><span>${v.label}</span><b>${v.n?v.score+'分':na}</b><small>${v.n?i===4?v.n+' 局':v.hits+' / '+v.n+' 次':'—'}</small></summary>${v.rule}<p>${v.n?(i===4?'单局最高分均值 '+(v.hits/v.n).toFixed(1)+' · ':'实际 '+percent(v.hits/v.n)+' · ')+v.links.length+' 局'+(v.links.length<5?' · 样本较少':''):na}</p>${v.n?'<p>个人 '+v.base+' 分 · '+(v.relative==null?'参照人数不足，仅用个人分':'相对 '+v.relative.toFixed(1)+' 分 · 参照 '+v.peerCount+' 人')+'</p>':''}${v.links.map(j=>'<button onclick="goEvidence('+j+')">'+date(rows(id)[j])+' · '+(i===4?review.games[j].axes[i][0]+' 分':review.games[j].axes[i].join('/'))+'</button>').join('')}</details>`).join('')}
+ <small>个人分占 60%，相对分占 40%。各项以至少 3 局的玩家为参照，样本越少，越靠近相对分基准 70。个人分每局等权。潜入按档位计分，其他维度加入 5 局 50% 的中性参考，再按 40 ＋ 60 × 调整后比例计分。分数不等于胜率。无样本不评分。</small></div></article>`
 }
 
 const $=id=>document.getElementById(id),modal=$('modal'),view=$('view')
@@ -164,20 +288,26 @@ function roster(){
 function cards(){
  $('cards').innerHTML=db.players.filter(p=>!p.merged_into&&p.archived===(tab===0&&archived)&&(p.name+p.player_id).toLowerCase().includes(query.trim().toLowerCase())).map(p=>({p,a:rows(p.player_id)})).sort((x,y)=>y.a.length-x.a.length).map(({p,a})=>{
  const id=p.player_id,s=stats(a),tag=medals(id).at(-1),picked=db.draft.includes(id)
- return `<button class="card" ${tab===5&&picked?'disabled':''} onclick="${tab===5?'addSeat':'openProfile'}('${id}')"><span class="id">◆　${short(id)}</span>${avatar(p)}<b>${name(id)}</b><small>${tab===5?(picked?'已入座':'＋ 加入圆桌'):tag?'✧ '+tag.title:'未获称号'}</small><div>${s.count} 局 <em>${rate(s)}</em></div></button>`
+ return `<button class="card" ${tab===5&&picked?'disabled':''} onclick="${tab===5?'addSeat':'openProfile'}('${id}')"><span class="id">◆　${short(id)}</span>${avatar(p)}<b>${name(id)}</b><small>${tab===5?(picked?'已入座':'＋ 加入圆桌'):tag?tag.grade+' · '+tag.title:'未获称号'}</small><div>${s.count} 局 <em>${rate(s)}</em></div></button>`
  }).join('')||'<article>暂无记录</article>'
 }
 function openProfile(id){focusID=id;limit=10;render();parent.scrollTo(0,frameElement.offsetTop+view.offsetTop-85)}
 function profile(id){
  const p=find(id),a=rows(id),s=stats(a),side=t=>stats(a.filter(r=>r.side===t))
- const history=a.map(r=>`<details><summary>${date(r)}　${r.seat}号 ${esc(r.name_at_game)}　${esc(r.role||na)}　<b class="${r.won?'win':'loss'}">${r.valid?r.won?'胜':'负':na}</b></summary><p>${r.side?r.side+'方':na}　·　${r.winner?r.winner+'方胜利':na}</p>${db.game_events.filter(e=>e.game_id===r.game_id&&e.type==='proposal').map(e=>`<div>第 ${e.round} 轮　${e.team.includes(r.player_id)?'出征提名':'未入队'}　投票 ${e.votes?e.votes[r.player_id]?'赞成':'反对':na}　${e.accepted?'通过':'否决'}</div>`).join('')}</details>`).join('')
+ const review=reviewSet(id)
+ const history=a.map((r,i)=>{
+  const g=review.games[i]
+  return `<details id="evidence${i}"><summary>${date(r)} · ${r.seat}号 ${esc(r.name_at_game)} · ${esc(r.role||na)}　${r.valid?r.won?'胜':'负':na}　<b>${signed(g.total)} 分</b></summary>
+  <p>${esc(r.side||na)} · ${g.summary}</p>
+  ${g.lines.map(([title,detail,label])=>'<p><b>'+esc(title)+'　'+label+'</b><br><small>'+detail+'</small></p>').join('')}</details>`
+ }).join('')
  view.innerHTML=`<div class="toolbar"><button onclick="focusID=null;render()">‹ 返回</button><button onclick="edit('${id}')">编辑资料</button><button onclick="archivePlayer('${id}')">${p.archived?'恢复':'归档'}</button><button onclick="mergeDialog('${id}')">合并档案</button></div>
  <article class="profile">${avatar(p)}<div><label>PLAYER　/　${short(id)}</label><h2>${name(id)}</h2><small>${esc(p.note||'暂无备注')}</small><details><summary>身份标识与曾用名</summary>${id}<p>${esc([...new Set([...a.map(r=>r.name_at_game),...(p.aliases||[])])].join('、')||na)}</p>${db.players.filter(x=>x.merged_into&&root(x.player_id)===id).map(x=>`<p>已合并　${esc(x.name)} · ${x.player_id}　${esc(x.note)}</p>`).join('')}</details></div></article>
  <div class="metrics">${metric('总场次',a.length)}${metric('总胜率',rate(s))}${metric(icon(good)+'正义方',rate(side(good)))}${metric(icon(bad)+'邪恶方',rate(side(bad)))}</div>
- ${radar(id)}
+ ${radar(id,review)}
  <div class="split"><article><h3>胜率轨迹</h3><div class="toolbar">${[10,30,0].map(k=>`<button aria-pressed="${limit===k}" onclick="limit=${k};profile('${id}')">${k?'近 '+k+' 局':'全部'}</button>`).join('')}</div>${curve(a)}</article><article><h3>角色表现</h3>${[...new Set(a.map(r=>r.role).filter(Boolean))].map(t=>{const x=stats(a.filter(r=>r.role===t));return `<div class="line">${esc(t)}<span>${x.count} 局</span><b>${rate(x)}</b></div>`}).join('')||na}</article></div>
  <details open><summary>荣誉印记 · ${medals(id).length} 枚</summary>${trophyUI(id)}</details>
- <article><h3>对局记录 · ${a.length} 局</h3>${history||na}</article>`
+ <article><h3>逐局贡献 · ${a.length} 局</h3><details><summary>试算规则 · 单局最高 10 分</summary>表决按方向 ±1，关键票权重 3，取加权平均 ×3。本人提案只算组队方向，平均 ×2。第五提案不计两项。胜负 ±3，梅林与刺客按刺杀结果 ±2，其他正义方成功挡刀 +1。安全指邪恶人数不足破坏门槛，可能因用剑改变判断时跳过。缺失项不计，六维图不再叠加到贡献分。</details>${history||na}</article>`
 }
 function date(g){return new Date(g.ended_at).toLocaleDateString('sv-SE')}
 function curve(a){
@@ -294,9 +424,18 @@ function friends(){
  <article>共同出征　${joint(left,right).rides} 次　 ·　 对阵胜场　${x.diff.n?x.diff.w+' : '+(x.diff.n-x.diff.w):na}</article>${connections(left)}<article>以 ${name(left)} 的视角统计。对阵胜率仅计双方阵营不同的对局。投票一致性按两人均有记录的提案计算，包括共同赞成与共同反对。</article>`
 }
 function wall(){
- const groups=new Map()
- db.player_achievements.forEach(a=>{if(find(a.player_id).archived)return;if(!groups.has(a.title))groups.set(a.title,[]);groups.get(a.title).push(a)})
- view.innerHTML='<div class="wall">'+([...groups].map(([title,group])=>`<article><label>✧　${group.length} 人获得</label><h2>${title}</h2><small>${group[0].rule}</small><div>${group.map(a=>`<button onclick="openProfile('${a.player_id}')">${avatar(find(a.player_id))}${name(a.player_id)}</button>`).join('')}</div></article>`).join('')||na)+'</div>'
+ const list=active().map(p=>({p,items:medals(p.player_id).sort((a,b)=>b.tier-a.tier)}))
+ list.sort((a,b)=>b.items.length-a.items.length||a.p.name.localeCompare(b.p.name,'zh-CN'))
+ let rank=0
+ view.innerHTML='<div class="honorList">'+(list.map(({p,items},i)=>{
+  const id=p.player_id
+  if(!i||items.length!==list[i-1].items.length)rank=i+1
+  return `<button class="honorRow" onclick="openProfile('${id}')">
+   <span class="honorRank">${items.length?rank:'—'}</span>${avatar(p)}
+   <strong>${name(id)}</strong><span class="honorTotal">⚜ ${items.length} 枚</span>
+   <span class="honorBadges">${items.map(a=>'<span class="metal'+a.tier+'" title="'+a.rule+' · '+a.levels.join(' / ')+'">'+a.grade+' · '+a.title+'</span>').join('')||'<small>暂无荣誉</small>'}</span>
+  </button>`
+ }).join('')||na)+'</div>'
 }
 function seating(){
  return `<article><div class="toolbar"><h3>圆桌席位　${db.draft.length} / 10</h3><button onclick="quick()">连续录入</button><button class="primary" onclick="start()" ${db.draft.length<6?'disabled':''}>前往开局</button></div>

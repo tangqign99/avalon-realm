@@ -1147,3 +1147,68 @@ dialog.vaultUI{padding:clamp(14px,4vw,24px);text-align:left;border-radius:22px;w
 #ui .watchShell .actionLine button.evil,#ui .watchShell .actionLine button.flip{background:#d2524621;color:var(--no)}
 #ui .watchShell .actionLine button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--wGold)}
 #ui .watchShell:has(.actionLine){--cell:clamp(22px,calc((100svh - 430px)/var(--n)),44px)}
+#speechBar{margin:10px auto;max-width:580px;font-size:14px}
+#speechBar button{font:inherit;padding:5px 4px;margin:0;min-height:38px;border-radius:10px;overflow-wrap:anywhere}
+#speechBar .remarkActions,#speechBar .remarkSeats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#speechBar .remarkSeats{grid-template-columns:repeat(auto-fit,minmax(78px,1fr))}
+#speechBar .remarkHead{display:flex;align-items:center;justify-content:center;gap:8px;padding:5px 0}
+#speechBar .remarkHead button{flex:none;padding-inline:9px}
+#speechBar details{margin:4px 0;padding:0}
+#speechBar summary{font-size:13px;cursor:pointer}
+.speechLine{font-size:14px;line-height:1.65;overflow-wrap:anywhere;text-align:left}
+#ui #speechBar{--accent:#eec489;--wash:#ffda9310;--edge:#cca96c4a;--deep:#152131d9;--letter:#f6eada;--quiet:#c4bba9;--selected:#e9bd7e;--inverse:#281908;container-type:inline-size;margin:14px auto;max-width:560px;color:var(--letter);text-align:left;font:14px/1.4 system-ui,sans-serif}
+body[data-theme=paper] #ui #speechBar{--accent:#864717;--wash:#aa5d0c0a;--edge:#a8692845;--deep:#fff8e8b8;--letter:#372516;--quiet:#78583b;--selected:#884519;--inverse:#fff6df}
+#ui #speechBar button{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;font:inherit;letter-spacing:0;border:1px solid transparent;color:inherit;box-shadow:none;background:none;line-height:1.25;min-width:0;width:auto;margin:0;padding:4px;transform:none;transition:background .16s,color .16s}
+#ui #speechBar button:hover{background:var(--wash);border-color:var(--edge)}
+#ui #speechBar .rmTitle{display:flex;align-items:center;gap:10px;min-height:28px;margin-bottom:4px;letter-spacing:.09em;font-weight:600;color:var(--accent)}
+#speechBar .rmTitle i{height:1px;flex:1;background:var(--edge)}
+#ui #speechBar small,#ui #speechBar summary>span{font:12px/1.5 system-ui;color:var(--quiet);letter-spacing:0;white-space:nowrap}
+#ui #speechBar .rmClose{min-height:28px;width:32px;padding:0;font-size:21px}
+#ui #speechBar .remarkActions{padding:4px;border:1px solid var(--edge);border-radius:15px;background:var(--deep);gap:3px;box-shadow:0 3px 9px #160e0410}
+#ui #speechBar .remarkActions button{min-height:46px;border-radius:11px;white-space:nowrap;font-weight:550}
+#ui #speechBar .remarkActions svg{color:var(--accent);flex:none}
+#ui #speechBar button[aria-pressed=true],#ui #speechBar .rmDone{background:var(--selected);color:var(--inverse)}
+#ui #speechBar button[aria-pressed=true] :is(svg,b){color:inherit}
+#ui #speechBar .rmPick{padding:0 8px 8px;border:1px solid var(--edge);border-radius:14px;background:var(--deep);margin-top:6px}
+#ui #speechBar .remarkHead{justify-content:flex-start;min-height:44px;font-size:13px;letter-spacing:0}
+#ui #speechBar .rmActor{max-width:41%;font-weight:600;color:var(--accent)}
+#ui #speechBar .rmDone{margin-left:auto;padding:4px 10px}
+#ui #speechBar .rmDone:disabled{opacity:.45}
+#ui #speechBar .remarkSeats{grid-template-columns:repeat(5,minmax(0,1fr))}
+#ui #speechBar .remarkSeats button{background:var(--wash);border:1px solid var(--edge);min-height:44px}
+#ui #speechBar .remarkSeats button[aria-pressed=true]{background:var(--selected)}
+#ui #speechBar .remarkSeats b,#ui #speechBar .speechLine b{color:var(--accent)}
+#ui #speechBar .remarkSeats span{overflow-wrap:anywhere}
+#ui #speechBar .rmLog{border:0;background:none;padding:0;box-shadow:none}
+#ui #speechBar .rmLog summary,#ui #speechBar .rmEntry{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:36px;padding:3px;list-style:none;background:none}
+#ui #speechBar .rmLog summary::after,#ui #speechBar .rmLog summary::-webkit-details-marker{display:none}
+#ui #speechBar .rmEntry{border-top:1px solid var(--edge)}
+#ui #speechBar .rmEntry button{flex:none;color:var(--quiet);font-size:13px}
+#ui #speechBar .speechLine{font-size:13px;letter-spacing:0;color:var(--letter);overflow-wrap:anywhere}
+@container (max-width:455px){
+ #ui #speechBar .remarkActions button,#ui #speechBar .remarkSeats button{flex-direction:column;gap:3px;font-size:13px;padding:6px 0}
+ #ui #speechBar .remarkSeats b{font-size:16px}
+}
+@container (max-width:300px){#ui #speechBar .remarkActions button{font-size:12px}}
+@media(prefers-reduced-motion:no-preference){#speechBar .rmPick{animation:remarkOpen .18s ease-out}@keyframes remarkOpen{from{opacity:0;transform:translateY(-4px)}}}
+#ui .roundGroup .proposalCard{display:block;text-align:left;border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0 0;letter-spacing:0;font:400 14px/1.55 system-ui,"Microsoft YaHei",sans-serif;background:#10203473}
+body[data-theme=paper] #ui .roundGroup .proposalCard{background:linear-gradient(116deg,#fff9ebcf,#fff4ddac);border-color:#83572e39;color:#382819}
+#ui .proposalHeading,#ui .proposalTeam{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#ui .proposalHeading{justify-content:space-between;font-size:15px}
+#ui .proposalHeading strong{font-weight:600}
+#ui .proposalHeading>span{border:1px solid currentColor;border-radius:8px;font-size:13px;padding:1px 9px}
+#ui .proposalTeam{margin:8px 0}
+#ui .proposalTeam>span{margin-inline:3px}
+#ui .proposalCard .votes{justify-content:flex-start;flex-wrap:wrap}
+#ui .proposalTally{font-size:13px;opacity:.84}
+#ui .proposalWords{border-top:1px solid var(--line);padding-top:7px;margin-top:9px}
+
+.speechLine{display:grid;grid-template-columns:minmax(1.5em,1fr) 6em minmax(0,1.65fr);align-items:center;gap:10px;padding:4px 0;text-align:left;font:400 15px/1.5 "PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;letter-spacing:0;overflow-wrap:anywhere}
+.speechLine>span:first-child{text-align:right}
+.speechLine>b{font:550 12px/1.65 system-ui,"Microsoft YaHei",sans-serif;letter-spacing:0;border-radius:6px;padding:1px 2px;background:color-mix(in srgb,var(--gold) 9%,transparent);color:var(--gold);text-align:center}
+.speechLine .saidPerson em{font:500 16px/1.35 "Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;color:inherit}
+.speechLine>span:first-child .saidPerson em{font-size:18px;font-weight:600;color:var(--gold)}
+.vaultUI .versionNews summary{cursor:pointer;text-align:left;font-weight:600;padding:5px 0}
+.vaultUI .versionNews summary b{float:right;color:var(--gold);font-size:13px}
+.vaultUI .versionNews ul{padding:0;list-style:none;text-align:left;margin:8px 0}
+.vaultUI .versionNews li{line-height:1.65;margin:8px 0}

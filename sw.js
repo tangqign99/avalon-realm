@@ -1,7 +1,7 @@
-const VERSION='avalon-realm-1.0.23'
+const VERSION='avalon-realm-1.0.24'
 const CORE=['./','watch.html','guest.js','sounds.js','legacy-codec.js','cloud.js','pack.js','assets.json','realm.css','settings.js','council.js','realm.js','extras.js','record-editor.js','revisions.js','ledger.js','print.js','night337.js','release.js','table.js','rounds.js','Player-Intelligence/bridge.js','Player-Intelligence/live.js','Player-Intelligence/ui.css','festival.js','app.js','qrcode.js','app.webmanifest','media/icon-192.png','media/shift.webp','media/cups.webp','media/deck-hd.webp','media/lake.webp','media/sword.webp','media/herald.webp','media/heraldry.webp','media/classic-clean.webp']
 
-let progress={version:VERSION.slice('avalon-realm-'.length),percent:0,notes:'优化竖屏排行，今日胜率与本日战报中午换日'}
+let progress={version:VERSION.slice('avalon-realm-'.length),percent:0,notes:'新增圆桌言行与逐条回放，更新六维评分和荣誉墙。详见设置中的版本更新公告'}
 self.addEventListener('message',e=>{if(e.data==='status')e.source?.postMessage({realmUpdate:progress})})
 async function announce(percent){
  progress={...progress,percent}

@@ -38,7 +38,7 @@ function clockChange(type){
 }
 function clockUI(){
  let s=g.speech,i=s.order[s.pos]
- return '<h2>'+(i?person(i):'全体')+' 发言</h2><p>'+s.order.filter(Boolean).map((v,k)=>'<span class="speaker '+(k<s.pos?'past':k===s.pos?'now':'')+'">'+chip(v)+(k<s.pos?'✓':'')+'</span>').join(' ')+'</p><div id="clock" style="--remain:'+(360*left()/s.seconds)+'deg">'+clockText(left())+'</div>'+timerBar(s)+cta(i?(s.pos<s.order.length-1?'下一位发言':'结束发言，调整队伍'):'提前进入投票',"clockChange('next')")+(i&&s.pos<s.order.length-1?'<p>计时结束后自动切换下一位</p>':'')
+ return '<h2>'+(i?person(i):'全体')+' 发言</h2><p>'+s.order.filter(Boolean).map((v,k)=>'<span class="speaker '+(k<s.pos?'past':k===s.pos?'now':'')+'">'+chip(v)+(k<s.pos?'✓':'')+'</span>').join(' ')+'</p><div id="clock" style="--remain:'+(360*left()/s.seconds)+'deg">'+clockText(left())+'</div>'+timerBar(s)+speechBar()+cta(i?(s.pos<s.order.length-1?'下一位发言':'结束发言，调整队伍'):'提前进入投票',"clockChange('next')")+(i&&s.pos<s.order.length-1?'<p>计时结束后自动切换下一位</p>':'')
 }
 function tick(){
  if(!watch&&g?.stage==='speech'&&g.speech.until)syncClockAudio()

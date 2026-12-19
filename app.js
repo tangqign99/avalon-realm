@@ -45,7 +45,8 @@ function finish(f){
  if(f!==null&&(!Number.isInteger(f)||f<0||f>failLimit()))return
  checkpoint()
  let ok=f!==null&&f<(g.r===4&&g.names.length>=7?2:1)
- g.logs.push({r:g.r,l:g.l,team:g.team,no:g.no,holder:g.holder,target:g.target,f,ok})
+ g.logs.push({r:g.r,l:g.l,team:g.team,no:g.no,holder:g.holder,target:g.target,f,ok,remarks:g.remarks})
+ delete g.remarks;speechPick=null
  g.l=g.l%g.names.length+1;g.team=[];g.no=[];delete g.target;delete g.holder;delete g.firstSpeaker;g.stage='team'
  if(f!==null){if(score()===3&&(!g.good.includes('梅林')||!g.bad.includes('刺客')))end('正义','三次任务成功');else if(score()===3){g.stage='kill';g.killStart=Date.now()}else if(completed().length-score()===3)end('邪恶','三次任务失败');else {g.r++}}
  else if(g.logs.filter(a=>a.r===g.r).length===5)end('邪恶','连续五次否决')

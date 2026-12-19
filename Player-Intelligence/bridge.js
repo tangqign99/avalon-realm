@@ -74,14 +74,15 @@ function registryData(){
    return Object.fromEntries(h.player_ids.map((pid,i)=>{
     const role=h.roles?.[i]||'',final=side(h,i)
     if(!role.includes('兰斯'))return [pid,final]
-    const initial=role.startsWith('正义')?'正义':'邪恶'
+    const initial=(role.startsWith('正义')||role.includes('蓝'))?'正义':'邪恶'
     let count=0
     if(h.mode){
-     const draw=h.deck.slice(0,h.roundEnd?round-1:round)
+     const draw=h.roundEnd||h.deck[0]==null?h.deck.slice(1,Math.max(1,round-1)):h.deck.slice(0,round)
      if(draw.includes(null))return [pid,null]
      count=draw.filter(Boolean).length
     }else{
      const flips=(h.events||[]).filter(e=>/^反转/.test(e.event))
+     if(!flips.length&&round>2&&!h.roundEnd)return [pid,null]
      if(!final||((initial===final)!==(flips.length%2===0)))return [pid,null]
      if(flips.some(e=>e.r===round))return [pid,null]
      count=flips.filter(e=>e.r<round).length
@@ -90,7 +91,7 @@ function registryData(){
    }))
   }
   for(const a of h.logs){
-   add('proposal',{round:a.r,sides:teamSides(a.r),leader:id(a.l),team:a.team.map(id),accepted:a.f!==null,votes:a.unknown?null:Object.fromEntries(h.player_ids.map((p,k)=>[p,!a.no.includes(k+1)]))})
+   add('proposal',{round:a.r,swordRule:!!h.sword,swordOwner:id(a.holder),sides:teamSides(a.r),leader:id(a.l),team:a.team.map(id),accepted:a.f!==null,votes:a.unknown?null:Object.fromEntries(h.player_ids.map((p,k)=>[p,!a.no.includes(k+1)]))})
    if(a.f!==null)add('mission',{round:a.r,sides:teamSides(a.r),success:a.ok,fail_submitters:a.by?a.by.split(/[ ,，]+/).map(id):a.f?null:[],holder:id(a.holder),target:id(a.target)})
   }
   if(h.kill)add('assassination',{target:id(h.kill)})

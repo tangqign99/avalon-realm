@@ -53,11 +53,27 @@ function changeTimer(){
 }
 function roundLog(){
  if(!g.logs.length)return '<p class="empty">第一支队伍投票后，此处会显示每人的选择。</p>'
- return [...new Set(g.logs.map(a=>a.r))].reverse().map(r=>'<details class="roundGroup" '+(r===g.logs.at(-1).r?'open':'')+'><summary>'+roundTitle(r)+'　·　'+g.logs.filter(a=>a.r===r).length+' 次提案</summary>'+g.logs.filter(a=>a.r===r).map((a,k)=>'<div class="proposal"><div class="linehead"><b>提案 '+(k+1)+'　'+chip(a.l)+' → '+a.team.map(chip).join('')+'</b><span class="'+(a.f===null?'':a.ok?'blue':'red')+'">'+(a.f===null?'否决':a.ok?'成功':'失败')+'</span></div><div class="votes">'+seats().map(i=>'<span class="'+(a.no.includes(i)?'against':'agree')+(a.team.includes(i)?' aboard':'')+'">'+chip(i)+' '+(a.no.includes(i)?'×':'✓')+'</span>').join('')+'</div><small>'+(g.names.length-a.no.length)+' 赞成　'+a.no.length+' 反对'+(a.f===null?'':'　'+a.f+' 张失败')+(a.holder?'　剑 '+a.holder+(a.target?' → '+a.target:'')+(a.claim?' · '+swordClaims[a.claim]:''):'')+'</small></div>').join('')+'</details>').join('')
+ return [...new Set(g.logs.map(a=>a.r))].reverse().map(r=>{
+  const proposals=g.logs.filter(a=>a.r===r)
+  const rows=proposals.map((a,k)=>{
+   const votes=seats().map(i=>'<span class="'+(a.no.includes(i)?'against':'agree')+(a.team.includes(i)?' aboard':'')+'">'+chip(i)+' '+(a.no.includes(i)?'×':'✓')+'</span>').join('')
+   const result=a.f===null?'否决':a.ok?'成功':'失败'
+   const sword=a.holder?'　剑 '+a.holder+(a.target?' → '+a.target:'')+(a.claim?' · '+swordClaims[a.claim]:''):''
+   const remarks=speechLines(a.remarks,g.names)
+   return `<section class="proposal proposalCard">
+    <div class="proposalHeading"><strong>${roundTitle(r)} · 提案 ${k+1}</strong><span class="${a.f===null?'':a.ok?'blue':'red'}">${result}</span></div>
+    <div class="proposalTeam">队长 ${chip(a.l)} <span>→</span> ${a.team.map(chip).join('')}</div>
+    <div class="votes">${votes}</div>
+    <div class="proposalTally">${g.names.length-a.no.length} 赞成　${a.no.length} 反对${a.f===null?'':'　'+a.f+' 张失败'}${sword}</div>
+    ${remarks?'<div class="proposalWords">'+remarks+'</div>':''}
+   </section>`
+  }).join('')
+  return '<details class="roundGroup" '+(r===g.logs.at(-1).r?'open':'')+'><summary>'+roundTitle(r)+'　·　'+proposals.length+' 次提案</summary>'+rows+'</details>'
+ }).join('')
 }
 function council(tools,png){
  const active=['team','revise','vote'].includes(g.stage),decl=g.stage==='speech'||(!g.timing&&g.stage==='vote')?declarations():'',wide=window.matchMedia?.('(min-width:1101px)').matches
- return scoreBand()+((manual(g)&&!g.roundEnd)?'<div class="quickShift">'+lanceUI()+'</div>':'')+'<article class="controls '+g.stage+'">'+(active?proposed():turn())+(wide?'':decl)+'<footer>'+tools+'</footer></article><div class="councilSide"><article><div class="linehead"><h3>'+g.names.length+' 人局</h3><span id="elapsed">'+clockText(Math.floor(((g.end||Date.now())-g.date)/1000))+'</span></div>'+
+ return scoreBand()+((manual(g)&&!g.roundEnd)?'<div class="quickShift">'+lanceUI()+'</div>':'')+'<article class="controls '+g.stage+'">'+(active?proposed():turn())+(g.stage==='speech'?'':speechBar())+(wide?'':decl)+'<footer>'+tools+'</footer></article><div class="councilSide"><article><div class="linehead"><h3>'+g.names.length+' 人局</h3><span id="elapsed">'+clockText(Math.floor(((g.end||Date.now())-g.date)/1000))+'</span></div>'+
  (['team','revise'].includes(g.stage)?btn('◷　发言计时 · '+(!g.timing?'关闭':(g.timing===1?'全体 ':'每人 ')+clockText(g.seconds))+'　›','changeTimer()'):'')+(wide?decl:'')+(g.stage==='kill'?'':lanceUI()+checks(g)+moreTools())+'</article><article><details '+(wide?'open':'')+'><summary>提案记录　'+g.logs.length+' 次</summary>'+roundLog()+'</details></article>'+png+'</div>'
 }
 
@@ -65,3 +81,62 @@ function scoreCrest(lion){
  return '<i class="houseMark '+(lion?'lion':'raven')+'" aria-hidden="true"></i>'
 }
 
+
+const speechKinds=['跳派西','推车','不同车','女神验人']
+function speechLines(notes,names){
+ const valid=n=>Number.isInteger(n)&&n>=1&&n<=names.length
+ const who=n=>'<span class="saidPerson"><em>'+n+'</em></span>'
+ return (Array.isArray(notes)?notes:[]).flatMap(x=>{
+  if(!x||!valid(x.actor)||!Number.isInteger(x.kind)||!speechKinds[x.kind]||!Array.isArray(x.to)||!x.to.every(valid))return []
+  const label=['跳派西','推车','不同车','要求女神验'][x.kind]
+  return ['<div class="speechLine"><span>'+who(x.actor)+'</span><b>'+label+'</b><span>'+(x.kind===0&&x.to.length?'推 ':'')+x.to.map(who).join('、')+'</span></div>']
+ }).join('')
+}
+let speechPick
+function speechBar(){
+ if(!['speech','vote','revise'].includes(g.stage))return ''
+ return '<div id="speechBar">'+speechBarBody()+'</div>'
+}
+function remarkIcon(k){
+ const paths=['M3 6l5 4 4-7 4 7 5-4-2 11H5z M6 21h12 M12 11v3','M3 5h3l2 11h10l3-8H8 M10 20h.1 M17 20h.1 M12 4h6m-3-3 3 3-3 3','M4 5h4c4 0 4 14 8 14h5m-3-3 3 3-3 3 M4 19h4c1 0 2-1 3-4 M14 8l2-3h5m-3-3 3 3-3 3','M12 2C9 7 5 10 5 14a7 7 0 0 0 14 0c0-4-4-7-7-12Z M9 14l3-3 3 3-3 3Z']
+ return '<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'
+}
+function speechBarBody(){
+ const notes=g.remarks||[],p=speechPick?.game===g&&speechPick.index===g.logs.length?speechPick:null
+ const actions=speechKinds.map((t,k)=>'<button aria-pressed="'+(p?.kind===k)+'" onclick="pickRemark('+k+')">'+remarkIcon(k)+'<span>'+t+'</span></button>').join('')
+ const close=p?'<button class="rmClose" aria-label="取消录入" onclick="pickRemark('+p.kind+')">×</button>':''
+ let body=''
+ if(p){
+  const actor=!p.actor
+  const buttons=seats().filter(n=>actor||p.kind<=1||n!==p.actor).map(n=>'<button aria-pressed="'+p.to.includes(n)+'" onclick="remarkSeat('+n+')"><b>'+n+'</b><span>'+esc(g.names[n-1])+'</span></button>').join('')
+  const prompt=actor?'选择发言人':'<button class="rmActor" onclick="remarkSeat(0)">'+seatName(p.actor)+' ▾</button><span>'+['推车 · 可选','推荐上车 · 多选','不跟谁同车？','想验谁？'][p.kind]+'</span>'
+  const done=p.kind===0&&!actor?'<button class="rmDone" onclick="commitRemark()">'+(p.to.length?'一起记下':'只记跳派西')+'</button>':p.kind===1&&!actor?'<button class="rmDone" '+(!p.to.length?'disabled':'')+' onclick="commitRemark()">确认 '+p.to.length+'</button>':''
+  body='<div class="rmPick"><div class="remarkHead">'+prompt+done+'</div><div class="remarkSeats">'+buttons+'</div></div>'
+ }
+ const recent=notes.length&&!p?'<details class="rmLog"><summary>'+speechLines(notes.slice(-1),g.names)+'<span>'+notes.length+' 条 ⌄</span></summary>'+notes.map((x,i)=>'<div class="rmEntry">'+speechLines([x],g.names)+btn('撤销','removeRemark('+i+')')+'</div>').reverse().join('')+'</details>':''
+ return '<div class="rmTitle">圆桌言行<i></i><small>'+roundTitle(g.r)+' · 提案 '+(g.logs.filter(a=>a.r===g.r).length+1)+'</small>'+close+'</div><div class="remarkActions">'+actions+'</div>'+body+recent
+}
+function paintRemark(){el('speechBar').innerHTML=speechBarBody()}
+function pickRemark(kind){
+ const auto=g.stage==='speech'?g.speech.order[g.speech.pos]:0
+ const same=speechPick?.game===g&&speechPick.index===g.logs.length&&speechPick.kind===kind
+ speechPick=same?null:{kind,game:g,index:g.logs.length,actor:auto,to:[]}
+ paintRemark()
+}
+function remarkSeat(n){
+ const p=speechPick
+ if(!p||p.game!==g||p.index!==g.logs.length)return
+ if(!n){p.actor=0;p.to=[]}
+ else if(!p.actor)p.actor=n
+ else if(p.kind<=1)p.to=p.to.includes(n)?p.to.filter(x=>x!==n):[...p.to,n]
+ else{p.to=[n];return commitRemark()}
+ paintRemark()
+}
+function commitRemark(){
+ const p=speechPick
+ if(!p||p.game!==g||p.index!==g.logs.length||!p.actor||p.kind&&!p.to.length)return
+ g.remarks??=[]
+ g.remarks.push({actor:p.actor,kind:p.kind,to:p.to})
+ speechPick=null;save();paintRemark()
+}
+function removeRemark(i){g.remarks.splice(i,1);save();paintRemark()}

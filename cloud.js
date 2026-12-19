@@ -19,7 +19,7 @@ function legacyExport(h){
  ladyCheckHistory:(h.checks||[]).filter(c=>c.to).map(c=>({round:c.r-1,holder:c.from-1,target:c.to-1,holderName:label(c.from),targetName:label(c.to),result:['','good','evil','skip'][c.claim]||''})),
  excaliburHistory:h.logs.filter(a=>a.holder&&a.f!==null).map(a=>({round:a.r-1,leader:a.l-1,leaderName:label(a.l),team:a.team.map(label),holder:a.holder-1,holderName:label(a.holder),used:a.target==null?null:!!a.target,target:a.target?a.target-1:null,targetName:a.target?label(a.target):'',feedbackRecorded:!!a.claim}))}
  const compact={...legacyCodec.encode(original),_uuid:h.game_id}
- original.realmExtra={date:h.date,end:h.end,why:h.why,mode:h.mode,lady:h.lady||0,follow:h.follow||0,checks:h.checks,deck:draws,claims:h.logs.map(a=>a.claim),factions:h.names.map((_,i)=>side(h,i))}
+ original.realmExtra={date:h.date,end:h.end,why:h.why,mode:h.mode,lady:h.lady||0,follow:h.follow||0,checks:h.checks,deck:draws,remarks:h.logs.map(a=>a.remarks),claims:h.logs.map(a=>a.claim),factions:h.names.map((_,i)=>side(h,i))}
  return {original,compact}
 }
 function legacyImport(row){
@@ -39,7 +39,7 @@ function legacyImport(row){
   for(const a of attempts){
    const votes=Object.entries(a.votes||{}),done=!!m.result&&a===attempts.at(-1)&&!(m.launchFailures>=5&&!a.approved)
    const l=seat(a.leader)||'?',team=(a.team||[]).map(seat)
-   logs.push({r,l,team,no:votes.filter(([,v])=>v==='reject').map(([k])=>seat(k)).sort((a,b)=>a-b),unknown:votes.length!==names.length,f:done?m.failCount??null:null,ok:!!done&&m.result==='success',by:done?(m.failVoters||[]).map(seat).join(' '):'',holder:a.ex?.holder!=null?idx(a.ex.holder):undefined,target:a.ex?.target!=null?idx(a.ex.target):a.ex?.used===false?0:undefined,claim:x.claims?.[logs.length]})
+   logs.push({r,l,team,no:votes.filter(([,v])=>v==='reject').map(([k])=>seat(k)).sort((a,b)=>a-b),unknown:votes.length!==names.length,f:done?m.failCount??null:null,ok:!!done&&m.result==='success',by:done?(m.failVoters||[]).map(seat).join(' '):'',holder:a.ex?.holder!=null?idx(a.ex.holder):undefined,target:a.ex?.target!=null?idx(a.ex.target):a.ex?.used===false?0:undefined,remarks:x.remarks?.[logs.length],claim:x.claims?.[logs.length]})
   }
  }
  const factions=x.factions||roles.map((s,i)=>{

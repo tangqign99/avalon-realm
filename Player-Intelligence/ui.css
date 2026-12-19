@@ -85,3 +85,26 @@ body:has(main>section.hero:first-child){background-size:100% 900px;background-re
  .ranking .rank b small,.rank .bar{display:none}
  .rank span{font-size:12px}
 }
+
+.honorList{display:grid;gap:9px;grid-template-columns:minmax(0,1fr)}
+.honorRow{display:grid;width:100%;grid-template-columns:2em 44px minmax(6em,14%) minmax(0,1fr) auto;align-items:center;gap:12px;text-align:left;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);white-space:normal}
+.honorRow:hover,.honorRow:focus-visible{border-color:var(--gold);background:var(--hi)}
+.honorRow .avatar{width:44px;height:44px;margin:0}
+.honorRow strong{overflow-wrap:anywhere}
+.honorRank{text-align:center;color:var(--gold);font:20px Georgia,serif}
+.honorTotal{grid-column:5;grid-row:1;color:var(--gold);white-space:nowrap;font-weight:600}
+.honorBadges{grid-column:4;grid-row:1;display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.honorBadges span{border:1px solid var(--line);color:var(--gold);background:var(--hi);padding:3px 9px;border-radius:8px;font-size:13px;overflow-wrap:anywhere}
+@media(max-width:720px){
+ .honorRow{grid-template-columns:22px 36px minmax(0,1fr) auto;gap:8px;padding:10px}
+ .honorRow .avatar{width:36px;height:36px}
+ .honorTotal{grid-column:4}
+ .honorBadges{grid-column:2/-1;grid-row:2}
+}
+.metal1{--metal:#f1b48c}
+.metal2{--metal:#c9deef}
+.metal3{--metal:#ffda72}
+.paper .metal1{--metal:#8b431d}
+.paper .metal2{--metal:#435b76}
+.paper .metal3{--metal:#795000}
+.honorBadges span[class^=metal],.trophies .earned i[class^=metal]{color:var(--metal);border:1px solid color-mix(in srgb,var(--metal) 54%,transparent);background:linear-gradient(125deg,color-mix(in srgb,var(--metal) 16%,var(--panel)),var(--panel));font-style:normal}

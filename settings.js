@@ -91,7 +91,7 @@ function formHTML(){
  const s=setupState,n=s.people.length,pool=poolList()
  return '<div class="roster">'+presetBar()+'<div class="countRow"><h3>'+icon('stats')+'玩家人数</h3><div class="seg">'+[6,7,8,9,10].map(k=>btn(k,'changeCount('+k+')',k===n)).join('')+'</div></div><div class="seatHead"><h3>玩家名称</h3></div><div class="seatList">'+s.people.map((x,i)=>{
  const names=[x,...pool.filter(v=>!s.people.includes(v))]
- return '<div>'+btn(String(i+1),'swapSeat('+i+')',swapFrom===i)+'<select aria-label="'+(i+1)+'号玩家" onchange="setSeat('+i+',this.value)">'+names.map(v=>'<option>'+esc(v)+'</option>').join('')+'</select><button title="交换座位" aria-label="交换'+(i+1)+'号座位" class="'+(swapFrom===i?'on':'')+'" onclick="swapSeat('+i+')">⇄</button></div>'
+ return '<div>'+btn(String(i+1),'swapSeat('+i+')',swapFrom===i)+Portraits.lobby(x)+'<select aria-label="'+(i+1)+'号玩家" onchange="setSeat('+i+',this.value)">'+names.map(v=>'<option>'+esc(v)+'</option>').join('')+'</select><button title="交换座位" aria-label="交换'+(i+1)+'号座位" class="'+(swapFrom===i?'on':'')+'" onclick="swapSeat('+i+')">⇄</button></div>'
  }).join('')+'</div>'+btn('加入对局','joinTable()')+'</div>'+
  '<div class="rules"><h3>'+icon('crown')+'本局角色</h3>'+roleRows()+
  '<h3>可选规则</h3><div class="toggles">'+['lady','sword'].map((k,i)=>'<label class="switch">'+['湖中女神','王者之剑'][i]+'<input type=checkbox '+(s[k]?'checked':'')+' onchange="setupState.'+k+'=this.checked"></label>').join('')+'</div><h3>计时模式</h3>'+timerControls()+cta(icon('moon')+' 进入夜间行动语音播报　→','startGame()')+'</div>'

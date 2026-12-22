@@ -14,7 +14,18 @@ async function poster(h,reveal=false){
  try{shareImage(await paintReport(h,reveal&&!watch&&h.stage==='done'),h)}
  catch(e){artwork=null;console.error(e);tablePrompt('战报生成失败，请确认应用已完整解压。')}
 }
-function portraitIndex(role,i){
+// A role without a seat uses its first portrait. A match uses seat order.
+function matchPortrait(roles,seat){
+ const role=roles[seat-1]
+ const order=roles.slice(0,seat-1).filter(r=>r===role).length
+ return portraitIndex(role,order)
+}
+function rolePortraitStyle(id){
+ const slot=classicSlot(id),file=slot>=0?'classic-clean':id===8?'percival':'atlas'
+ const n=slot>=0?2:id===8?1:4,k=slot>=0?slot:id===8?0:id,scale=100/(n-1||1)
+ return 'background-image:url(War-Archives/'+file+'.jpg);background-size:'+n*100+'% '+n*100+'%;background-position:'+k%n*scale+'% '+Math.floor(k/n)*scale+'%'
+}
+function portraitIndex(role,i=0){
  if(role==='爪牙')return i%2?15:12
  if(role==='忠臣')return i%4
  if(/兰斯洛特/.test(role))return /蓝|正/.test(role)?10:11
@@ -31,7 +42,8 @@ async function paintReport(h,reveal){
  if(h.why&&!['任务结算','三次任务失败','三次任务成功'].includes(h.why))notes.push(h.why+(h.kill&&!h.why.includes('号被刺')?'　目标 '+h.kill+' 号':''))
  const order=[...new Set(h.logs.map(a=>a.r))]
  const tall=311,base=538+bands*tall
- const bottom=base+73+done.length*69+order.length*100+h.logs.length*58+h.logs.filter(a=>a.holder).length*46+notes.length*36+(h.checks||[]).length*54+order.filter(hasDraw).length*50
+ const showSword=a=>a.f!=null&&!!a.holder
+ const bottom=base+73+done.length*69+order.length*100+h.logs.length*58+h.logs.filter(showSword).length*46+notes.length*36+(h.checks||[]).length*54
  c.width=1774;c.height=(bottom+159)*2;p.scale(2,2)
  const gold='#c09143',ink='#342319',navy='#112c4b',wine='#731d23',cream='#fff1cb'
  function box(x,y,w,t,fill){p.fillStyle=fill;p.fillRect(x,y,w,t)}
@@ -74,10 +86,9 @@ async function paintReport(h,reveal){
  p.strokeText(title,443,ty+1,222)
  if(stab)label('— 刺杀胜利 —',443,481,17,wine,174,'center','SimSun')
  p.restore()
- let loyal=0,minion=0
  h.names.forEach((nickname,i)=>{
  const row=Math.floor(i/cols),length=Math.min(cols,n-row*cols),step=835/cols,w=step-8,mid=443.5+(i%cols-(length-1)/2)*step
- const role=reveal?h.roles?.[i]:'',id=portraitIndex(role,role==='忠臣'?loyal++:role==='爪牙'?minion++:0),team=role?side(h,i):'',color=team==='正义'?navy:team==='邪恶'?wine:'#474034'
+ const role=reveal?h.roles?.[i]:'',id=reveal&&role?matchPortrait(h.roles,i+1):14,team=role?side(h,i):'',color=team==='正义'?navy:team==='邪恶'?wine:'#474034'
  const y=523+row*tall,face=w*5/3-41,x=mid-w/2
  paintKnight(p,sheets[portraitSheet(id)],id,reveal?(role||'未揭晓'):'身份隐藏',x,y,w,face+41,color,i+1)
  const cy=y+face+63
@@ -98,9 +109,17 @@ async function paintReport(h,reveal){
  for(const r of order){
  const rows=h.logs.filter(a=>a.r===r),last=rows.at(-1)
  box(26,y,835,48,gradient(26,0,861,0,navy,'#496480','#f8ebcc','#f8ebcc'));border(26,y,835,48)
- label(roundName(r)+'　✧',43,y+24,28,cream,220,'left','SimSun')
+ label(roundName(r)+(hasDraw(r)?'':'　✧'),43,y+24,28,cream,220,'left','SimSun')
+ if(hasDraw(r)){
+ const swap=h.deck[r-1]
+ p.beginPath();p.roundRect(179,y+5,222,38,8)
+ p.fillStyle=swap?wine:navy;p.fill();stroke('#e5c68b')
+ p.save();p.beginPath();p.arc(201,y+24,16,0,Math.PI*2);p.clip()
+ p.drawImage(sheets[5],185,y+8,32,32);p.restore()
+ label('兰斯洛特 · '+(swap?'阵营互换':'阵营不变'),308,y+24,19,cream,169)
+ }
  const info=last.f===null?'未发车':(last.ok?'任务成功':'任务失败')+(last.f?' · '+last.f+' 张失败':'')+(reveal&&last.by?' · '+last.by.trim().split(/\s+/).join('、')+' 号出败':'')
- label(info,846,y+24,23,last.ok?'#115e58':wine,510,'right')
+ label(info,846,y+24,23,last.ok?'#115e58':wine,hasDraw(r)?430:510,'right')
  y+=48
  const dx=375/n
  label('队长　→　队伍',160,y+20,21)
@@ -108,7 +127,7 @@ async function paintReport(h,reveal){
  label('投票结果',762,y+20,21)
  y+=40
  for(const a of rows){
- const hgt=a.holder?104:58,yy=y+29
+ const hgt=showSword(a)?104:58,yy=y+29
  box(28,y,831,1,'#cbb68b')
  label('♛',48,yy,24,'#805011',34);label(a.l,82,yy,24);label('→',126,yy,24)
  label(a.team.join(' '),210,yy,23,ink,145)
@@ -119,9 +138,9 @@ async function paintReport(h,reveal){
  }
  box(678,y+6,174,46,a.f===null?'#f5d9cc':'#d9e8d5')
  label((a.unknown?'未知':(n-a.no.length)+'–'+a.no.length)+'  '+(a.f===null?'否决':'发车'),765,yy,24,a.f===null?wine:'#185747',166)
- if(a.holder){
+ if(showSword(a)){
  p.save();p.beginPath();p.arc(63,y+78,20,0,2*Math.PI);p.clip();p.drawImage(sheets[4],42,y+57,42,42);p.restore()
- label('王者之剑　'+a.holder+(a.target?' → '+a.target:a.target===0?' · 未使用':a.f===null?' · 否决':' · 待录入')+(a.claim?'　'+swordClaims[a.claim]:''),105,y+78,21,'#704712',700,'left')
+ label('王者之剑　'+a.holder+(a.target?' → '+a.target:a.target===0?' · 未使用':' · 待录入')+(a.claim?'　'+swordClaims[a.claim]:''),105,y+78,21,'#704712',700,'left')
  }
  y+=hgt
  if(a.f!==null){
@@ -137,11 +156,6 @@ async function paintReport(h,reveal){
  label('湖中女神　'+c.from+' → '+(c.to||'待录入')+'　'+['待声明','称正义','称邪恶','拒绝声明'][c.claim]+(c.note?'　'+c.note:''),105,y+26,21,navy,700,'left')
  y+=54
  }
- if(hasDraw(r)){
- p.drawImage(sheets[5],43,y+4,42,42)
- label('兰斯洛特　'+(h.deck[r-1]?'阵营互换':'不变'),105,y+25,21,h.deck[r-1]?wine:ink,700,'left')
- y+=50
- }
  y+=12
  }
  for(const line of notes){label(line,443,y+20,21,ink,790);y+=36}
@@ -152,9 +166,8 @@ async function paintReport(h,reveal){
 }
 const titles=['忠臣','忠臣','忠臣','忠臣','莫甘娜','奥伯伦','梅林','刺客','派西维尔','莫德雷德','正义兰斯洛特','邪恶兰斯洛特','爪牙','混子','未揭晓','爪牙']
 function identityGrid(h){
- let loyal=0,minion=0
  return '<div class="identityGrid">'+h.names.map((name,i)=>{
- const role=h.roles[i],id=portraitIndex(role,role==='忠臣'?loyal++:role==='爪牙'?minion++:0)
+ const role=h.roles[i],id=matchPortrait(h.roles,i+1)
  return '<div class="portraitSeat"><button class="faceCard" onclick="showCard('+id+')">'+knightHTML(id,role||'未揭晓',i+1,side(h,i)==='邪恶'?'#801525':side(h,i)==='正义'?'#123c68':'#57412b')+'</button><b>'+esc(name)+'</b></div>'
  }).join('')+'</div>'
 }
@@ -233,4 +246,5 @@ if(typeof customElements!=='undefined')customElements.define('realm-knight',clas
  this.replaceChildren(c)
  }
 })
+
 

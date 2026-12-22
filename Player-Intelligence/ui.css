@@ -108,3 +108,36 @@ body:has(main>section.hero:first-child){background-size:100% 900px;background-re
 .paper .metal2{--metal:#435b76}
 .paper .metal3{--metal:#795000}
 .honorBadges span[class^=metal],.trophies .earned i[class^=metal]{color:var(--metal);border:1px solid color-mix(in srgb,var(--metal) 54%,transparent);background:linear-gradient(125deg,color-mix(in srgb,var(--metal) 16%,var(--panel)),var(--panel));font-style:normal}
+.roleFace{display:inline-block;vertical-align:middle;flex:none;width:32px;aspect-ratio:2/3;border-radius:45% 45% 6px 6px / 25% 25% 6px 6px;border:1px solid #c39550;box-shadow:0 2px 5px #12090433}
+.roleLine{display:grid;grid-template-columns:48px 1fr auto;gap:10px;text-align:left;padding:7px 0;border-bottom:1px solid var(--line)}
+.roleLine .roleFace{width:39px}
+.rankMenu.role>div{grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:10px}
+.rankMenu.role button{display:grid;place-items:center;border:none;background:transparent;padding:4px;position:relative}
+.rankMenu.role .roleFace{width:min(100%,72px);transition:transform .16s}
+.rankMenu.role button[aria-pressed=true] .roleFace{box-shadow:0 0 0 3px #e7a642,0 4px 14px #a9641559;transform:translateY(-2px)}
+.rankMenu.role button[aria-pressed=true]:after{content:'✓';position:absolute;bottom:0;right:6%;border-radius:50%;width:23px;line-height:23px;background:#995019;color:white;box-shadow:0 0 0 1px #ffdf97}
+.rankHeading .roleFace{margin-right:4px}
+.bonds{margin:14px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr));gap:12px;align-items:start}
+.bond{background:var(--panel);border:1px solid var(--line);padding:12px;border-radius:12px;min-width:0}
+.bond h4{margin:0 0 10px;color:var(--gold);font-size:14px;letter-spacing:.03em}
+.bond button{width:100%;min-width:0;display:flex;align-items:center;padding:6px;gap:8px;text-align:left;border-radius:9px;background:none;border:1px solid transparent;box-shadow:none;letter-spacing:0}
+.bond button[aria-pressed=true],.bond button:hover{background:#c88a2719;border-color:var(--gold)}
+.bond button span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.bond button b{font:600 15px system-ui;margin-left:auto;white-space:nowrap}
+.bond b small{font-weight:400}
+.bond .avatar{width:38px;height:38px;flex:none}
+@media(max-width:540px){.rankMenu.role>div{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px 3px}.rankMenu.role button{padding:2px}.rankMenu.role button[aria-pressed=true]:after{font-size:12px;width:17px;line-height:17px}.roleFace{width:27px}}
+.rankMenu.role>div{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+.rankMenu.role button,.rankMenu.role button[aria-pressed=true]{display:flex;flex-direction:column;align-items:stretch;gap:0;width:clamp(87px,10vw,109px);padding:3px;border:1px solid #a47b40;border-radius:9px;background:linear-gradient(125deg,#cda565,#624024 35%,#dbbb7e 65%,#78522b);box-shadow:0 3px 8px #07040133;overflow:hidden;transition:transform .18s,box-shadow .18s}
+.rankMenu.role button .roleFace,.rankMenu.role button[aria-pressed=true] .roleFace{display:block;width:100%;aspect-ratio:2/3;border-radius:6px 6px 0 0;border:1px solid #3f290d;transform:none;box-shadow:inset 0 -8px 12px #0a050430}
+.rankMenu.role button span{display:block;width:100%;border-top:1px solid #d6aa62;background:linear-gradient(115deg,#102537,#253c50,#0d202e);color:#fff0cc;border-radius:0 0 6px 6px;line-height:30px;font-size:clamp(12px,1.2vw,14px);white-space:nowrap}
+.paper .rankMenu.role button span{background:linear-gradient(105deg,#dec49b,#fff0d0,#dec49b);color:#422308}
+.rankMenu.role button[aria-pressed=true]{transform:translateY(-3px);box-shadow:0 0 0 2px #f3c15c,0 5px 14px #ca8e3477}
+.rankMenu.role button[aria-pressed=true] span{background:linear-gradient(#ae521e,#772b0d);color:#fff8e5}
+.rankMenu.role button[aria-pressed=true]:after{bottom:auto;top:6px;right:6px}
+@media(max-width:540px){
+ .rankMenu.role>div{gap:10px 6px}
+ .rankMenu.role button,.rankMenu.role button[aria-pressed=true]{width:calc((100% - 18px)/4);padding:2px}
+ .rankMenu.role button span{font-size:clamp(10px,2.85vw,13px);line-height:26px}
+}
+@media(prefers-reduced-motion:reduce){.rankMenu.role button{transition:none}}

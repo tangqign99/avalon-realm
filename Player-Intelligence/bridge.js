@@ -127,7 +127,7 @@ function seatDraft(ids){
  db.lastSeats=ids.slice();save();show('home')
 }
 function intelligenceUI(){
- const src='<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="Player-Intelligence/ui.css"><main><section class="hero"><label>PLAYER INTELLIGENCE</label><h1>玩家情报中心</h1><div id="overview"></div></section><nav id="nav"></nav><section id="view"></section><footer>胜率只计算胜方和个人阵营均已记录的完赛对局 · 胜场 / 有效场次</footer></main><script src="Player-Intelligence/live.js"></script>'
+ const src='<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="Player-Intelligence/ui.css"><link rel="stylesheet" href="portraits.css"><main><section class="hero"><label>PLAYER INTELLIGENCE</label><h1>玩家情报中心</h1><div id="overview"></div></section><nav id="nav"></nav><section id="view"></section><footer>胜率只计算胜方和个人阵营均已记录的完赛对局 · 胜场 / 有效场次</footer></main><script src="Player-Intelligence/live.js"></script>'
  return '<iframe id="playerFrame" title="玩家情报中心" style="width:100%;height:800px;border:0;border-radius:14px" srcdoc="'+esc(src)+'"></iframe><details><summary>更多统计与导出</summary>'+leaders()+'</details>'
 }
 function pickPlayers(){

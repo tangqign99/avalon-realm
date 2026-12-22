@@ -29,28 +29,77 @@ function reviseShift(r){
  document.body.append(dialog);dialog.onclose=()=>dialog.remove()
  dialog.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{dialog.close();if(i<3)setShift(r,[false,true,null][i])});dialog.showModal()
 }
-const phases={draw:'兰斯洛特抽牌',team:'选择队员',revise:'队长调整名单',prepare:'准备发言',speech:'圆桌发言',adjust:'确认队伍',vote:'记录票型',quest:'执行任务',kill:'刺杀梅林',lady:'湖中女神',done:'身份揭晓'}
+const phases={award:'授予王者之剑',reaward:'重新授剑',draw:'兰斯洛特抽牌',team:'选择队员',revise:'队长调整名单',prepare:'准备发言',speech:'圆桌发言',adjust:'确认队伍',vote:'记录票型',quest:'执行任务',kill:'刺杀梅林',lady:'湖中女神',done:'身份揭晓'}
 function scoreBand(){
  const done=completed(),n=score()
  return '<div class="scoreBand '+(n>done.length-n?'aheadGood':n<done.length-n?'aheadEvil':'')+'"><div class="valley" aria-hidden="true"></div><div class="scoreTitle">'+roundTitle(g.afterRound?.r||g.r)+'　·　'+phases[g.stage]+'</div><div class="duel"><span><i class="crestRail">'+scoreCrest(true)+'</i>正义 <b>'+n+'</b></span><i class="royalBlade" aria-hidden="true"></i><span><b>'+(done.length-n)+'</b> 邪恶<i class="crestRail">'+scoreCrest(false)+'</i></span></div>'+track(g)+'</div>'
 }
 function proposed(){
- const vote=g.stage==='vote',revise=g.stage==='revise',full=g.team.length===size(),lead=g.l
- let selected=Array.from({length:size()},(_,i)=>g.team[i]?'<span>'+person(g.team[i])+'</span>':'<span class="vacant">＋</span>').join('')
- const choice=g.sword&&full&&!vote?swordChoices(lead):''
- const ok=full&&(!g.sword||g.holder)
- return '<div class="linehead"><h2>'+icon('crown')+person(lead)+(revise?' · 调整名单':' · 队长')+'</h2><span>第 '+(1+g.logs.filter(a=>a.r===g.r).length)+' 次提案</span></div><div class="lineup">'+selected+'</div>'+choice+grid(seats(),vote?'no':'team',i=>"pick('"+(vote?'no':'team')+"',"+i+")")+(!revise&&!vote?speechOrder():'')+
- (vote?'<div class="fastVote">'+btn('✓ 全部赞成','bulkVote(false)',!g.no.length)+btn('× 全部反对','bulkVote(true)',g.no.length===g.names.length)+'</div>'+cta('确认投票　'+(g.names.length-g.no.length)+' 赞成 · '+g.no.length+' 反对','vote()'):ok?cta(g.timing&&!revise?'进入发言　→':revise?'确认名单并投票　→':'开始投票　→',revise?"next('vote')":'propose()'):'<big><button disabled>'+(full?'选择一名持剑人':'还需选择 '+(size()-g.team.length)+' 名队员')+'</button></big>')
+ const vote=g.stage==='vote',revise=g.stage==='revise',full=g.team.length===size()
+ const head='<div class="linehead"><h2>'+icon('crown')+seatFace(g.l)+esc(g.names[g.l-1])+(revise?' · 调整名单':' · 队长')+'</h2><span>第 '+(1+g.logs.filter(a=>a.r===g.r).length)+' 次提案</span></div>'
+ const table=grid(seats(),vote?'no':'team',i=>vote?"pick('no',"+i+")":"teamTap("+i+")")
+ if(vote)return head+table+'<div class="fastVote">'+btn('✓ 全部赞成','bulkVote(false)',!g.no.length)+btn('× 全部反对','bulkVote(true)',g.no.length===g.names.length)+'</div>'+cta('确认投票　'+(g.names.length-g.no.length)+' 赞成 · '+g.no.length+' 反对','vote()')
+ const label=g.sword?'确认提案 · 选择持剑者':revise?'确认名单并投票':g.timing===2?'选择发言顺序':g.timing?'进入发言':'开始投票'
+ return head+table+(full?cta(label+'　→','confirmRoster()'):'<big><button disabled>还需选择 '+(size()-g.team.length)+' 名队员</button></big>')
+}
+function confirmRoster(){
+ if(!['team','revise'].includes(g.stage)||g.team.length!==size())return
+ teamCue('confirm')
+ if(g.sword)next(g.stage==='revise'?'reaward':'award')
+ else if(g.stage==='revise')next('vote')
+ else propose()
+}
+function canHold(i){return g.team.includes(i)&&i!==g.l}
+function chooseBlade(i){
+ if(!['award','reaward'].includes(g.stage)||!canHold(i))return
+ setOne('holder',i)
+}
+function confirmBlade(){
+ if(!['award','reaward'].includes(g.stage)||!canHold(g.holder))return
+ if(g.stage==='reaward')next('vote')
+ else propose()
+}
+function bladeTable(){
+ const ready=canHold(g.holder)
+ return '<div class="bladeHead"><img src="media/sword.webp" alt="">'+(ready?person(g.holder)+' · 持剑':'点选出征队员 · 队长除外')+'</div>'+
+ grid(seats(),'holder',i=>'chooseBlade('+i+')')+
+ (ready?cta('确认授剑 · '+(g.timing&&g.stage==='award'?'进入发言':'进入投票'),'confirmBlade()'):'<big><button disabled>请选择持剑者</button></big>')
+}
+function seatFace(i){
+ const p=db.registry.players.find(v=>v.player_id===g.player_ids?.[i-1])
+ if(!p)return chip(i)
+ return '<i class="seatFace" title="'+esc(i+'号 '+g.names[i-1])+'" style="'+Portraits.css(p)+'"><b>'+i+'</b></i>'
+}
+
+function minuteButtons(seconds){
+ return '<div class="minuteButtons">'+[180,240,300].map(n=>'<button type="button" aria-pressed="'+(n===seconds)+'" onclick="setMinutes(this,'+n+')">'+n/60+' 分钟</button>').join('')+'</div>'
+}
+function setMinutes(button,n){
+ const field=button.closest('form,dialog').querySelector('input[type=number]')
+ field.value=n;field.dispatchEvent(new Event('input'))
+}
+function syncMinutes(field){
+ field.closest('form,dialog').querySelectorAll('.minuteButtons button').forEach((b,i)=>b.setAttribute('aria-pressed',+field.value===180+60*i))
 }
 function changeTimer(){
- let d=document.createElement('dialog')
- d.innerHTML='<h2>发言计时</h2><select>'+opt(['不计时','全体发言','轮流发言'],g.timing||0)+'</select><label>秒数<input type="number" min="5" max="3600" value="'+(g.seconds||60)+'"></label><footer><button>保存</button><button>取消</button></footer>'
+ const d=document.createElement('dialog')
+ d.className='timeDialog'
+ d.innerHTML='<h2>发言计时</h2><select>'+opt(['不计时','全体发言','轮流发言'],g.timing||0)+'</select>'+minuteButtons(g.seconds)+'<label>自定义<input type="number" inputmode="numeric" required min="5" max="3600" value="'+(g.seconds||240)+'"> 秒</label><footer><button>保存</button><button>取消</button></footer>'
  document.body.append(d);d.onclose=()=>d.remove()
  const select=d.querySelector('select'),input=d.querySelector('input')
- select.onchange=()=>input.value=+select.value===1?240:60
- let [yes,no]=d.querySelectorAll('button');no.onclick=()=>d.close()
- yes.onclick=()=>{if(!input.value||!input.reportValidity())return;g.timing=+select.value;g.seconds=+input.value;d.close();refresh()};d.showModal()
+ const update=()=>{
+  d.querySelector('.minuteButtons').hidden=+select.value!==1
+  input.parentNode.hidden=!+select.value
+  syncMinutes(input)
+ }
+ input.oninput=()=>syncMinutes(input)
+ select.onchange=()=>{input.value=+select.value===1?240:60;update()}
+ update()
+ const [yes,no]=d.querySelectorAll('footer button');no.onclick=()=>d.close()
+ yes.onclick=()=>{if(+select.value&&!input.reportValidity())return;g.timing=+select.value;g.seconds=+input.value;d.close();refresh()}
+ d.showModal()
 }
+
 function roundLog(){
  if(!g.logs.length)return '<p class="empty">第一支队伍投票后，此处会显示每人的选择。</p>'
  return [...new Set(g.logs.map(a=>a.r))].reverse().map(r=>{
@@ -58,23 +107,32 @@ function roundLog(){
   const rows=proposals.map((a,k)=>{
    const votes=seats().map(i=>'<span class="'+(a.no.includes(i)?'against':'agree')+(a.team.includes(i)?' aboard':'')+'">'+chip(i)+' '+(a.no.includes(i)?'×':'✓')+'</span>').join('')
    const result=a.f===null?'否决':a.ok?'成功':'失败'
-   const sword=a.holder?'　剑 '+a.holder+(a.target?' → '+a.target:'')+(a.claim?' · '+swordClaims[a.claim]:''):''
+   const sword=a.f!==null&&a.holder?'　剑 '+a.holder+(a.target?' → '+a.target:'')+(a.claim?' · '+swordClaims[a.claim]:''):''
    const remarks=speechLines(a.remarks,g.names)
    return `<section class="proposal proposalCard">
-    <div class="proposalHeading"><strong>${roundTitle(r)} · 提案 ${k+1}</strong><span class="${a.f===null?'':a.ok?'blue':'red'}">${result}</span></div>
-    <div class="proposalTeam">队长 ${chip(a.l)} <span>→</span> ${a.team.map(chip).join('')}</div>
+    <div class="compactLine"><strong>提案 ${k+1}</strong><div class="proposalTeam">${icon('crown')}${seatFace(a.l)} → ${a.team.map(seatFace).join('')}</div><b class="${a.f===null?'':a.ok?'blue':'red'}">${result}</b></div>
     <div class="votes">${votes}</div>
     <div class="proposalTally">${g.names.length-a.no.length} 赞成　${a.no.length} 反对${a.f===null?'':'　'+a.f+' 张失败'}${sword}</div>
     ${remarks?'<div class="proposalWords">'+remarks+'</div>':''}
    </section>`
   }).join('')
-  return '<details class="roundGroup" '+(r===g.logs.at(-1).r?'open':'')+'><summary>'+roundTitle(r)+'　·　'+proposals.length+' 次提案</summary>'+rows+'</details>'
+  return '<div class="roundGroup"><div class="roundCaption">'+roundTitle(r)+'　·　'+proposals.length+' 次提案</div>'+rows+'</div>'
  }).join('')
 }
 function council(tools,png){
- const active=['team','revise','vote'].includes(g.stage),decl=g.stage==='speech'||(!g.timing&&g.stage==='vote')?declarations():'',wide=window.matchMedia?.('(min-width:1101px)').matches
- return scoreBand()+((manual(g)&&!g.roundEnd)?'<div class="quickShift">'+lanceUI()+'</div>':'')+'<article class="controls '+g.stage+'">'+(active?proposed():turn())+(g.stage==='speech'?'':speechBar())+(wide?'':decl)+'<footer>'+tools+'</footer></article><div class="councilSide"><article><div class="linehead"><h3>'+g.names.length+' 人局</h3><span id="elapsed">'+clockText(Math.floor(((g.end||Date.now())-g.date)/1000))+'</span></div>'+
- (['team','revise'].includes(g.stage)?btn('◷　发言计时 · '+(!g.timing?'关闭':(g.timing===1?'全体 ':'每人 ')+clockText(g.seconds))+'　›','changeTimer()'):'')+(wide?decl:'')+(g.stage==='kill'?'':lanceUI()+checks(g)+moreTools())+'</article><article><details '+(wide?'open':'')+'><summary>提案记录　'+g.logs.length+' 次</summary>'+roundLog()+'</details></article>'+png+'</div>'
+ const active=['team','revise','vote'].includes(g.stage),decl=g.stage==='speech'||(!g.timing&&g.stage==='vote')?declarations():''
+ const timer=g.stage==='team'?'<button class="teamClock" onclick="changeTimer()">'+icon('dialTime')+'<span>'+(['不计时','全体发言','轮流发言'][g.timing||0])+'</span>'+(g.timing?'<b>'+clockText(g.seconds)+'</b>':'')+'<i>⌄</i></button>':''
+ const submitted=g.logs.filter(a=>a.f!==null).length
+ const toolsUI=g.stage==='kill'?privatePanel():moreTools()+Portraits.settings()
+ const pending=['award','reaward','team','speech','prepare','revise','adjust','vote','quest'].includes(g.stage)
+ const current=pending?'<div class="running"><header>'+icon('crown')+g.l+' 号　'+roundTitle(g.r)+' · 提案 '+(1+g.logs.filter(a=>a.r===g.r).length)+'<small>'+({award:'授剑中',reaward:'重新授剑',vote:'投票中',quest:'出征中',speech:'发言中',revise:'调整中',adjust:'调整中'}[g.stage]||'组队中')+'</small></header><div class="pendingSeats">'+seats().map(i=>'<div class="'+(g.team.includes(i)?'aboard':'')+'">'+seatFace(i)+'<span>'+esc(g.names[i-1])+'</span>'+(g.stage==='vote'?(g.no.includes(i)?'<em class=reject>×</em>':'<em>✓</em>'):'')+'</div>').join('')+'</div></div>':''
+ const status='<article class="tableStatus"><div>'+icon('group')+'<b>'+g.names.length+' 人</b><small>玩家</small></div><div>'+icon('dialTime')+'<b id="elapsed">'+clockText(Math.floor(((g.end||Date.now())-g.date)/1000))+'</b><small>对局时长</small></div><div>'+icon('banner')+'<b>'+(g.logs.length?submitted+' / '+g.logs.length:'—')+'</b><small>通过 / 提案</small></div></article>'
+ const journal='<article class="journal"><div class="journalCaption">'+icon('bookOpen')+'提案记录 <small>'+g.logs.length+' 次</small></div>'+current+(g.logs.length?roundLog():'')+'</article>'
+ return scoreBand()+((manual(g)&&!g.roundEnd)?'<div class="quickShift">'+lanceUI()+'</div>':'')+
+ '<article class="controls '+(g.stage==='award'?'bladeStep':g.stage)+'">'+timer+decl+(active?proposed():['award','reaward'].includes(g.stage)?bladeTable():turn())+(g.stage==='speech'?'':speechBar())+'<footer>'+tools+'</footer></article>'+
+ '<div class="councilSide">'+status+journal+(g.stage==='kill'?'':'<div class="powers">'+lanceUI()+checks(g)+'</div>')+
+ (toolsUI?'<article class="tableTools">'+toolsUI+'</article>':'')+png+'</div>'
+
 }
 
 function scoreCrest(lion){
@@ -108,7 +166,7 @@ function speechBarBody(){
  let body=''
  if(p){
   const actor=!p.actor
-  const buttons=seats().filter(n=>actor||p.kind<=1||n!==p.actor).map(n=>'<button aria-pressed="'+p.to.includes(n)+'" onclick="remarkSeat('+n+')"><b>'+n+'</b><span>'+esc(g.names[n-1])+'</span></button>').join('')
+  const buttons=seats().filter(n=>actor||p.kind<=1||n!==p.actor).map(n=>'<button aria-pressed="'+p.to.includes(n)+'" onclick="remarkSeat('+n+')">'+seatFace(n)+'<span>'+esc(g.names[n-1])+'</span></button>').join('')
   const prompt=actor?'选择发言人':'<button class="rmActor" onclick="remarkSeat(0)">'+seatName(p.actor)+' ▾</button><span>'+['推车 · 可选','推荐上车 · 多选','不跟谁同车？','想验谁？'][p.kind]+'</span>'
   const done=p.kind===0&&!actor?'<button class="rmDone" onclick="commitRemark()">'+(p.to.length?'一起记下':'只记跳派西')+'</button>':p.kind===1&&!actor?'<button class="rmDone" '+(!p.to.length?'disabled':'')+' onclick="commitRemark()">确认 '+p.to.length+'</button>':''
   body='<div class="rmPick"><div class="remarkHead">'+prompt+done+'</div><div class="remarkSeats">'+buttons+'</div></div>'
@@ -140,3 +198,62 @@ function commitRemark(){
  speechPick=null;save();paintRemark()
 }
 function removeRemark(i){g.remarks.splice(i,1);save();paintRemark()}
+
+function teamCue(kind){
+ try{
+  if(localStorage.teamBuzz!=='0')navigator.vibrate?.(({full:[12,35,14],remove:6,add:10,blocked:15,confirm:18})[kind])
+ }catch{}
+ try{
+  if(localStorage.teamSound==='0')return
+  const ctx=nvmEnsure()
+  if(ctx.state!=='running')ctx.resume().catch(()=>{})
+  function tone(freq,level,length,delay=0,drop=1){
+   const t=ctx.currentTime+delay,o=ctx.createOscillator(),a=ctx.createGain()
+   o.frequency.setValueAtTime(freq,t);o.frequency.exponentialRampToValueAtTime(freq*drop,t+length)
+   a.gain.setValueAtTime(.0001,t);a.gain.linearRampToValueAtTime(level,t+.003);a.gain.exponentialRampToValueAtTime(.0001,t+length)
+   o.connect(a);a.connect(ctx.destination);o.start(t);o.stop(t+length)
+  }
+  const base={add:430,remove:320,full:440,confirm:240,blocked:165}[kind]
+  tone(base,.115,.105,0,.66);tone(base*2.72,.05,.053,0,.81);tone(base*4.2,.023,.026)
+  if(kind==='full'||kind==='confirm'){
+   const f=kind==='full'?1046:784
+   tone(f,.053,.24,.055);tone(f*1.51,.03,.18,.067);tone(2.71*f,.021,.09,.05)
+  }
+ }catch{}
+}
+function teamTap(i){
+ const remove=g.team.includes(i),blocked=!remove&&g.team.length>=size()
+ const kind=blocked?'blocked':remove?'remove':g.team.length+1===size()?'full':'add'
+ teamCue(kind)
+ if(!blocked)pick('team',i)
+ const board=document.querySelector('.board.choosing')
+ if(!board)return
+ const seat=board.querySelectorAll('.seat')[i-1],label=board.querySelector('.core small')
+ if(blocked){
+  label.textContent='队伍已满'
+  board.classList.add('overLimit')
+  clearTimeout(board.resetHint)
+  board.resetHint=setTimeout(()=>{label.textContent='队伍就绪';board.classList.remove('overLimit')},950)
+ }
+ if(matchMedia('(prefers-reduced-motion:reduce)').matches)return
+ if(blocked){
+  seat.animate([0,-4,4,-3,3,0].map(x=>({translate:x+'px 0'})),240)
+  return
+ }
+ if(remove){
+  seat.animate([{boxShadow:'0 0 0 8px #e6a34488'},{boxShadow:'0 0 0 0 transparent'}],200)
+  return
+ }
+ const ray=document.createElement('i')
+ ray.className='pickRay'
+ const dx=parseFloat(seat.style.left)-50,dy=parseFloat(seat.style.top)-50
+ ray.style.transform='rotate('+Math.atan2(dy,dx)+'rad)'
+ board.append(ray)
+ ray.animate([{opacity:0,clipPath:'inset(0 0 0 85%)'},{opacity:1,clipPath:'inset(0 15% 0 25%)'},{opacity:0,clipPath:'inset(0 95% 0 0)'}],350).onfinish=()=>ray.remove()
+ seat.classList.add('glint')
+ if(kind==='full'){
+  board.classList.add('completePulse')
+  g.team.forEach((n,k)=>board.querySelectorAll('.seat')[n-1].animate([{filter:'brightness(1)'},{filter:'brightness(1.38)'},{filter:'brightness(1)'}],{duration:215,delay:k*65}))
+  board.closest('.controls').querySelector('big button:enabled')?.classList.add('teamShine')
+ }
+}

@@ -9,7 +9,7 @@ function correctRoster(){
  if(db.names?.split(' ').includes('振宇')){db.names=db.names.split(' ').map(fix).join(' ');changed=true}
  if(changed&&!watch)save()
 }
-correctRoster();initRegistry()
+correctRoster();initRegistry();if(!watch)Portraits.bind(db.registry.players)
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const btn=(t,f,on=false)=>'<button class="'+(on?'on':'')+'" onclick="'+f+'">'+t+'</button>',go=p=> "show('"+p+"')",cta=(t,f)=>'<big>'+btn(t,f)+'</big>',opt=(items,n)=>items.map((t,i)=>'<option value="'+i+'" '+(n===i?'selected':'')+'>'+t+'</option>').join('')
 const seats=()=>g.names.map((_,i)=>i+1),seatName=i=>i+' '+esc(g.names[i-1]),size=()=>[[2,3,2,3,3],[2,3,4,3,4],[2,3,3,4,4],[3,4,4,5,5]][Math.min(g.names.length-5,3)][g.r-1]
@@ -97,7 +97,7 @@ function identityGrid(){
  '<div class="idSeats">'+seats().map(n=>{
   const i=n-1,r=g.roles[i]||'',options=roleChoices(i)
   const tag=swap?'button':'label'
-  return '<'+tag+(swap?' onclick="swapIdentity('+i+')" aria-pressed="'+(swap.first===i)+'"':'')+'><span>'+person(n)+'</span><small>'+side(g,i)+'</small>'+
+  return '<'+tag+(swap?' onclick="swapIdentity('+i+')" aria-pressed="'+(swap.first===i)+'"':'')+'><span>'+(r?'<i class="reviewFace" aria-hidden="true" style="'+rolePortraitStyle(matchPortrait(g.roles,n))+'"></i>':'')+person(n)+'</span><small>'+side(g,i)+'</small>'+
   (swap?'<strong>'+(r||'未揭晓')+'</strong>':'<select aria-label="'+n+' 号初始身份" onchange="assign('+i+',this.value)">'+opt(options.map(x=>x||'未揭晓'),options.indexOf(r))+'</select>')+'</'+tag+'>'
  }).join('')+'</div></section>'
 }

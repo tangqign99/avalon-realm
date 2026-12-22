@@ -6,18 +6,18 @@ function adjacentSpeaker(reverse){
  return (g.l+(reverse?-2:0)+n)%n
 }
 function selectSpeaker(reverse){
- g.counter=reverse;g.firstSpeaker=adjacentSpeaker(reverse)
+ g.counter=reverse;g.firstSpeaker=adjacentSpeaker(reverse);if(g.stage==='prepare')return beginSpeech()
  save();render()
 }
 function speechOrder(){
  if(g.timing!==2)return ''
  return '<div class="firstVoice"><span>首位发言</span>'+[1,0].map(reverse=>{
   const id=adjacentSpeaker(reverse)+1
-  return '<button type="button" class="'+(!!g.counter===!!reverse?'on':'')+'" aria-pressed="'+(!!g.counter===!!reverse)+'" onclick="selectSpeaker('+reverse+')">'+(reverse?'↶ ':'↷ ')+person(id)+'</button>'
+  return '<button type="button" class="'+(g.firstSpeaker===adjacentSpeaker(reverse)?'on':'')+'" aria-pressed="'+(g.firstSpeaker===adjacentSpeaker(reverse))+'" onclick="selectSpeaker('+reverse+')">'+(reverse?'↶ ':'↷ ')+person(id)+'</button>'
  }).join('')+'</div>'
 }
-function speechSetup(){return speechOrder()+cta('进入发言','beginSpeech()')}
-function propose(){if(g.timing)beginSpeech();else next('vote')}
+function speechSetup(){return '<h2>'+icon('crown')+person(g.l)+' · 选择发言顺序</h2>'+speechOrder()+'<p>点击首位发言人开始计时，队长最后发言</p>'}
+function propose(){if(g.timing===2){delete g.firstSpeaker;delete g.counter;return next('prepare')}if(g.timing)beginSpeech();else next('vote')}
 function beginSpeech(){
  primeClock()
  const n=g.names.length,first=adjacentSpeaker(g.counter),dir=g.counter?-1:1
@@ -49,13 +49,66 @@ function tick(){
 }
 function checks(h){return lakeLedger(h)+swordLedger(h)}
 function privatePanel(){
- const choices=['未知',...new Set([...g.good,...g.bad,...(g.neutral||[])])]
- return '<details><summary>私人推理 · 仅本机</summary>'+seats().map(i=>'<label>'+person(i)+'<select style="width:55%" onchange="predict('+i+',this.value)">'+opt(choices,choices.indexOf(g.guesses?.[i]))+'</select></label>').join('')+'<p id=prob>'+probability()+'</p><textarea placeholder="发言笔记" oninput="g.memo=this.value;save()">'+esc(g.memo||'')+'</textarea></details>'
+ if(watch)return ""
+ return '<details class="hunt"><summary>'+icon('privateEye')+'梅林推理 <small>仅本机</small></summary><div id="huntBody">'+huntBody()+'</div></details>'
 }
-function predict(i,v){let choices=['未知',...new Set([...g.good,...g.bad,...(g.neutral||[])])];(g.guesses??={})[i]=choices[v];save();el('prob').textContent=probability()}
+function knownKey(){return 'knownEvil-'+(g.game_id||g.date)}
+function knownSeats(){return JSON.parse(sessionStorage.getItem(knownKey())||'[]')}
+function markKnown(i){
+ const known=knownSeats()
+ if(known.includes(i))known.splice(known.indexOf(i),1)
+ else if(known.length<g.bad.length)known.push(i)
+ sessionStorage.setItem(knownKey(),JSON.stringify(known))
+ el('huntBody').innerHTML=huntBody()
+}
+function rankMerlin(names,logs,known){
+ const final=logs.filter(a=>a.f!=null&&a.ok).length>=3
+ const candidates=names.map((_,j)=>j+1).filter(i=>!known.includes(i))
+ const counts={},votes=[]
+ for(const a of logs){
+  counts[a.r]=(counts[a.r]||0)+1
+  if(a.unknown||!Array.isArray(a.no)||!a.team?.length)continue
+  votes.push({a,num:counts[a.r],risk:a.team.some(i=>known.includes(i)),knownYes:known.filter(i=>!a.no.includes(i)).length})
+ }
+ if(!known.length||candidates.length<2||!votes.length)return {final,rank:[]}
+ const rank=candidates.map(i=>{
+  const steps=votes.map(({a,num,risk,knownYes})=>{
+   const yes=+!a.no.includes(i),on=a.team.includes(i)
+   const other=candidates.filter(j=>j!==i&&!a.no.includes(j)).length
+   const delta=final?(other/(candidates.length-1)-knownYes/known.length)*(2*yes-1):
+    on?0:(risk?-1:1)*(yes-1+a.no.length/names.length)
+   const why=final?'其余候选 '+other+'/'+(candidates.length-1)+' · 已知席 '+knownYes+'/'+known.length:
+    on?'本人在队，不计分':(risk?'含已知席':'无已知席')+' · 全桌 '+(names.length-a.no.length)+'/'+names.length
+   return {r:a.r,num,yes,why,delta}
+  })
+  return {i,steps,score:steps.reduce((s,v)=>s+v.delta,0)}
+ }).sort((a,b)=>b.score-a.score)
+ for(const v of rank)v.place=rank.findIndex(x=>Math.abs(x.score-v.score)<1e-7)+1
+ return {final,rank}
+}
+function huntBody(){
+ const known=knownSeats(),limit=g.bad.length
+ const controls='<p>点选已知邪恶方（含自己、奥伯伦和莫德雷德）　'+known.length+' / '+limit+'</p><div class="suspects">'+seats().map(i=>'<button aria-pressed="'+known.includes(i)+'" '+(!known.includes(i)&&known.length>=limit?'disabled':'')+' onclick="markKnown('+i+')">'+seatFace(i)+esc(g.names[i-1])+'</button>').join('')+'</div>'
+ if(!g.good.includes('梅林'))return '本局未配置梅林'
+ if(!known.length)return controls
+ const {final,rank}=rankMerlin(g.names,g.logs,known)
+ if(!rank.length)return controls+'<p>等待完整投票记录。</p>'
+ const top=rank.filter(v=>v.place===1)
+ const lead=top.length===rank.length?'全员同分，暂时无法区分':top.length>1?'并列第一 · '+top.map(v=>v.i+'号').join('、'):'首选 · '+top[0].i+'号 '+esc(g.names[top[0].i-1])
+ const fmt=x=>Math.abs(x)<.0005?'0':(x>0?'+':'')+x.toFixed(3)
+ const rule=final?'三次成功 · 对照两组投票':'未满三次成功 · 队外投票'
+ const explain=final?'其余候选赞成率减去已知席赞成率。本人赞成加上差值，反对减去差值。':'本人在队不计分。队中无已知席时，按本人票（赞成 1、反对 0）减全桌赞成率计分。含已知席时反向计分。'
+ return controls+'<p>'+rule+' · '+rank[0].steps.length+' 次提案</p><h4>'+lead+'</h4>'+
+ (known.length!==limit?'<p>请核对开局已知席，当前仅按所选座号计算。</p>':'')+
+ (top.length===1&&rank[0].score-rank[1].score<.1?'<p>前两名相差不足 0.1 分，谨慎判断。</p>':'')+
+ rank.map(x=>'<details class="huntRank"><summary><small>'+x.place+'</small>'+seatFace(x.i)+'<span>'+esc(g.names[x.i-1])+'</span><b>'+fmt(x.score)+'</b></summary>'+
+ x.steps.map(t=>'<div class="huntStep"><span>'+roundTitle(t.r)+' · 提案 '+t.num+'　'+(t.yes?'赞成':'反对')+'<br><small>'+t.why+'</small></span><b>'+fmt(t.delta)+'</b></div>').join('')+'</details>').join('')+
+ '<p>'+explain+' 含否决提案，三次成功后按新规则重算整局。分数仅供排序，不代表身份概率。</p>'
+}
 function moreTools(){
- return g.stage==='done'?'':privatePanel()+'<details><summary>局中刺杀与提前结束</summary>'+btn('刺客亮明身份',"enterKill()")+btn('正义方胜','forceEnd(true)')+btn('邪恶方胜','forceEnd(false)')+'</details>'
+ return g.stage==='done'?'':privatePanel()+'<details class="strike"><summary>'+icon('blades')+'拍刀</summary><div class="strikeActions">'+btn(icon('blades')+' 刺杀梅林','enterKill()')+'<details><summary>提前结束对局</summary>'+btn('正义方胜','forceEnd(true)')+btn('邪恶方胜','forceEnd(false)')+'</details></div></details>'
 }
+
 function enterKill(){stop();checkpoint();g.killStart=Date.now();g.stage='kill';refresh()}
 function forceEnd(yes){tablePrompt('按此胜方提前结束并补录身份？',()=>{stop();checkpoint();end(yes?'正义':'邪恶','提前结束');refresh()})}
 function failChips(a,i){return '<p>'+roundTitle(a.r)+' · 最终失败牌 '+a.f+' 张</p>'+a.team.map(n=>btn(person(n),'markFail('+i+','+n+')',(a.by||'').split(' ').includes(String(n)))).join('')}
@@ -71,7 +124,7 @@ function paint(rewinding=false){
  const n=g?.logs?.length||0
  const ui=el('ui')
  const scroll=typeof window.scrollY==='number'?window.scrollY:0
- draw();setTheme()
+ draw();setTheme();if(!watch&&page==='play')Portraits.board(g)
  if(document.body){
  const section=ui?.querySelector('section')||document.querySelector('section')
  document.body.dataset.phase=page==='play'?g.stage:page
@@ -97,11 +150,7 @@ function nightRoom(){
  state.activeRoles=[...g.good,...g.bad,...(g.neutral||[])].map(voiceRole)
  return '<div class="moonDisk">'+icon('moon')+'</div><small>N I G H T　/　夜间主持</small><h2>夜幕降临</h2><div class="castline">'+[g.good,g.bad,g.neutral||[]].map((group,k)=>'<span>'+[...new Set(group)].map(r=>esc(r)+(group.filter(t=>t===r).length>1?' ×'+group.filter(t=>t===r).length:'')).join(' · ')+'</span>').join('')+'</div>'+captainPanel()+cta('进入夜间行动语音播报','openNightVoice(false)')+cta('天亮 · 开始记录　→',"stop();next('team')")
 }
-function probability(){
- let possible=[...g.good,...g.bad,...(g.neutral||[])]
- for(let r of Object.values(g.guesses||{})){if(r==='未知')continue;let i=possible.indexOf(r);if(i<0)return '身份预测与阵容冲突';possible.splice(i,1)}
- return possible.length?'未标注座位中正义方占比 '+Math.round(100*possible.filter(r=>g.good.includes(r)).length/possible.length)+'% · 按初始身份':'已全部标注'
-}
+
 function shareImage(c,h){
  const uri=c.toDataURL(),a=document.createElement('a');a.download='抵抗组织 阿瓦隆-'+h.date+'.png';a.href=uri
  let dlg=document.createElement('dialog');dlg.innerHTML='<img alt="战报预览"><footer><button>保存 PNG</button><button>系统分享</button><button>关闭</button></footer>'
@@ -131,18 +180,104 @@ function pickCaptain(){
  d.querySelectorAll('button').forEach((b,j)=>b.onclick=()=>{d.close();if(j<g.names.length)captain(j+1)})
  d.showModal()
 }
-function captain(i){
- if(g.stage!=='night')return;stopSample()
- g.l=i||1+Math.floor(Math.random()*g.names.length)
- if(g.lady)g.lady=g.l===1?g.names.length:g.l-1
- refresh()
- if(!i&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
- document.querySelector('.rollDie')?.animate?.([{transform:'rotate(-35deg)'},{transform:'translateY(-10px) rotate(185deg) scale(1.16)'},{transform:'rotate(360deg)'}],{duration:1350,easing:'ease-out'})
- reelCaptain()
- }
+// Reject the incomplete tail of the byte range, so each seat has exactly floor(256/n) outcomes.
+function rollSeat(n,source=crypto){
+ if(!Number.isInteger(n)||n<6||n>10)throw RangeError('需要 6 至 10 个座位')
+ return randomIndex(n,source)+1
 }
+function randomIndex(n,source=crypto){
+ const byte=new Uint8Array(1),limit=256-256%n
+ do{source.getRandomValues(byte)}while(byte[0]>=limit)
+ return byte[0]%n
+}
+function captain(i){
+ if(g?.stage!=='night'||document.querySelector('.dieStage'))return
+ stopSample()
+ const random=!i,n=g.names.length,winner=i||rollSeat(n)
+ g.l=winner
+ if(g.lady)g.lady=winner===1?n:winner-1
+ refresh()
+ if(random)throwCaptainDie(g,winner)
+}
+function dieFaces(n,result){
+ // Draw from the entire table first. The remaining labels are cosmetic.
+ const pool=Array.from({length:n},(_,i)=>i+1).filter(i=>i!==result)
+ const labels=[result]
+ while(labels.length<6)labels.push(pool.splice(randomIndex(pool.length),1)[0])
+ const axes=[[0,0,1],[0,0,-1],[1,0,0],[0,1,0],[-1,0,0],[0,-1,0]]
+ return axes.map(([x,y,z],i)=>{
+  const normal=[x,y,z],right=z?[z,0,0]:[-y,x,0],up=z?[0,1,0]:[0,0,1]
+  const points=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>normal.map((v,j)=>.71*(v+a*right[j]+b*up[j])))
+  return {points,normal,right,up,num:labels[i]}
+ })
+}
+function drawCaptainDie(ctx,faces,result,motion){
+ const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
+ const target=faces.find(f=>f.num===result)
+ const rx=motion*4*Math.PI-.72,ry=motion*3*Math.PI,rz=motion*Math.PI*2+.72
+ function rotate(p){
+  const x=dot(p,target.right),y=dot(p,target.up),z=dot(p,target.normal)
+  const a=x*Math.cos(rz)-y*Math.sin(rz),b=x*Math.sin(rz)+y*Math.cos(rz)
+  const c=a*Math.cos(ry)+z*Math.sin(ry),d=z*Math.cos(ry)-a*Math.sin(ry)
+  return [c,b*Math.cos(rx)-d*Math.sin(rx),d*Math.cos(rx)+b*Math.sin(rx)]
+ }
+ const visible=faces.map(f=>({...f,light:rotate(f.normal)})).filter(f=>f.light[2]>.001)
+ ctx.clearRect(0,0,480,480)
+ ctx.save();ctx.translate(240,240);ctx.scale(174,-174)
+ for(const f of visible){
+  const points=f.points.map(rotate),[x,y,z]=f.light
+  const center=[0,1].map(j=>points.reduce((s,p)=>s+p[j],0)/points.length)
+  const path=new Path2D()
+  points.forEach(([a,b],j)=>j?path.lineTo(a,b):path.moveTo(a,b));path.closePath()
+  const top=z>.70,shine=Math.round(31+z*24+y*11-x*6)
+  const grad=ctx.createLinearGradient(-.5,1,.4,-1)
+  grad.addColorStop(0,top?'#fffde6':'hsl(39 61% '+(shine+14)+'%)')
+  grad.addColorStop(.64,top?'#f7d997':'hsl(32 54% '+shine+'%)')
+  grad.addColorStop(1,top?'#c58332':'#623513')
+  ctx.lineJoin='round';ctx.fillStyle=grad;ctx.fill(path)
+  ctx.strokeStyle='#60320d';ctx.lineWidth=.035;ctx.stroke(path)
+  ctx.strokeStyle='#ffdf8a';ctx.lineWidth=.013;ctx.stroke(path)
+  ctx.save();ctx.clip(path);ctx.translate(...center);ctx.scale(.89,.89);ctx.translate(-center[0],-center[1])
+  ctx.strokeStyle='#68370799';ctx.lineWidth=.012;ctx.stroke(path);ctx.restore()
+  const u=rotate(f.right),v=rotate(f.up)
+  ctx.save();ctx.clip(path);ctx.transform(u[0],u[1],-v[0],-v[1],...center)
+  // Draw type in device-sized units even at very small canvas font sizes.
+  if(f.num===result)ctx.rotate(.72)
+  ctx.scale(.01,.01);ctx.font='bold '+(f.num===10?76:98)+'px Georgia'
+  ctx.fillStyle=top?'#61290e':'#46200e';ctx.textAlign='center';ctx.textBaseline='middle'
+  ctx.fillText(String(f.num),0,3)
+  if(f.num===6||f.num===9)ctx.fillRect(-9,ctx.measureText('6').width*.72,18,2)
+  ctx.restore()
+ }
+ ctx.restore()
+ return visible.reduce((a,b)=>a.light[2]>b.light[2]?a:b).num
+}
+function throwCaptainDie(game,winner){
+ const trigger=document.querySelector('.castDie'),origin=trigger.querySelector('.rollDie').getBoundingClientRect()
+ const layer=document.createElement('div'),reduced=matchMedia('(prefers-reduced-motion:reduce)').matches
+ layer.className='dieStage';layer.innerHTML='<div class="dieShadow"></div><canvas width="480" height="480" aria-hidden="true"></canvas><div role="status"></div>'
+ document.body.append(layer)
+ const canvas=layer.querySelector('canvas'),ctx=canvas.getContext('2d'),shadow=layer.firstElementChild
+ const bounds=canvas.getBoundingClientRect(),dx=origin.x+origin.width/2-bounds.x-bounds.width/2,dy=origin.y+origin.height/2-bounds.y-bounds.height/2
+ const faces=dieFaces(game.names.length,winner),start=performance.now()
+ if(!reduced)reelCaptain()
+ function frame(now){
+  if(game!==g||g.stage!=='night'||!trigger.isConnected){layer.remove();return}
+  const t=reduced?1:Math.min(1,(now-start)/1320),u=Math.min(1,t/.68),bounce=Math.max(0,(t-.68)/.32)
+  const height=4*u*(1-u)*Math.min(innerHeight*.23,165)+Math.abs(Math.sin(bounce*2*Math.PI))*42*(1-bounce)
+  canvas.style.transform='translate('+dx*(1-u)**2+'px,'+(dy*(1-u)**2-height)+'px) scale('+(1-.86*(1-u)**3)+')'
+  shadow.style.opacity=String(.55-height/400)
+  const top=drawCaptainDie(ctx,faces,winner,(1-t)**2)
+  if(t<1)return requestAnimationFrame(frame)
+  layer.lastElementChild.textContent='首任队长　'+top+' 号 · '+game.names[top-1]
+  layer.classList.add('landed')
+  setTimeout(()=>layer.remove(),reduced?750:1080)
+ }
+ requestAnimationFrame(frame)
+}
+
 function declarations(last=g.r-1){
- const c=g.checks?.find(c=>c.r===last),a=g.logs.find(a=>a.r===last&&a.f!==null&&a.holder&&a.target!==0)
+ const c=g.checks?.find(c=>c.r===last&&!c.confirmed),a=g.logs.find(a=>a.r===last&&a.f!==null&&a.holder&&a.target!==0&&!a.confirmed)
  if(!c&&!a)return ''
  return '<div class="declare"><h3>第'+'〇一二三四五'[last]+'轮 · 公开声明</h3>'+(c?statementCard(c,false,last):'')+(a?statementCard(a,true,last):'')+'</div>'
 }
@@ -156,14 +291,14 @@ function recordClaim(sword,v,note=false,r=g.r-1){
 function setRecipient(sword,n,r=g.r-1){
  const row=(sword?g.logs:g.checks).find(a=>a.r===r&&(!sword||a.f!==null))
  if(sword)row.target=n||null
- else{row.to=n;let holder=n||row.from;for(const later of g.checks.filter(c=>c.r>r)){later.from=holder;if(later.to===holder){later.to=0;later.claim=0}holder=later.to||holder}g.lady=holder}
+ else{row.to=n;let holder=n||row.from;for(const later of g.checks.filter(c=>c.r>r)){later.from=holder;if(later.to===holder){later.to=0;later.claim=0;later.confirmed=false}holder=later.to||holder}g.lady=holder}
  row.claim=0;refresh()
 }
 
 function timerBar(s){
  const name=s.seconds%60===0?s.seconds/60+' 分钟':s.seconds<60?s.seconds+' 秒':clockText(s.seconds)
  const glyph=d=>'<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="'+d+'"/></svg>'
- return '<div class="timerBar"><button class="pauseKey" onclick="clockChange(&quot;pause&quot;)">'+(s.until?glyph('M8 5v14M16 5v14')+'暂停':glyph('M6 4l13 8-13 8Z')+'继续')+'</button><button class="durationKey" aria-expanded="false" aria-controls="durationForm" onclick="const panel=el(&quot;durationForm&quot;);panel.hidden=!panel.hidden;this.setAttribute(&quot;aria-expanded&quot;,!panel.hidden);if(!panel.hidden)el(&quot;editSeconds&quot;).select()">'+name+glyph('M5 16L16 5l3 3L8 19l-4 1Z M14 7l3 3')+'</button><button title="重新计时" aria-label="按当前时长重新计时" onclick="clockChange(&quot;restart&quot;)">'+glyph('M4 10a8 8 0 1 1 1 7M4 4v6h6')+'</button></div><form id="durationForm" hidden onsubmit="event.preventDefault();clockChange(&quot;reset&quot;)"><label><input id="editSeconds" required type="number" inputmode="numeric" min="5" max="3600" value="'+s.seconds+'"> 秒</label><button type="submit">应用并重计</button></form>'
+ return '<div class="timerBar"><button class="pauseKey" onclick="clockChange(&quot;pause&quot;)">'+(s.until?glyph('M8 5v14M16 5v14')+'暂停':glyph('M6 4l13 8-13 8Z')+'继续')+'</button><button class="durationKey" aria-expanded="false" aria-controls="durationForm" onclick="const panel=el(&quot;durationForm&quot;);panel.hidden=!panel.hidden;this.setAttribute(&quot;aria-expanded&quot;,!panel.hidden);if(!panel.hidden)el(&quot;editSeconds&quot;).select()">'+name+glyph('M5 16L16 5l3 3L8 19l-4 1Z M14 7l3 3')+'</button><button title="重新计时" aria-label="按当前时长重新计时" onclick="clockChange(&quot;restart&quot;)">'+glyph('M4 10a8 8 0 1 1 1 7M4 4v6h6')+'</button></div><form id="durationForm" hidden onsubmit="event.preventDefault();clockChange(&quot;reset&quot;)">'+(g.timing===1?minuteButtons(s.seconds):'')+'<label>自定义<input oninput="syncMinutes(this)" id="editSeconds" required type="number" inputmode="numeric" min="5" max="3600" value="'+s.seconds+'"> 秒</label><button type="submit">应用并重计</button></form>'
 }
 
 function roundView(b,r){
@@ -184,3 +319,7 @@ function roundView(b,r){
  (book&&last.by?'<p>出败座号　'+esc(last.by)+'</p>':'')
  d.onclose=()=>d.remove();d.querySelector('button').onclick=()=>d.close();document.body.append(d);d.showModal()
 }
+
+
+
+

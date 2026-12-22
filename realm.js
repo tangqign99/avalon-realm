@@ -16,12 +16,12 @@ function scene(){
  return '<div class="world"><div class="fog"></div>'+Array.from({length:46},(_,i)=>'<i style="left:'+i*37%100+'%;top:'+i*71%100+'%;animation-delay:-'+i*.6+'s;animation-duration:'+(7+i%7)+'s"></i>').join('')+'</div>'
 }
 function board(list,k,fn){
- const round=['team','no'].includes(k)
+ const round=['team','no','holder'].includes(k)
  if(!round)return '<div class=row>'+list.map(i=>btn(person(i),fn(i),g[k]===i)).join('')+'</div>'
  const len=list.length
- return '<div class="board '+(k==='no'?'voting':'')+'"><div class="dial">'+compass()+'</div><div class="core">'+crest+'<b>'+(k==='team'?g.team.length+' / '+size():len-g.no.length+' 赞成')+'</b><small>'+roundTitle(g.r)+'</small></div>'+list.map((i,j)=>{
+ return '<div class="board '+(k==='no'?'voting':'')+'"><div class="dial">'+compass()+'</div><div class="core">'+crest+'<b>'+(k==='holder'?'<img class=bladeMedal src=media/sword.webp alt=王者之剑>':k==='team'?g.team.length+' / '+size():'<div class="voteTotals"><strong>✓ '+(len-g.no.length)+'</strong><strong>× '+g.no.length+'</strong></div>')+'</b><small>'+roundTitle(g.r)+'</small></div>'+list.map((i,j)=>{
  const a=j*2*Math.PI/len
- return '<button style="left:'+(50+40*Math.sin(a))+'%;top:'+(50-40*Math.cos(a))+'%" class="seat '+(i===g.l?"captain ":"")+(g[k].includes(i)?'on':'')+'" onclick="'+fn(i)+'">'+(i===g.l?icon('crown'):'')+'<b>'+i+'</b><span>'+esc(g.names[j])+'</span><em>'+seatMarks(i)+'</em>'+(k==='no'?'<i class="voteSign">'+(g.no.includes(i)?'×':'✓')+'</i>':'')+'</button>'
+ return '<button style="left:'+(50+40*Math.sin(a))+'%;top:'+(50-40*Math.cos(a))+'%" class="seat '+(i===g.l?"captain ":"")+(k==='holder'?(canHold(i)?(g.holder===i?'on':'eligible'):'unavailable'):(g[k].includes(i)?'on':''))+'" onclick="'+fn(i)+'">'+(i===g.l?icon('crown'):'')+'<b>'+i+'</b><span>'+esc(g.names[j])+'</span><em>'+seatMarks(i)+'</em>'+(k==='no'?'<i class="voteSign">'+(g.no.includes(i)?'×':'✓')+'</i>':'')+'</button>'
  }).join('')+'</div>'
 }
 function draw(){
@@ -35,7 +35,7 @@ function draw(){
  }
  const title={history:'圆桌编年史',stats:'骑士档案',watch:'公开战报'}
  const png=cta('保存公开战报','poster({...g,roles:[],logs:g.logs.map(({by,...a})=>a)})')
- const tools='<div class="gameTools">'+btn(icon('undo')+'撤销','undo()')+btn(icon('link')+'同桌链接','invite()')+btn(icon('exit')+'放弃本局','abandon()')+'</div>'+(canSync()?'<small id="syncFlag">'+(g?.room?'同桌只读 · '+g.room.slice(0,6).toUpperCase():'正在连接')+'</small>':'')
+ const tools='<div class="gameTools">'+btn(icon('undo')+'撤销','undo()')+btn(icon('exit')+'放弃本局','abandon()')+'</div>'+(canSync()?'<small id="syncFlag">'+(g?.room?'同桌只读 · '+g.room.slice(0,6).toUpperCase():'正在连接')+'</small>':'')
  const content=page==='portal'?portal():page==='party'?gatheringView():page==='victory'?celebration(db.history[0]):home?lobby():play?(g.stage==='night'?'<article class="controls night">'+nightRoom()+'<footer>'+tools+'</footer></article>':council(tools,png)):(['stats','history'].includes(page)?'':'<h1>'+title[page]+'</h1>')+(page==='stats'?intelligenceUI():archiveUI())
  document.getElementById('ui').innerHTML='<nav>'+(home?'<button id="backPortal" style="margin-right:auto;min-height:40px;height:auto;padding:6px 9px;border:1px solid currentColor;border-radius:12px;font-size:14px;white-space:nowrap" onclick="partyIndex=-1;show(&quot;portal&quot;)">‹ 返回首页</button>':'<div role="button" aria-label="返回首页" tabindex="0" onclick="partyIndex=-1;show(&quot;portal&quot;)" onkeydown="if(event.key===&quot;Enter&quot;)this.click()">'+crest+'<b>抵抗组织 阿瓦隆</b></div>')+nav+'<button aria-label="切换纸色与夜色" title="切换纸色与夜色" onclick="theme()">◐</button>'+'</nav><section class="'+(home?'lobby':play?(g.stage==='night'?'game':'game inGame'):'records')+'">'+content+'</section>'
  
@@ -137,4 +137,12 @@ function watchBoard(ui,h,focus=false){
   const label=ui.querySelector('.watchNames').getBoundingClientRect(),rect=col.getBoundingClientRect()
   if(focus||rect.left<label.right||rect.right>box.getBoundingClientRect().right)box.scrollLeft+=rect.left-label.right-(box.clientWidth-label.width-rect.width)/2
  }
-}
+}Object.assign(paths,{
+ blades:'M4 3l4 1 12 13-3 3L4 7zM14 19l5-5M17 4l4-1-1 4-5 5M9 14l-5 5 2 2 5-5M5 14l5 5',
+ dialTime:'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 7v5l4 2',
+ group:'M10 4a4 4 0 1 0 0 8 4 4 0 1 0 0-8M2 21v-2q0-5 8-5t8 5v2M17 5q6 3 0 7M20 15q3 1 2 6',
+ banner:'M5 22V3q4-2 8 0t8 0v11q-4 2-8 0t-8 0',
+ bookOpen:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+ privateEye:'M2 12Q12-3 22 12 12 27 2 12M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6',
+ compassRose:'M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20M16 8l-2 6-6 2 2-6z'
+})

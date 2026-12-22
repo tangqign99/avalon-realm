@@ -114,3 +114,38 @@ button.share:hover{color:white;filter:brightness(1.15)}
 .speechLine>b{font:550 12px/1.65 system-ui,"Microsoft YaHei",sans-serif;letter-spacing:0;border-radius:6px;padding:1px 2px;background:color-mix(in srgb,var(--gold) 9%,transparent);color:var(--gold);text-align:center}
 .speechLine .saidPerson em{font:500 16px/1.35 "Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;color:inherit}
 .speechLine>span:first-child .saidPerson em{font-size:18px;font-weight:600;color:var(--gold)}
+#identities .portraitCard{container-type:inline-size;min-width:0}
+#identities .portraitCard span{white-space:nowrap;gap:4%;font-size:clamp(12px,20cqw,18px);letter-spacing:.02em}
+#identities .portraitCard span::before,#identities .portraitCard span::after{flex:1 1 0;min-width:0;max-width:21%}
+.heat{grid-template-columns:82px repeat(var(--n),minmax(36px,1fr))}
+.heat .player{white-space:nowrap;padding-inline:2px;font-size:13px}
+.actor b{white-space:nowrap}
+#matrix .voteGrid{grid-template-columns:82px repeat(var(--n),minmax(54px,1fr));gap:3px;align-items:stretch;font-variant-numeric:tabular-nums}
+#matrix .voteGrid .player{display:flex;align-items:center;justify-content:center;position:sticky;left:0;z-index:2;background:var(--panel);font-size:13px}
+#matrix .voteGrid .voteHead{line-height:1.25;background:#9d7d5512;color:var(--muted);padding:5px 0}
+#matrix .voteGrid .voteHead.departed{background:linear-gradient(130deg,#855019,#673a0c);color:#fff3d3;box-shadow:inset 0 0 0 1px #e1b86a}
+#matrix .voteGrid small{display:block;font-size:11px;color:inherit;letter-spacing:0}
+#matrix .voteGrid .cell{position:relative;min-height:42px;display:grid;place-items:center;border-radius:5px;line-height:1;background:#82735b09;font-size:19px;color:var(--muted)}
+#matrix .voteGrid .cell.departed{background:#bc883521;box-shadow:inset 2px 0 #c9954b88,inset -2px 0 #c9954b88}
+#matrix .voteGrid .cell.inTeam{border:1px solid #ba863f;background:#c296472b}
+#matrix .voteGrid .cell.inTeam.departed{background:#c5974b52;border-color:var(--gold)}
+#matrix .voteGrid .cell.yes b{color:#54dfc5}
+#matrix .voteGrid .cell.no b{color:#ff8b91}
+.paper #matrix .voteGrid .cell.yes b{color:#006452}
+.paper #matrix .voteGrid .cell.no b{color:#aa1a32}
+#matrix .voteGrid .cell :is(em,i,u){font:normal 11px/1.25 system-ui;position:absolute;top:1px;color:var(--gold)}
+#matrix .voteGrid .cell i{left:2px;font-size:14px}
+#matrix .voteGrid .cell em{right:3px}
+#matrix .voteGrid .cell u{top:auto;bottom:1px;right:1px;color:#fff;background:#9e2133;text-decoration:none;padding:0 2px;border-radius:3px}
+#matrix .voteGrid .focus{outline:1px solid var(--gold);outline-offset:-2px}
+#matrix .voteGrid .muted{opacity:1}
+#matrix .missionMark{font-size:13px;font-weight:600;text-align:center;padding:4px 0;align-self:center}
+#matrix .missionMark small{white-space:nowrap}
+#matrix .voteGrid{grid-template-columns:76px repeat(var(--n),minmax(44px,1fr));gap:3px}
+#matrix .voteGrid .cell em{font-size:12px;top:0;right:2px}
+#matrix .voteGrid .cell.inTeam.departed{background:#c5974b62;border:1px solid var(--gold)}
+#matrix .voteGrid .cell.inTeam{box-shadow:inset 0 -3px #b67a20}
+#matrix .voteGrid .cell i{top:0;left:1px}
+#matrix .voteGrid .cell u{right:0;bottom:0}
+#matrix .voteGrid .cell.focus{outline:none;border-color:var(--gold)}
+#matrix .voteGrid .missionMark small{font-size:10px}

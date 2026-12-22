@@ -258,12 +258,32 @@ function radar(id,review){
 
 const $=id=>document.getElementById(id),modal=$('modal'),view=$('view')
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
-const tabs=['玩家名册','综合排行','角色专精','荣誉墙','好友默契','创建对局','今日胜率']
+function roleFace(role,record){
+ if(!role||role===na)return na
+ let id=parent.portraitIndex(role)
+ if(record&&role==='忠臣'){
+  const roles=[]
+  for(const row of db.game_players)if(row.game_id===record.game_id)roles[row.seat-1]=row.role
+  id=parent.matchPortrait(roles,record.seat)
+ }
+ return '<i class="roleFace" role="img" aria-label="'+esc(role)+'" style="'+parent.rolePortraitStyle(id)+'"></i>'
+}
+function hasToday(){
+ const day=rankDay(Date.now())
+ return active().some(p=>rows(p.player_id).some(r=>r.valid&&rankDay(r.ended_at)===day))
+}
+function friendlyName(p){
+ const matches=active().filter(q=>q.name===p.name)
+ if(matches.length<2)return p.name
+ return p.name+'（'+(matches.indexOf(p)+1)+'）'
+}
+
+const tabs=['玩家名册','综合排行','角色专精','荣誉墙','好友默契',null,'今日胜率']
 let tab=0,query='',archived=false,focusID,limit=10,order='rate',rankRole='梅林',rankSide='',left,right,seat=null
-const short=id=>id.slice(0,6).toUpperCase(),name=id=>esc(find(id)?.name||na)
-const avatar=p=>`<i class="avatar" style="background-position:${p.avatar%4*100/3}% ${Math.floor(p.avatar/4)*100/3}%"></i>`
+const name=id=>esc(find(id)?.name||na)
+const avatar=p=>'<i class="avatar" style="'+parent.Portraits.css(p)+'"></i>'
 const opt=(value,label,sel)=>`<option value="${esc(value)}" ${value===sel?'selected':''}>${esc(label)}</option>`
-const choices=(sel,exclude)=>active().filter(p=>p.player_id!==exclude).map(p=>opt(p.player_id,p.name+' · '+short(p.player_id),sel)).join('')
+const choices=(sel,exclude)=>active().filter(p=>p.player_id!==exclude).map(p=>opt(p.player_id,friendlyName(p),sel)).join('')
 const rate=s=>s.n?`${percent(s.rate)} <small>${s.w}/${s.n}</small>`:na
 const medals=id=>db.player_achievements.filter(a=>a.player_id===id)
 const icon=side=>`<i class="shield ${side===bad?'evil':''}"></i>`
@@ -271,25 +291,28 @@ const metric=(label,value)=>`<div class="metric"><small>${label}</small><strong>
 function go(i){parent.scrollTo(0,0);tab=i;focusID=null;query='';seat=null;render()}
 function render(){
  $('overview').innerHTML=`在册 <b>${active().length}</b> 人　 ·　 已完成 <b>${db.games.filter(g=>g.status==='completed').length}</b> 局　 ·　 归档 <b>${db.players.filter(p=>p.archived&&!p.merged_into).length}</b> 人`
- $('nav').innerHTML=[0,1,6,2,3,4,5].map(i=>`<button aria-pressed="${i===tab}" onclick="go(${i})">${tabs[i]}</button>`).join('')
+ const today=hasToday()
+ if(!today&&tab===6)tab=0
+ $('nav').innerHTML=(today?[6,0,1,2,3,4]:[0,1,2,3,4]).map(i=>`<button aria-pressed="${i===tab}" onclick="go(${i})">${tabs[i]}</button>`).join('')
  if(focusID)return profile(focusID)
- if(tab===0||tab===5)return roster()
+ if(tab===0)return roster()
  if(tab===4)return friends()
  if(tab===3)return wall()
  ranking()
 }
 function roster(){
- const draft=tab===5
- view.innerHTML=(draft?seating():'')+`<div class="toolbar"><input id="search" type="search" placeholder="搜索昵称或玩家 ID" value="${esc(query)}" oninput="query=this.value;cards()">
- ${draft?'':`<button onclick="archived=!archived;query='';render()">${archived?'返回名册':'已归档'}</button>`}
+ view.innerHTML=`<div class="toolbar"><input id="search" type="search" placeholder="搜索昵称" value="${esc(query)}" oninput="query=this.value;cards()">
+ <button onclick="archived=!archived;query='';render()">${archived?'返回名册':'已归档'}</button>
  <button class="primary" onclick="edit()">＋ 新增玩家</button></div><div class="cards" id="cards"></div>`
  cards()
 }
 function cards(){
- $('cards').innerHTML=db.players.filter(p=>!p.merged_into&&p.archived===(tab===0&&archived)&&(p.name+p.player_id).toLowerCase().includes(query.trim().toLowerCase())).map(p=>({p,a:rows(p.player_id)})).sort((x,y)=>y.a.length-x.a.length).map(({p,a})=>{
- const id=p.player_id,s=stats(a),tag=medals(id).at(-1),picked=db.draft.includes(id)
- return `<button class="card" ${tab===5&&picked?'disabled':''} onclick="${tab===5?'addSeat':'openProfile'}('${id}')"><span class="id">◆　${short(id)}</span>${avatar(p)}<b>${name(id)}</b><small>${tab===5?(picked?'已入座':'＋ 加入圆桌'):tag?tag.grade+' · '+tag.title:'未获称号'}</small><div>${s.count} 局 <em>${rate(s)}</em></div></button>`
+ parent.Portraits.bind(db.players)
+ $('cards').innerHTML=db.players.filter(p=>!p.merged_into&&p.archived===(tab===0&&archived)&&p.name.toLowerCase().includes(query.trim().toLowerCase())).map(p=>({p,a:rows(p.player_id)})).sort((x,y)=>y.a.length-x.a.length).map(({p,a})=>{
+ const id=p.player_id,s=stats(a)
+ return `<button class="card" aria-current="${focusID===id}" onclick="openProfile('${id}')">${avatar(p)}<b>${name(id)}</b><small>${s.count} 局</small></button>`
  }).join('')||'<article>暂无记录</article>'
+ parent.Portraits.rail($('cards'))
 }
 function openProfile(id){focusID=id;limit=10;render();parent.scrollTo(0,frameElement.offsetTop+view.offsetTop-85)}
 function profile(id){
@@ -297,17 +320,23 @@ function profile(id){
  const review=reviewSet(id)
  const history=a.map((r,i)=>{
   const g=review.games[i]
-  return `<details id="evidence${i}"><summary>${date(r)} · ${r.seat}号 ${esc(r.name_at_game)} · ${esc(r.role||na)}　${r.valid?r.won?'胜':'负':na}　<b>${signed(g.total)} 分</b></summary>
+  return `<details id="evidence${i}"><summary>${date(r)} · ${r.seat}号 ${esc(r.name_at_game)} · ${roleFace(r.role,r)}　${r.valid?r.won?'胜':'负':na}　<b>${signed(g.total)} 分</b></summary>
   <p>${esc(r.side||na)} · ${g.summary}</p>
   ${g.lines.map(([title,detail,label])=>'<p><b>'+esc(title)+'　'+label+'</b><br><small>'+detail+'</small></p>').join('')}</details>`
  }).join('')
  view.innerHTML=`<div class="toolbar"><button onclick="focusID=null;render()">‹ 返回</button><button onclick="edit('${id}')">编辑资料</button><button onclick="archivePlayer('${id}')">${p.archived?'恢复':'归档'}</button><button onclick="mergeDialog('${id}')">合并档案</button></div>
- <article class="profile">${avatar(p)}<div><label>PLAYER　/　${short(id)}</label><h2>${name(id)}</h2><small>${esc(p.note||'暂无备注')}</small><details><summary>身份标识与曾用名</summary>${id}<p>${esc([...new Set([...a.map(r=>r.name_at_game),...(p.aliases||[])])].join('、')||na)}</p>${db.players.filter(x=>x.merged_into&&root(x.player_id)===id).map(x=>`<p>已合并　${esc(x.name)} · ${x.player_id}　${esc(x.note)}</p>`).join('')}</details></div></article>
+ <article class="profile">${avatar(p)}<div><h2>${name(id)}</h2><small>${esc(p.note||'暂无备注')}</small><details><summary>曾用名与合并记录</summary><p>${esc([...new Set([...a.map(r=>r.name_at_game),...(p.aliases||[])])].join('、')||na)}</p>${db.players.filter(x=>x.merged_into&&root(x.player_id)===id).map(x=>`<p>已合并　${esc(x.name)}　${esc(x.note)}</p>`).join('')}</details></div></article>
  <div class="metrics">${metric('总场次',a.length)}${metric('总胜率',rate(s))}${metric(icon(good)+'正义方',rate(side(good)))}${metric(icon(bad)+'邪恶方',rate(side(bad)))}</div>
  ${radar(id,review)}
- <div class="split"><article><h3>胜率轨迹</h3><div class="toolbar">${[10,30,0].map(k=>`<button aria-pressed="${limit===k}" onclick="limit=${k};profile('${id}')">${k?'近 '+k+' 局':'全部'}</button>`).join('')}</div>${curve(a)}</article><article><h3>角色表现</h3>${[...new Set(a.map(r=>r.role).filter(Boolean))].map(t=>{const x=stats(a.filter(r=>r.role===t));return `<div class="line">${esc(t)}<span>${x.count} 局</span><b>${rate(x)}</b></div>`}).join('')||na}</article></div>
+ <div class="split"><article><h3>胜率轨迹</h3><div class="toolbar">${[10,30,0].map(k=>`<button aria-pressed="${limit===k}" onclick="limit=${k};profile('${id}')">${k?'近 '+k+' 局':'全部'}</button>`).join('')}</div>${curve(a)}</article><article><h3>角色表现</h3>${[...new Set(a.map(r=>r.role).filter(Boolean))].map(t=>{const x=stats(a.filter(r=>r.role===t));return `<div class="line roleLine">${roleFace(t)}<span>${x.count} 局</span><b>${rate(x)}</b></div>`}).join('')||na}</article></div>
  <details open><summary>荣誉印记 · ${medals(id).length} 枚</summary>${trophyUI(id)}</details>
  <article><h3>逐局贡献 · ${a.length} 局</h3><details><summary>试算规则 · 单局最高 10 分</summary>表决按方向 ±1，关键票权重 3，取加权平均 ×3。本人提案只算组队方向，平均 ×2。第五提案不计两项。胜负 ±3，梅林与刺客按刺杀结果 ±2，其他正义方成功挡刀 +1。安全指邪恶人数不足破坏门槛，可能因用剑改变判断时跳过。缺失项不计，六维图不再叠加到贡献分。</details>${history||na}</article>`
+ view.insertAdjacentHTML('afterbegin','<div class="cards" id="cards"></div>');cards()
+ const rail=$('cards'),selected=rail.querySelector('[aria-current=true]')
+ if(selected){
+  const box=selected.getBoundingClientRect(),area=rail.getBoundingClientRect()
+  if(box.left<area.left||box.right>area.right)rail.scrollLeft+=box.left-area.left+(box.width-area.width)/2
+ }
 }
 function date(g){return new Date(g.ended_at).toLocaleDateString('sv-SE')}
 function curve(a){
@@ -325,22 +354,53 @@ function popup(t,html,submit){
  modal.style.cssText='position:fixed;bottom:auto;top:'+top+'px;margin:0 auto;max-height:'+(parent.innerHeight*.8)+'px'
 }
 modal.onclick=e=>{if(e.target===modal)modal.close()}
+function setupPhoto(p){
+ const input=$('portraitFile'),preview=$('portraitPreview'),form=input.form,submit=form.querySelector('button.primary')
+ let pending=p.photo||'',revision=0
+ const show=()=>{preview.style.cssText=parent.Portraits.css({...p,photo:pending,avatar:+form.querySelector('input[name=face]:checked').value})}
+ show()
+ form.querySelectorAll('input[name=face]').forEach(item=>item.onclick=()=>{
+  revision++;pending='';input.value='';submit.disabled=false;$('error').textContent='';show()
+ })
+ input.onchange=async()=>{
+  const file=input.files[0]
+  if(!file)return
+  const ticket=++revision
+  submit.disabled=true;$('error').textContent=''
+  const url=URL.createObjectURL(file)
+  try{
+   if(file.size>20*1024*1024)throw Error('请选择 20 MB 以内的照片')
+   const img=new Image();img.src=url;await img.decode()
+   if(ticket!==revision||!input.isConnected)return
+   const c=document.createElement('canvas'),w=img.naturalWidth,h=img.naturalHeight,d=Math.min(w,h)
+   c.width=c.height=240
+   const ctx=c.getContext('2d')
+   ctx.fillStyle='#f8eddb';ctx.fillRect(0,0,240,240)
+   ctx.drawImage(img,(w-d)/2,(h-d)/2,d,d,0,0,240,240)
+   pending=c.toDataURL('image/jpeg',.85);show()
+  }catch(err){if(ticket===revision&&input.isConnected)$('error').textContent=file.size>20*1024*1024?err.message:'图片读取失败，请换用 JPG、PNG 或 WebP'}
+  finally{URL.revokeObjectURL(url);if(ticket===revision)submit.disabled=false}
+ }
+ return ()=>pending
+}
+
 function edit(id){
+ let photo
  const p=id?find(id):player(query,active().length%16)
- popup(id?'编辑玩家':'新增玩家',`<input maxlength="24" required id="nickname" value="${esc(p.name)}" placeholder="玩家昵称"><div class="faces">${Array.from({length:16},(_,i)=>`<label><input type="radio" name="face" value="${i}" ${p.avatar===i?'checked':''} aria-label="头像 ${i+1}">${avatar({avatar:i})}</label>`).join('')}</div><textarea id="note" placeholder="备注" maxlength="500">${esc(p.note)}</textarea>`,()=>{
+ popup(id?'编辑玩家':'新增玩家',`<input maxlength="24" required id="nickname" value="${esc(p.name)}" placeholder="玩家昵称"><div class="uploadBox"><i class="avatar" id="portraitPreview"></i><label>上传头像<input type="file" accept="image/*" id="portraitFile"></label><small>居中裁切 · 仅本机</small></div><div class="faces">${Array.from({length:16},(_,i)=>`<label><input type="radio" name="face" value="${i}" ${p.avatar===i?'checked':''} aria-label="头像 ${i+1}">${avatar({player_id:id,avatar:i})}</label>`).join('')}</div><textarea id="note" placeholder="备注" maxlength="500">${esc(p.note)}</textarea>`,()=>{
  const v=$('nickname').value.trim()
  if(v.length>24)throw Error('昵称过长');if(!v)throw Error('请输入昵称')
- if(!id&&tab===5&&db.draft.length>=10)throw Error('已满 10 人')
  if(db.players.some(q=>q!==p&&!q.merged_into&&q.name===v)&&!confirm('已有同名档案。确认这是另一位玩家？'))return false
  if(id&&v!==p.name)p.aliases=[...(p.aliases||[]),p.name]
- Object.assign(p,{name:v,avatar:+modal.querySelector(':checked').value,note:$('note').value})
- query='';if(!id){db.players.push(p);if(tab===5)db.draft.push(p.player_id);query='';archived=false}
+ Object.assign(p,{name:v,photo:photo(),avatar:+modal.querySelector(':checked').value,note:$('note').value})
+ query='';if(!id){db.players.push(p);query='';archived=false}
  })
+ photo=setupPhoto(p)
 }
 function archivePlayer(id){const p=find(id);if(!p.archived&&!confirm('归档后保留全部记录，并从待开局座位移除。确认归档？'))return;p.archived=!p.archived;db.draft=db.draft.filter(x=>x!==id);save();render()}
-function mergeDialog(id){popup('合并玩家档案',`<p>将「${name(id)}」并入下方档案。保留原始 ID、历史姓名和对局。</p><select id="target" required><option value="">选择保留的玩家</option>${choices('',id)}</select>`,()=>{
+function mergeDialog(id){popup('合并玩家档案',`<p>将「${name(id)}」并入下方档案。保留历史姓名和对局。</p><select id="target" required><option value="">选择保留的玩家</option>${choices('',id)}</select>`,()=>{
  const dest=$('target').value
- if(!confirm('确认将 '+find(id).name+' 并入 '+find(dest).name+'（'+short(dest)+'）？合并后不可直接撤销。'))return false
+ if(!confirm('确认将 '+find(id).name+' 并入 '+friendlyName(find(dest))+'？合并后不可直接撤销。'))return false
  merge(id,dest);focusID=dest
 })}
 
@@ -355,8 +415,11 @@ function rankDay(time){
  if(d.getHours()<12)d.setDate(d.getDate()-1)
  return date({ended_at:d})
 }
-let shownDay
-setInterval(()=>{if(tab===6&&!focusID&&shownDay!==rankDay(Date.now()))ranking()},15000)
+let shownDay=rankDay(Date.now())
+setInterval(()=>{
+ const day=rankDay(Date.now())
+ if(shownDay!==day){shownDay=day;render()}
+},15000)
 function ranking(){
  const today=tab===6,day=rankDay(Date.now())
  if(today)shownDay=day
@@ -404,24 +467,27 @@ function ranking(){
   }
   return {count,w,n,rate:n?w/n:null}
  }
+ const cast=roleOnly?[...new Set([...roles,...db.game_players.map(r=>r.role).filter(Boolean)])].filter(role=>active().some(p=>rows(p.player_id).filter(r=>r.valid&&r.role===role).length>=3)):[]
+ if(roleOnly&&!cast.includes(rankRole))rankRole=cast[0]||''
+ if(roleOnly&&!rankRole){view.innerHTML='<article>暂无记录 · 任一在册玩家以同一角色完成 3 局有效对局后显示专精榜</article>';return}
  let scores=active().map(p=>({p,...performance(p.player_id)})).filter(x=>today?x.n>0:kind?x.count>=3:x.n>=3)
  scores.sort((a,b)=>b.rate-a.rate||b.n-a.n)
- const buttons=(key,items,current)=>'<section class="rankMenu '+key+'"><h4>'+({order:'排行指标',side:'阵营筛选',role:'选择角色'})[key]+'</h4><div>'+items.map(([v,label])=>'<button aria-pressed="'+(v===current)+'" data-rank="'+key+'" value="'+esc(v)+'" onclick="selectRank(this)">'+esc(label)+'</button>').join('')+'</div></section>'
+ const buttons=(key,items,current)=>'<section class="rankMenu '+key+'"><h4>'+({order:'排行指标',side:'阵营筛选',role:'选择角色'})[key]+'</h4><div>'+items.map(([v,label])=>'<button aria-pressed="'+(v===current)+'" data-rank="'+key+'" value="'+esc(v)+'" onclick="selectRank(this)">'+(key==='role'?roleFace(v)+'<span>'+esc(label)+'</span>':esc(label))+'</button>').join('')+'</div></section>'
  const categories=[['rate','胜率'],...Object.entries(kinds).map(([k,v])=>[k,v[0]])]
- const cast=[...new Set([...roles,...db.game_players.map(r=>r.role).filter(Boolean),'莫德雷德','正义兰斯洛特','邪恶兰斯洛特'])]
+
  view.innerHTML=`<div>${tab===1?buttons('order',categories,order):today?'<h2>今日胜率 · '+day+'</h2>':'<h2>角色专精</h2>'}
  ${roleOnly?buttons('role',cast.map(r=>[r,r]),rankRole):''}
  ${bySide?buttons('side',[['','总胜率'],[good,'正义方胜率'],[bad,'邪恶方胜率']],rankSide):''}<small>${today?'本机时间 · 当日 12:00 至次日 12:00 前结束的对局':(kind?kind[1]+' · ':'')+'仅在册玩家 · 至少 3 局有效样本'}</small></div>
- <h3 class="rankHeading">${today?'今日胜率':roleOnly?esc(rankRole)+'胜率':kind?kind[0]:rankSide?rankSide+'方胜率':'总胜率'}<small>${scores.length} 人</small></h3><div class="ranking">${scores.map((x,i)=>`<button class="rank" onclick="openProfile('${x.p.player_id}')"><strong>${i<3?'♛ ':''}${i+1}</strong>${avatar(x.p)}<b>${name(x.p.player_id)}<small>　${short(x.p.player_id)}</small></b><div class="bar"><i style="width:${percent(x.rate)}"></i></div><span>${x.w} ${kind?kind[2]:'胜'} / ${x.n} ${kind?kind[3]:'局'}</span><em>${percent(x.rate)}</em></button>`).join('')||na}</div>`
+ <h3 class="rankHeading">${today?'今日胜率':roleOnly?esc(rankRole)+' · 胜率':kind?kind[0]:rankSide?rankSide+'方胜率':'总胜率'}<small>${scores.length} 人</small></h3><div class="ranking">${scores.map((x,i)=>`<button class="rank" onclick="openProfile('${x.p.player_id}')"><strong>${i<3?'♛ ':''}${i+1}</strong>${avatar(x.p)}<b>${name(x.p.player_id)}</b><div class="bar"><i style="width:${percent(x.rate)}"></i></div><span>${x.w} ${kind?kind[2]:'胜'} / ${x.n} ${kind?kind[3]:'局'}</span><em>${percent(x.rate)}</em></button>`).join('')||na}</div>`
 }
 function friends(){
  if(active().length<2){view.textContent=na;return}
  if(!active().some(p=>p.player_id===left))left=active()[0].player_id
  if(right===left||!active().some(p=>p.player_id===right))right=active().find(p=>p.player_id!==left).player_id
- const x=pair(left,right)
+ const x=pair(left,right),journey=joint(left,right)
  view.innerHTML=`<article class="duo"><div>${avatar(find(left))}<select onchange="left=this.value;friends()">${choices(left)}</select></div><button onclick="[left,right]=[right,left];friends()" aria-label="交换视角">⇄</button><div>${avatar(find(right))}<select onchange="right=this.value;friends()">${choices(right,left)}</select></div></article>
  <div class="metrics">${metric('共同对局',x.count+' 局')}${metric('同阵营胜率',rate(x.same))}${metric('对阵胜率',rate(x.diff))}${metric('投票一致性',x.total?percent(x.agree/x.total)+' <small>'+x.agree+'/'+x.total+'</small>':na)}</div>
- <article>共同出征　${joint(left,right).rides} 次　 ·　 对阵胜场　${x.diff.n?x.diff.w+' : '+(x.diff.n-x.diff.w):na}</article>${connections(left)}<article>以 ${name(left)} 的视角统计。对阵胜率仅计双方阵营不同的对局。投票一致性按两人均有记录的提案计算，包括共同赞成与共同反对。</article>`
+ <article>共同出征　${journey.rides} 次　 ·　 任务成功 ${journey.missions?journey.success+'/'+journey.missions:na}　 ·　 对阵胜场　${x.diff.n?x.diff.w+' : '+(x.diff.n-x.diff.w):na}</article>${connections(left)}<article>以 ${name(left)} 的视角统计。对阵胜率仅计双方阵营不同的对局。投票一致性按两人均有记录的提案计算，包括共同赞成与共同反对。</article>`
 }
 function wall(){
  const list=active().map(p=>({p,items:medals(p.player_id).sort((a,b)=>b.tier-a.tier)}))
@@ -437,65 +503,60 @@ function wall(){
   </button>`
  }).join('')||na)+'</div>'
 }
-function seating(){
- return `<article><div class="toolbar"><h3>圆桌席位　${db.draft.length} / 10</h3><button onclick="quick()">连续录入</button><button class="primary" onclick="start()" ${db.draft.length<6?'disabled':''}>前往开局</button></div>
- <small>可选 6–10 人 · 点击两个座位交换 · 右侧 × 移除</small><div class="seats">${db.draft.map((id,i)=>`<div><button aria-pressed="${i===seat}" onclick="swap(${i})">${i+1}　${name(id)}<small>　${short(id)}</small></button><button onclick="db.draft.splice(${i},1);seat=null;save();render()">×</button></div>`).join('')}</div></article>`
-}
-function addSeat(id){
- if(db.draft.length>=10)return alert('已满 10 人')
- if(!db.draft.includes(root(id))&&!find(root(id)).archived)db.draft.push(root(id))
- query='';save();render()
-}
-function swap(i){if(seat===null)seat=i;else{[db.draft[seat],db.draft[i]]=[db.draft[i],db.draft[seat]];seat=null;save()}render()}
-function quick(){
- popup('连续录入',`<p>按顺序输入昵称，逗号、顿号或换行分隔。已有档案自动入座，新名字创建档案。</p><textarea id="batch" required placeholder="青岚、星野、白榆"></textarea>`,()=>{
- const input=$('batch').value.split(/[，,、\n]+/).map(n=>n.trim()).filter(Boolean)
- if(!input.length||input.some(n=>n.length>24))throw Error('请填写 1–24 字的昵称')
- const added=[],ids=new Set(db.draft)
- for(const n of input){
-  let candidates=db.players.filter(p=>!p.merged_into&&p.name===n)
-  if(candidates.length>1||candidates[0]?.archived)throw Error(n+' 有同名或归档档案，请在名册确认 ID')
-  const p=candidates[0]||added.find(p=>p.name===n)||player(n,(db.players.length+added.length)%16)
-  if(ids.has(p.player_id))continue
-  if(!candidates.length)added.push(p)
-  ids.add(p.player_id)
- }
- if(ids.size>10)throw Error('合计超过 10 人，未写入')
- db.players.push(...added);db.draft=[...ids];query=''
- })
-}
-
-function start(){
- const ids=db.draft.map(root)
- if(ids.length<6||ids.length>10||new Set(ids).size!==ids.length)return
- parent.seatDraft(ids)
-}
 rebuild()
+tab=hasToday()?6:0
 render()
 
 function joint(a,b){
- const ids=new Set(rows(a).map(r=>r.game_id))
- let rides=0,led=0
- for(const e of db.game_events){
-  if(!ids.has(e.game_id)||e.type!=='proposal'||!e.accepted)continue
-  const team=e.team.map(root)
-  if(team.includes(a)){
-   if(team.includes(b))rides++
-   if(root(e.leader)===b)led++
+ const result={rides:0,led:0,success:0,missions:0,proposals:0,support:0,first:0,invited:0}
+ for(const row of rows(a)){
+  let together=false
+  for(const e of honorEvents.get(row.game_id)||[]){
+   if(e.type==='proposal'){
+    const team=e.team.map(root)
+    const leader=root(e.leader)
+    if(leader===a){
+     const v=Object.entries(e.votes||{}).find(([id])=>root(id)===b)?.[1]
+     if(typeof v==='boolean'){result.proposals++;if(v)result.support++}
+    }
+    together=e.accepted&&team.includes(a)&&team.includes(b)
+    if(!e.accepted)continue
+    if(leader===b&&team.includes(a))result.led++
+    if(leader===a&&team.includes(b))result.invited++
+    if(together){result.rides++;if(e.round===1)result.first++}
+   }else if(e.type==='mission'&&together){
+    if(typeof e.success==='boolean'){result.missions++;if(e.success)result.success++}
+    together=false
+   }
   }
  }
- return {rides,led}
+ return result
+}
+function comparePeer(id){
+ right=id;friends()
+ parent.scrollTo(0,frameElement.getBoundingClientRect().top+parent.scrollY+view.offsetTop-85)
 }
 function connections(id){
  const peers=active().filter(p=>p.player_id!==id).map(p=>({id:p.player_id,...pair(id,p.player_id),...joint(id,p.player_id)}))
  function best(title,fn,detail){
   const scores=peers.map(fn),max=Math.max(-1,...scores)
-  return metric(title,max<0?na:peers.filter((p,i)=>scores[i]===max).map(p=>name(p.id)+' <small>'+detail(p)+'</small>').join('、'))
+  const winners=peers.filter((p,i)=>scores[i]===max&&max>=0)
+  return '<section class="bond"><h4>'+title+'</h4>'+(winners.map(p=>'<button onclick="comparePeer(this.value)" value="'+esc(p.id)+'" aria-pressed="'+(p.id===right)+'">'+avatar(find(p.id))+'<span>'+name(p.id)+'</span><b>'+detail(p)+'</b></button>').join('')||'<small>'+na+'</small>')+'</section>'
  }
- return '<h3>'+name(id)+' 的圆桌关系</h3><div class="metrics">'+
- best('最佳搭档 · 同阵营胜场',p=>p.same.w||-1,p=>p.same.w+' / '+p.same.n)+
- best('同阵营胜率最高 · 至少 3 局',p=>p.same.n>=3?p.same.rate:-1,p=>rate(p.same))+
- best('投票分歧最大 · 至少 3 次',p=>p.total>=3?1-p.agree/p.total:-1,p=>(p.total-p.agree)+' / '+p.total)+
+ const fraction=(n,d)=>percent(n/d)+' <small>'+n+'/'+d+'</small>'
+ return '<h3>'+name(id)+' 的圆桌关系</h3><small>点头像对比两人 · 比率至少 3 个有效样本 · 同分并列</small><div class="bonds">'+
+ best('最佳搭档 · 同阵营胜场',p=>p.same.w||-1,p=>p.same.w+' 胜 / '+p.same.n+' 局')+
+ best('同阵营胜率最高',p=>p.same.n>=3?p.same.rate:-1,p=>rate(p.same))+
+ best('对阵克星 · 对方胜率',p=>p.diff.n>=3&&p.diff.w<p.diff.n/2?1-p.diff.rate:-1,p=>fraction(p.diff.n-p.diff.w,p.diff.n))+
+ best('交手最多 · 我的胜负',p=>p.diff.n||-1,p=>p.diff.w+' 胜 '+(p.diff.n-p.diff.w)+' 负')+
+ best('投票最一致',p=>p.total>=3?p.agree/p.total:-1,p=>fraction(p.agree,p.total))+
+ best('投票分歧最大',p=>p.total>=3?1-p.agree/p.total:-1,p=>fraction(p.total-p.agree,p.total))+
+ best('最支持我的提案',p=>p.proposals>=3?p.support/p.proposals:-1,p=>fraction(p.support,p.proposals))+
+ best('最常反对我的提案',p=>p.proposals>=3?1-p.support/p.proposals:-1,p=>fraction(p.proposals-p.support,p.proposals))+
  best('最常带我出征',p=>p.led||-1,p=>p.led+' 次')+
- best('共同出征最多',p=>p.rides||-1,p=>p.rides+' 次')+'</div>'
+ best('我最常带谁出征',p=>p.invited||-1,p=>p.invited+' 次')+
+ best('共同出征最多',p=>p.rides||-1,p=>p.rides+' 次')+
+ best('共同出征成功率最高',p=>p.missions>=3?p.success/p.missions:-1,p=>fraction(p.success,p.missions))+
+ best('首轮同车最多',p=>p.first||-1,p=>p.first+' 次')+'</div>'
 }
+

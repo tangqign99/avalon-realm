@@ -15,10 +15,10 @@ function replay(g){
  <div class="stack"><article><div class="row"><h3>战役时间轴</h3><b id="index"></b></div><div id="now" aria-live="polite"></div>
  <input aria-label="回放进度" type="range" min="0" max="${events.length-1}" id="seek" oninput="jump(+this.value)">
  <div class="row"><button id="prev" onclick="jump(pos-1)">‹ 上一步</button><button id="play" onclick="play()">▶ 播放</button><button id="next" onclick="jump(pos+1)">下一步 ›</button></div></article>
- <article><div class="row"><h3>投票热力矩阵</h3><small>✓ 赞成　× 反对</small></div><div id="matrix"></div><div id="proposalDetail"></div></article></div></div>
+ <article><div class="row"><h3>投票热力矩阵</h3><small>✓ 赞成　× 反对　◆ 入队　♛ 队长　败 提交失败牌</small></div><div id="matrix"></div><div id="proposalDetail"></div></article></div></div>
  <article><div class="row"><h3>战役分析</h3><small>全局统计</small></div><div id="metrics"></div><p id="turning"></p><div id="public"></div></article>
 `
- $('matrix').innerHTML='<div class="heat" style="--n:'+g.logs.length+'"><small>座位</small>'+g.logs.map((a,i)=>'<button onclick="voteAt('+i+')">'+a.r+'·'+g.logs.slice(0,i+1).filter(b=>b.r===a.r).length+'</button>').join('')+seats.map(s=>'<button class="player" onclick="choose('+s+')">'+s+' '+names[s-1]+'</button>'+g.logs.map((a,i)=>'<button onclick="voteAt('+i+')" title="'+names[s-1]+' · '+title(a.r)+'" class="cell '+(!a.no?'':a.no.includes(s)?'no':'yes')+'">'+(!a.no?'—':a.no.includes(s)?'×':'✓')+'</button>').join('')).join('')+'</div>'
+ $('matrix').innerHTML=voteMatrix(g)
  $('matrix').firstElementChild.insertAdjacentHTML('beforeend',actionRows(g))
  const known=g.logs.filter(a=>a.no),agree=known.filter(a=>!a.no.length||a.no.length===seats.length).length
  $('metrics').innerHTML=[['组队通过率',pct(g.done.length,g.logs.length)],['全票一致率',pct(agree,known.length)],['提案否决',g.logs.length-g.done.length+' 次'],['失败牌',g.done.reduce((n,a)=>n+a.f,0)+' 张']].map(([k,v])=>'<div>'+k+'<strong>'+v+'</strong></div>').join('')
@@ -35,6 +35,20 @@ function portrait(s){
  const slot=classicSlot(id),sheet=slot>=0?'classic-clean':id===8?'percival':'atlas',x=slot>=0?slot%2:id===8?0:id%4,y=slot>=0?Math.floor(slot/2):id===8?0:Math.floor(id/4),n=sheet==='atlas'?4:sheet==='percival'?1:2
  return 'background-image:linear-gradient(transparent 55%,#050a14 98%),url(War-Archives/'+sheet+'.jpg);background-size:100% 100%,'+n*100+'% '+n*100+'%;background-position:center,'+100*x/(n-1||1)+'% '+100*y/(n-1||1)+'%'}
 function pct(a,b){return b?Math.round(a/b*100)+'%':missing}
+function voteMatrix(g){
+ const headers=g.logs.map((a,i)=>{
+  const num=g.logs.slice(0,i+1).filter(b=>b.r===a.r).length
+  return '<button class="voteHead '+(a.f!==null?'departed':'')+'" onclick="voteAt('+i+')"><b>'+a.r+'·'+num+'</b><small>'+(a.f!==null?'发车':'否决')+'</small></button>'
+ }).join('')
+ const players=seats.map(s=>'<button class="player" onclick="choose('+s+')">'+s+' '+names[s-1]+'</button>'+g.logs.map((a,i)=>{
+  const on=a.team.includes(s),fail=a.by?.includes(s),no=a.no?.includes(s),vote=!a.no?'—':no?'×':'✓'
+  const label=names[s-1]+' · '+title(a.r)+(a.l===s?' 队长':'')+(on?' 入队':'')+(!a.no?' 票型缺失':no?' 反对':' 赞成')+(fail?' 提交失败牌':'')
+  return '<button onclick="voteAt('+i+')" aria-label="'+label+'" title="'+label+'" class="cell '+(!a.no?'':no?'no':'yes')+(on?' inTeam':'')+(a.f!==null?' departed':'')+'">'+(a.l===s?'<i>♛</i>':'')+'<b>'+vote+'</b>'+(on?'<em>◆</em>':'')+(fail?'<u>败</u>':'')+'</button>'
+ }).join('')).join('')
+ const result='<span class="player">任务结果</span>'+g.logs.map(a=>'<div class="missionMark '+(a.f===null?'':a.ok?'yes':'no')+'">'+(a.f===null?'—':(a.ok?'成功':'失败')+'<small>'+a.f+' 败票</small>'+(a.f>(a.by?.length||0)?'<small>缺提交人</small>':''))+'</div>').join('')
+ return '<div class="heat voteGrid" style="--n:'+g.logs.length+'"><small class="player">轮·提案</small>'+headers+players+result+'</div>'
+}
+
 function failNames(a){return !a.f?'无失败牌':a.by?.length?a.by.map(s=>s+'号 '+names[s-1]).join('、')+(a.by.length<a.f?' · 其余暂无记录':''):missing}
 function choose(s){if(events.length){selected=s;draw()}}
 function voteAt(i){jump(events.findIndex(e=>e.i===i&&e.phase==='表决'))}
@@ -70,12 +84,12 @@ function draw(){
  $('proposalDetail').innerHTML=proposalDetail(g,a,i,phase)
  const cells=[...document.querySelector('.heat').children],cols=g.logs.length+1
  cells.forEach((b,k)=>{b.classList.toggle('focus',k%cols===i+1);b.classList.toggle('muted',b.classList.contains('cell')&&(k%cols>i+1||k%cols===i+1&&['组队','声明','言行'].includes(phase)));b.classList.toggle('chosen',k===s*cols)})
- const el=cells[i+1],box=$('matrix');if(el.offsetLeft+el.offsetWidth>box.scrollLeft+box.clientWidth||el.offsetLeft<box.scrollLeft+62)box.scrollLeft=el.offsetLeft-70
+ const el=cells[i+1],box=$('matrix');if(el.offsetLeft+el.offsetWidth>box.scrollLeft+box.clientWidth)box.scrollLeft=el.offsetLeft+el.offsetWidth-box.clientWidth;else if(el.offsetLeft<box.scrollLeft+79)box.scrollLeft=el.offsetLeft-79
 }
 
 const classicSlot=id=>[4,5,7,9].indexOf(id)
 const sheets=new Map()
-function faceIndex(name,s){return ({'爪牙':12,'混子':13,'正义兰斯洛特':10,'邪恶兰斯洛特':11,'莫德雷德':9,'莫甘娜':4,'奥伯伦':5,'刺客':7,'派西维尔':8,'梅林':6})[name]??(name==='忠臣'?game.roles.slice(0,s-1).filter(role=>role==='忠臣').length%4:14)}
+function faceIndex(name,s){return name==='忠臣'?parent.matchPortrait(game.roles,s):parent.portraitIndex(name)}
 async function paintSeat(canvas,s,name){
  const id=faceIndex(name,s)
  const file=classicSlot(id)>=0?'classic-clean':id===8?'percival':'atlas'

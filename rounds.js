@@ -14,7 +14,7 @@ function advanceBoundary(){
  if(t?.cards&&g.stage==='lady'){g.stage='draw';refresh();return}
  g.stage=t?.next||'team'
  if(g.stage==='kill')g.killStart=Date.now()
- delete g.afterRound;delete g.pendingCard;delete g.lakeChoice
+ largeDrawFor=null;delete g.afterRound;delete g.pendingCard;delete g.lakeChoice
  refresh()
 }
 function lakeSeats(){return seats().filter(i=>i!==g.lady&&!g.checks.some(c=>c.from===i))}
@@ -33,7 +33,7 @@ function remainingCards(){
 }
 function cardsMoving(){return document.querySelector('.deal.shuffling .dealSlot:last-child')?.getAnimations?.().some(a=>a.playState==='running')}
 function spreadCards(){
- if(g.stage!=='draw'||(g.pendingCard&&(!g.pendingCard.pile||cardsMoving())))return
+ if(g.stage!=='draw'||g.pendingCard?.value!==undefined||(g.pendingCard&&(!g.pendingCard.pile||cardsMoving())))return
  const a=remainingCards()
  for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
  g.pendingCard={pile:a};save();render()
@@ -44,7 +44,7 @@ function flipCard(i,manualValue){
  if(p?.pile){
  if(cardsMoving())return
  if(!Number.isInteger(i)||i<0||i>=p.pile.length)return
- g.pendingCard={index:i,value:p.pile[i]}
+ g.pendingCard={pile:p.pile,index:i,value:p.pile[i]}
  }else{
  if(!remainingCards().includes(manualValue))return
  g.pendingCard={index:0,value:manualValue,manual:true}
@@ -56,16 +56,46 @@ function confirmCard(){
  if(g.stage!=='draw'||typeof p?.value!=='boolean'||!remainingCards().includes(p.value))return
  checkpoint();g.deck[g.afterRound.r-1]=p.value;advanceBoundary()
 }
+let largeDrawFor=null
+function enlargeDraw(button){
+ const panel=button.closest('.drawPanel')
+ if(panel.parentElement.matches('dialog')){panel.parentElement.close();return}
+ const d=document.createElement('dialog')
+ d.className='drawViewer'
+ d.setAttribute('aria-label','兰斯洛特抽牌')
+ largeDrawFor=g.afterRound
+ panel.before(d)
+ d.append(panel)
+ button.textContent='缩小'
+ d.onclose=()=>{
+  if(!d.isConnected)return
+  largeDrawFor=null
+  button.textContent='全屏放大'
+  d.replaceWith(panel)
+  button.focus({preventScroll:true})
+ }
+ d.onclick=e=>{if(e.target===d)d.close()}
+ d.showModal()
+}
 function drawUI(){
+ if(largeDrawFor&&largeDrawFor===g.afterRound)queueMicrotask(()=>{
+  const button=document.querySelector('.drawPanel .expandDraw')
+  if(button&&!button.closest('dialog'))enlargeDraw(button)
+ })
  const p=g.pendingCard,remaining=remainingCards(),n=remaining.length
- const head='<div class="rite"><small>'+roundTitle(g.afterRound.r)+' · 任务结束</small><h2>'+emblem('shift')+' 兰斯洛特</h2>'
+ const head='<div class="rite drawPanel"><small>'+roundTitle(g.afterRound.r)+' · 任务结束</small><h2>'+emblem('shift')+' 兰斯洛特 <button type="button" class="expandDraw" onclick="enlargeDraw(this)">全屏放大</button></h2>'
  if(!p)return head+'<div class="cardArt back"></div><p>剩余 '+n+' 张　·　空白 '+remaining.filter(v=>!v).length+'　互换 '+remaining.filter(Boolean).length+'</p>'+cta('洗牌并抽卡','spreadCards()')+'<h3>手动录入实体牌</h3><div class="pills">'+[false,true].map(v=>'<button '+(remaining.includes(v)?'':'disabled')+' onclick="flipCard(0,'+v+')"><span class="cardArt '+(v?'swap':'empty')+'"></span>'+(v?'阵营互换':'空白')+'</button>').join('')+'</div></div>'
  const open=typeof p.value==='boolean'
- const cards=Array.from({length:p.manual?1:n},(_,i)=>{
- const chosen=open&&i===p.index
- return '<button aria-label="第'+(i+1)+'张" class="dealSlot '+(chosen?'turned':'')+'" style="--i:'+i+';--offset:'+(((p.manual?0:n-1)/2-i)*102)+'%" '+(open?'disabled':'')+' onclick="flipCard('+i+')"><span class="cardArt back"></span>'+(chosen?'<span class="cardArt front '+(p.value?'swap':'empty')+'"></span>':'')+'</button>'
+ // Manual results and older saved reveals have no recorded pile.
+ const full=Array.isArray(p.pile)
+ const count=full?p.pile.length:1
+ const cards=Array.from({length:count},(_,i)=>{
+ const chosen=open&&(!full||i===p.index)
+ const value=full?p.pile[i]:p.value
+ const title='第'+(i+1)+'张'+(open?(chosen?' · 已选':'')+(value?' · 阵营互换':' · 空白'):'')
+ return '<button aria-label="'+title+'" class="dealSlot '+(chosen?'turned':open?'revealed':'')+'" style="--i:'+i+';--offset:'+(((count-1)/2-i)*102)+'%" '+(open?'disabled':'')+' onclick="flipCard('+i+')"><span class="cardArt back"></span>'+(open?'<span class="cardArt front '+(value?'swap':'empty')+'"></span>':'')+'</button>'
  }).join('')
- return head+'<div class="deal '+(open?'opened':'shuffling')+'">'+cards+'</div>'+(open?'<h3>'+(p.value?'阵营互换':'空白 · 阵营不变')+'</h3>'+cta('确认结果','confirmCard()')+(p.manual?btn('重新录入','delete g.pendingCard;save();render()'):''):'<div class="dealActions"><button onclick="spreadCards()">'+icon('shuffle')+' 再洗一次</button></div>')+'</div>'
+ return head+'<div class="deal '+(full?'spread ':'')+(open?'opened':'shuffling')+'">'+cards+'</div>'+(open?'<h3>'+(full?'第 '+(p.index+1)+' 张 · ':'')+(p.value?'阵营互换':'空白 · 阵营不变')+'</h3>'+cta('确认结果','confirmCard()')+(p.manual?btn('重新录入','delete g.pendingCard;save();render()'):''):'<div class="dealActions"><button onclick="spreadCards()">'+icon('shuffle')+' 再洗一次</button></div>')+'</div>'
 }
 function assassinUI(){
  const i=g.victim

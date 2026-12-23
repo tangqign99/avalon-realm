@@ -60,12 +60,6 @@ body[data-theme=midnight] #ui .board .seat span{color:#ffe7bb;background:#1a2939
 #ui .direction button[aria-pressed=true]{background:#954314;color:#fff3d8;border-color:#f6c575}
 #ui .councilSide{--accent:#a34a12;--tint:#b9741c12;--edge:#a6733940;gap:12px}
 body[data-theme=midnight] #ui .councilSide{--accent:#ffcd83;--tint:#f4c26a12;--edge:#cfa96840}
-#ui .councilSide .tableStatus{display:grid;grid-template-columns:1fr 1.2fr 1fr;padding:15px 0}
-.tableStatus>div{display:grid;justify-items:center;gap:2px}
-.tableStatus>div+div{border-left:1px solid var(--edge)}
-#ui .tableStatus .ico{width:21px;height:21px;color:var(--accent)}
-#ui .tableStatus b,#ui .tableStatus #elapsed{font:600 21px/1.45 system-ui;color:inherit;font-variant-numeric:tabular-nums}
-#ui .tableStatus small{font-size:12px;color:inherit;letter-spacing:.08em}
 #ui .councilSide :is(.journal,.tableTools){padding:4px 16px}
 #ui .councilSide :is(.journal,.tableTools)>details{background:transparent;border:none;margin:0;padding:0}
 #ui .councilSide .tableTools>details+details{border-top:1px solid var(--edge)}
@@ -349,8 +343,6 @@ body[data-theme=midnight] #ui .board.choosing{--spark:#ffe5a2}
 #ui .councilSide .tableTools>details[open]{grid-column:1/-1;background:#b781301c;padding:0 8px 8px;border-color:var(--accent)}
 }
 #ui .playColumn{display:grid;gap:12px;min-width:0;grid-template-columns:minmax(0,1fr)}
-#ui .playColumn>.tableStatus{display:grid;grid-template-columns:1fr 1.15fr 1fr;padding:12px 0;margin:0;border-radius:12px;--edge:#b7834844;--accent:#b87527}
-body[data-theme=paper] #ui .playColumn>.tableStatus{border-color:#99683273;background:linear-gradient(115deg,#fff9e9b8,#fff4dd91);backdrop-filter:blur(6px)}
 #ui .controls{container-type:inline-size}
 @container (min-width:455px){
  #ui .controls .castSeats{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -358,10 +350,6 @@ body[data-theme=paper] #ui .playColumn>.tableStatus{border-color:#99683273;backg
  #ui .controls .castSeats .castImage{width:clamp(36px,8cqw,46px)}
  #ui .controls .castSeats .seatFace{width:36px;height:36px}
 }
-#ui .tableStatus>div{grid-template-columns:auto auto;justify-content:center;align-items:center;column-gap:6px}
-#ui .tableStatus small{grid-column:1/-1}
-#ui .tableStatus b,#ui .tableStatus #elapsed{font-size:clamp(15px,2vw,20px)}
-#ui .tableStatus .ico{width:16px;height:16px}
 #ui .councilSide .tableTools>details>summary{font:600 14px/1.4 "PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;letter-spacing:.04em;gap:8px;padding:9px}
 #ui .councilSide .tableTools>details>summary .ico{background:#b8803220;padding:5px;box-sizing:border-box;width:29px;height:29px;border-radius:50%;flex:none}
 #ui .councilSide .tableTools>details>summary:after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin-right:5px}
@@ -404,3 +392,28 @@ body[data-theme=paper] #ui .playColumn>.tableStatus{border-color:#99683273;backg
 
 #ui .lady .rite :is(.lakeHolder,.pills button){display:flex;align-items:center;justify-content:center;gap:9px}
 #ui .lady .rite .seatFace{width:34px;height:34px;flex:none}
+
+
+
+
+#ui .scoreBand .scoreTitle{position:absolute;right:min(14%,180px);bottom:17px;display:flex;align-items:center;gap:7px;white-space:nowrap;color:#713e17;font:600 13px/1.2 "Songti SC",STSong,SimSun,serif;letter-spacing:.09em;text-shadow:0 1px 2px #fff0c8}
+#ui .scoreTitle svg{width:21px;height:25px;margin-top:-3px;filter:drop-shadow(0 1px 0 #ffefbd)}
+#ui .scoreTitle span{display:flex;align-items:center;gap:7px}
+#ui .scoreTitle span:after{content:"";width:5px;height:5px;transform:rotate(45deg);background:#aa6925;box-shadow:0 0 0 1px #ffe8ae}
+#ui .scoreBand .scoreTitle #elapsed{font:700 20px/1 Georgia,"Times New Roman",serif;font-variant-numeric:tabular-nums;letter-spacing:.025em;color:#542e13}
+#ui .scoreTitle:after{content:"";position:absolute;bottom:-3px;left:15%;right:0;height:1px;background:linear-gradient(90deg,transparent,#a76924 30%,#c3944c,transparent)}
+@container (max-width:1130px){
+ #ui .scoreBand .scoreTitle{bottom:7px;right:18%;font-size:12px;gap:5px}
+ #ui .scoreTitle svg{width:16px;height:19px}
+ #ui .scoreBand .scoreTitle #elapsed{font-size:16px}
+ #ui .scoreBand .track{margin-bottom:25px}
+}
+@media(min-width:761px){
+ #ui .scoreBand .scoreTitle{right:calc((100% - 20px) * 1.17 / 4.34);transform:translateX(50%)}
+}
+@media(min-width:761px) and (max-width:980px),(min-width:761px) and (orientation:portrait) and (max-width:1100px){
+ #ui .scoreBand .scoreTitle{right:calc((100% - 12px) * 1.17 / 4.34)}
+}
+@container (min-width:1131px){
+ #ui .scoreBand .track{max-width:30cqw}
+}

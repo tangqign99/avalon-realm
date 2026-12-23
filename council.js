@@ -32,7 +32,7 @@ function reviseShift(r){
 const phases={award:'授予王者之剑',reaward:'重新授剑',draw:'兰斯洛特抽牌',team:'选择队员',revise:'队长调整名单',prepare:'准备发言',speech:'圆桌发言',adjust:'确认队伍',vote:'记录票型',quest:'执行任务',kill:'刺杀梅林',lady:'湖中女神',done:'身份揭晓'}
 function scoreBand(){
  const done=completed(),n=score()
- return '<div class="scoreBand '+(n>done.length-n?'aheadGood':n<done.length-n?'aheadEvil':'')+'"><div class="valley" aria-hidden="true"></div><div class="scoreTitle">'+roundTitle(g.afterRound?.r||g.r)+'　·　'+phases[g.stage]+'</div><div class="duel"><span><i class="crestRail">'+scoreCrest(true)+'</i>正义 <b>'+n+'</b></span><i class="royalBlade" aria-hidden="true"></i><span><b>'+(done.length-n)+'</b> 邪恶<i class="crestRail">'+scoreCrest(false)+'</i></span></div>'+track(g)+'</div>'
+ return '<div class="scoreBand '+(n>done.length-n?'aheadGood':n<done.length-n?'aheadEvil':'')+'"><div class="valley" aria-hidden="true"></div><div class="scoreTitle"><svg viewBox="0 0 32 38" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="16" cy="4" r="3"/><path d="M12 8h8M5 12l-2 3m24-3 2 3" stroke-width="2.5"/><circle cx="16" cy="23" r="14" fill="#ce9948"/><circle cx="16" cy="23" r="11.8" fill="#fff0ca"/><circle cx="16" cy="23" r="9.5" stroke-dasharray="1 3.974"/><path d="M11 19l5 4 5-7" stroke-width="1.9" stroke-linecap="round"/><circle cx="16" cy="23" r="1.2" fill="#a15520"/></svg><span>对局时长</span><b id="elapsed">'+clockText(Math.floor(((g.end||Date.now())-g.date)/1000))+'</b></div><div class="duel"><span><i class="crestRail">'+scoreCrest(true)+'</i>正义 <b>'+n+'</b></span><i class="royalBlade" aria-hidden="true"></i><span><b>'+(done.length-n)+'</b> 邪恶<i class="crestRail">'+scoreCrest(false)+'</i></span></div>'+track(g)+'</div>'
 }
 function proposed(){
  const vote=g.stage==='vote',revise=g.stage==='revise',full=g.team.length===size()
@@ -125,14 +125,14 @@ function roundLog(){
 function council(tools,png){
  const active=['team','revise','vote'].includes(g.stage),decl=g.stage==='speech'||(!g.timing&&g.stage==='vote')?declarations():''
  const timer=g.stage==='team'?'<button class="teamClock" onclick="changeTimer()">'+icon('dialTime')+'<span>'+(['不计时','全体发言','轮流发言'][g.timing||0])+'</span>'+(g.timing?'<b>'+clockText(g.seconds)+'</b>':'')+'<i>⌄</i></button>':''
- const submitted=g.logs.filter(a=>a.f!==null).length
+
  const toolsUI=g.stage==='kill'?privatePanel():moreTools()+Portraits.settings()
  const pending=['award','reaward','team','speech','prepare','revise','adjust','vote','quest'].includes(g.stage)
  const current=pending?'<div class="running"><header>'+icon('crown')+g.l+' 号　'+roundTitle(g.r)+' · 提案 '+(1+g.logs.filter(a=>a.r===g.r).length)+'<small>'+({award:'授剑中',reaward:'重新授剑',vote:'投票中',quest:'出征中',speech:'发言中',revise:'调整中',adjust:'调整中'}[g.stage]||'组队中')+'</small></header><div class="pendingSeats">'+seats().map(i=>'<div class="'+(g.team.includes(i)?'aboard':'')+'">'+seatFace(i)+'<span>'+esc(g.names[i-1])+'</span>'+(g.stage==='vote'?(g.no.includes(i)?'<em class=reject>×</em>':'<em>✓</em>'):'')+'</div>').join('')+'</div></div>':''
- const status='<article class="tableStatus"><div>'+icon('group')+'<b>'+g.names.length+' 人</b><small>玩家</small></div><div>'+icon('dialTime')+'<b id="elapsed">'+clockText(Math.floor(((g.end||Date.now())-g.date)/1000))+'</b><small>对局时长</small></div><div>'+icon('banner')+'<b>'+(g.logs.length?submitted+' / '+g.logs.length:'—')+'</b><small>通过 / 提案</small></div></article>'
+
  const journal='<article class="journal"><div class="journalCaption">'+icon('bookOpen')+'提案记录 <small>'+g.logs.length+' 次</small></div>'+current+(g.logs.length?roundLog():'')+'</article>'
  return scoreBand()+((manual(g)&&!g.roundEnd)?'<div class="quickShift">'+lanceUI()+'</div>':'')+
- '<div class="playColumn">'+status+'<article class="controls '+(g.stage==='award'?'bladeStep':g.stage)+'">'+timer+decl+(active?proposed():['award','reaward'].includes(g.stage)?bladeTable():turn())+(g.stage==='speech'?'':speechBar())+'<footer>'+tools+'</footer></article></div>'+
+ '<div class="playColumn"><article class="controls '+(g.stage==='award'?'bladeStep':g.stage)+'">'+timer+decl+(active?proposed():['award','reaward'].includes(g.stage)?bladeTable():turn())+(g.stage==='speech'?'':speechBar())+'<footer>'+tools+'</footer></article></div>'+
  '<div class="councilSide">'+journal+(g.stage==='kill'?'':'<div class="powers">'+lanceUI()+checks(g)+'</div>')+
  (toolsUI?'<article class="tableTools">'+toolsUI+'</article>':'')+png+'</div>'
 

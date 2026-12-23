@@ -1,4 +1,4 @@
-const VERSION='1.1.2',SYNC_ORIGIN='',canBrowser=typeof navigator!=='undefined'
+const VERSION='1.1.3',SYNC_ORIGIN='',canBrowser=typeof navigator!=='undefined'
 const hostedPages=()=>location.hostname?.endsWith('.github.io')
 const canSync=()=>canBrowser&&/^https?:$/.test(location.protocol)&&(!hostedPages()||SYNC_ORIGIN||typeof cloudEnabled!=='undefined'&&cloudEnabled)
 const apiURL=p=>SYNC_ORIGIN+p
@@ -44,7 +44,7 @@ async function releasePanel(){
  d.classList.add('vaultUI')
  d.innerHTML=`<div class="vaultHead"><h2>备份与设置</h2><button id="closeSettings" aria-label="关闭设置">×</button></div>
  <div class="vaultTabs"><button aria-pressed="true">常用设置</button><button aria-pressed="false">备份与恢复</button></div>
- <div id="generalPane">${Portraits.settings()}<details class="versionNews"><summary>版本更新公告 <b>V1.1.2</b></summary><ul><li>提案逐张显示任务牌与用剑标志，湖中女神和刺杀支持头像选人，优化身份录入、综合排行和本日战报。</li></ul><h4>V1.1.1</h4><ul><li>滑动组队与改票、高清抽牌和任务翻牌、倒计时提醒、操作音效与撤销反馈。</li></ul><h4>V1.1.0</h4><ul><li>圆桌头像与选人反馈、每次提案选择发言方向、全屏抽牌与亮牌、梅林分阶段推理、复盘战报优化。</li></ul><h4>V1.0.24</h4><ul><li><strong>圆桌言行</strong>　发言和投票时点座号记录跳派西、推车、不同车和要求女神验人。跳派西可同时推车，合为一条。</li><li><strong>战争档案</strong>　点投票矩阵中的提案可查看对应言行，拖动时间轴可逐条回放。忠臣画像按出场顺序分配。</li><li><strong>玩家情报</strong>　六维评分结合个人与同桌表现，点开指标可查看样本和逐局依据。</li><li><strong>荣誉墙</strong>　按玩家列出 14 项荣誉，达成 3、6、10 次依次解锁铜、银、金级。</li></ul><small>历史对局保留，未录入的言行不会自动补写。</small></details><div id="pwa"></div>
+ <div id="generalPane">${Portraits.settings()}<details class="versionNews"><summary>版本更新公告 <b>V1.1.3</b></summary><ul><li>移除独立统计栏，对局时长以怀表样式显示在战况横幅右下方，与圆桌居中对齐。</li></ul><h4>V1.1.2</h4><ul><li>提案逐张显示任务牌与用剑标志，湖中女神和刺杀支持头像选人，优化身份录入、综合排行和本日战报。</li></ul><h4>V1.1.1</h4><ul><li>滑动组队与改票、高清抽牌和任务翻牌、倒计时提醒、操作音效与撤销反馈。</li></ul><h4>V1.1.0</h4><ul><li>圆桌头像与选人反馈、每次提案选择发言方向、全屏抽牌与亮牌、梅林分阶段推理、复盘战报优化。</li></ul><h4>V1.0.24</h4><ul><li><strong>圆桌言行</strong>　发言和投票时点座号记录跳派西、推车、不同车和要求女神验人。跳派西可同时推车，合为一条。</li><li><strong>战争档案</strong>　点投票矩阵中的提案可查看对应言行，拖动时间轴可逐条回放。忠臣画像按出场顺序分配。</li><li><strong>玩家情报</strong>　六维评分结合个人与同桌表现，点开指标可查看样本和逐局依据。</li><li><strong>荣誉墙</strong>　按玩家列出 14 项荣誉，达成 3、6、10 次依次解锁铜、银、金级。</li></ul><small>历史对局保留，未录入的言行不会自动补写。</small></details><div id="pwa"></div>
  <label class="wakeRow">对局屏幕常亮<input type="checkbox" id="light" ${store.awake==='off'?'':'checked'} ${navigator.wakeLock?'':'disabled'}></label>
  ${navigator.wakeLock?'':'<small>当前环境不支持屏幕常亮</small>'}</div>
  <div id="backupPane" hidden><strong>本机档案 · ${db.history.length} 局</strong>

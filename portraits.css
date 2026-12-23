@@ -89,8 +89,8 @@ body[data-theme=midnight] #ui .councilSide{--accent:#ffcd83;--tint:#f4c26a12;--e
 #ui .controls .teamClock b{font:600 18px system-ui;border-left:1px solid #b58f5c80;padding-left:10px;font-variant-numeric:tabular-nums}
 #ui .teamClock i{font:18px/1 system-ui;transform:translateY(-3px)}
 body[data-theme=midnight] #ui .controls .teamClock{background:#132941;color:#ffe2ae;border-color:#c6a67699;box-shadow:inset 0 1px #f9ce8b33}
-#ui .seatFace{display:inline-block;position:relative;width:32px;height:32px;flex:none;border-radius:50%;box-shadow:0 0 0 1px #b58148;vertical-align:middle;margin:2px 4px 3px}
-#ui .seatFace b{position:absolute;right:-4px;bottom:-3px;display:grid;place-items:center;font:600 11px/1 system-ui;min-width:16px;height:16px;width:auto;color:#fff;background:#382619;border:1px solid #f2d3a3;border-radius:30px}
+#ui .seatFace,.captainPicker .seatFace{display:inline-block;position:relative;width:32px;height:32px;flex:none;border-radius:50%;box-shadow:0 0 0 1px #b58148;vertical-align:middle;margin:2px 4px 3px}
+#ui .seatFace b,body .captainPicker .seatFace b{position:absolute;right:-4px;bottom:-3px;display:grid;place-items:center;font:600 11px/1 system-ui;min-width:16px;height:16px;width:auto;color:#fff;background:#382619;border:1px solid #f2d3a3;border-radius:30px}
 #ui .pendingSeats .aboard .seatFace{box-shadow:0 0 0 3px #c85b0e}
 #ui .pendingSeats .aboard .seatFace b{background:#ac430b}
 #ui .pendingSeats{display:grid;grid-template-columns:repeat(auto-fit,minmax(39px,1fr));gap:8px 1px}
@@ -336,12 +336,7 @@ body[data-theme=midnight] #ui .board.choosing{--spark:#ffe5a2}
 #ui .failSeats button[aria-pressed=true]{background:#902d23;color:#fff6df;border-color:#f4c47c}
 #ui .failSeats button[aria-pressed=true] span:before{content:'× '}
 @media(max-width:490px){#ui .castSeats button{padding:4px;gap:3px;font-size:13px}#ui .castSeats .castImage{width:32px}#ui .castSeats .seatFace{width:27px;height:27px}#ui .failSeats button{min-width:0;flex:1;padding:4px}}
-@media(orientation:landscape) and (min-width:760px){
-#ui .councilSide .tableTools{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px}
-#ui .councilSide .tableTools>details{background:#b28a4210;border:1px solid var(--edge);border-radius:10px;min-width:0}
-#ui .councilSide .tableTools>details>summary{padding:10px;gap:6px;font-size:14px}
-#ui .councilSide .tableTools>details[open]{grid-column:1/-1;background:#b781301c;padding:0 8px 8px;border-color:var(--accent)}
-}
+
 #ui .playColumn{display:grid;gap:12px;min-width:0;grid-template-columns:minmax(0,1fr)}
 #ui .controls{container-type:inline-size}
 @container (min-width:455px){
@@ -417,3 +412,37 @@ body[data-theme=midnight] #ui .board.choosing{--spark:#ffe5a2}
 @container (min-width:1131px){
  #ui .scoreBand .track{max-width:30cqw}
 }
+
+/* Keep the four disclosure controls anchored above their full-width content. */
+#ui .councilSide .tableTools{position:relative;display:block;padding:64px 8px 8px;overflow-anchor:none}
+#ui .councilSide .tableTools:has(>details:nth-child(3)){padding-top:118px}
+#ui .councilSide .tableTools>details{position:static;margin:0;padding:0;border:0;background:transparent}
+#ui .councilSide .tableTools>details>summary{position:absolute;box-sizing:border-box;left:8px;top:8px;width:calc(50% - 11px);height:48px;border:1px solid var(--edge);border-radius:10px;background:#b28a4210;cursor:pointer;transition:background .16s,box-shadow .16s}
+#ui .councilSide .tableTools>details:only-child>summary{width:calc(100% - 16px)}
+#ui .councilSide .tableTools>details:nth-child(even)>summary{left:calc(50% + 3px)}
+#ui .councilSide .tableTools>details:nth-child(n+3)>summary{top:62px}
+#ui .councilSide .tableTools>details[open]>summary{color:var(--accent);border-color:var(--accent);background:linear-gradient(#fff4,#be87351f);box-shadow:inset 0 1px #fff9,0 3px 0 #a77536,0 5px 9px #45230738}
+#ui .councilSide .tableTools>details[open]{padding:8px;border:1px solid var(--edge);border-radius:10px;background:#b7813010}
+@media(max-width:490px){
+ #ui .councilSide .tableTools>details>summary{gap:4px;font-size:13px;padding:4px}
+ #ui .councilSide .tableTools>details>summary .ico{width:22px;height:22px;padding:3px}
+ #ui .councilSide .tableTools>details>summary small{padding:1px 3px;font-size:10px}
+}
+
+#ui .gameTools button:first-child,#ui .night .captainActions button.captainChoice,body dialog.captainPicker button:not([aria-pressed=true]),body[data-theme=paper] dialog.captainPicker{background:linear-gradient(#fffdf6,#f6e9cf);color:#583418;border:1px solid #c19f71;border-radius:11px;box-shadow:0 2px 4px #46260714,inset 0 1px white}
+body .captainPicker .seatFace b{padding:0;box-shadow:none}
+#ui .nightRoster{display:flex;justify-content:center;align-items:flex-start;flex-wrap:wrap;gap:10px 16px;margin:14px auto}
+#ui .nightRoster>div{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;max-width:100%}
+#ui .nightRoster span{display:grid;justify-items:center;gap:5px;font:600 12px/1.3 "PingFang SC","Microsoft YaHei",sans-serif}
+#ui .nightRoster .castImage{margin:0;width:46px;box-shadow:0 2px 4px #39230935;border-color:currentColor}
+@media(max-width:550px){
+ #ui .nightRoster>div{gap:4px}
+ #ui .nightRoster .castImage{width:clamp(31px,9vw,42px)}
+ #ui .nightRoster span{font-size:11px}
+}
+
+#ui .captainChoice .captainBadge{display:inline-flex;position:relative;flex:none;margin-top:6px}
+#ui .captainBadge>.ico{position:absolute;width:18px;height:18px;left:50%;top:-12px;transform:translateX(-50%);color:#8a480f;z-index:1;fill:#f1d599}
+#ui .captainBadge .seatFace{width:40px;height:40px}
+body dialog.captainPicker button[aria-pressed=true]{border-radius:11px}
+@media(max-width:480px){#ui .captainBadge .seatFace{width:32px;height:32px}}

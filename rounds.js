@@ -130,7 +130,7 @@ function reelCaptain(){
  const track=document.createElement('span');track.className='reel'
  const order=Array.from({length:16},(_,j)=>(g.l+g.names.length*4-16+j)%g.names.length+1)
  for(const i of order){
- const frame=document.createElement('span');frame.innerHTML='<span class="seal">'+icon('crown')+i+'</span><span class="captainText"><b>'+esc(g.names[i-1])+'</b><small>手动选择　⌄</small></span>'
+ const frame=document.createElement('span');frame.innerHTML=captainBadge(i)+'<span class="captainText"><b>'+esc(g.names[i-1])+'</b><small>手动选择　⌄</small></span>'
  track.append(frame)
  }
  box.replaceChildren(track)

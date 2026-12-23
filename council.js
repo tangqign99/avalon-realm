@@ -134,7 +134,7 @@ function council(tools,png){
  return scoreBand()+((manual(g)&&!g.roundEnd)?'<div class="quickShift">'+lanceUI()+'</div>':'')+
  '<div class="playColumn"><article class="controls '+(g.stage==='award'?'bladeStep':g.stage)+'">'+timer+decl+(active?proposed():['award','reaward'].includes(g.stage)?bladeTable():turn())+(g.stage==='speech'?'':speechBar())+'<footer>'+tools+'</footer></article></div>'+
  '<div class="councilSide">'+journal+(g.stage==='kill'?'':'<div class="powers">'+lanceUI()+checks(g)+'</div>')+
- (toolsUI?'<article class="tableTools">'+toolsUI+'</article>':'')+png+'</div>'
+ (toolsUI?'<article class="tableTools">'+toolsUI.replaceAll('<details class=', '<details name="gameTool" class=')+'</article>':'')+png+'</div>'
 
 }
 

@@ -148,10 +148,16 @@ function paint(rewinding=false){
 }
 
 
+function nightRoster(){
+ return '<div class="nightRoster">'+[g.good,g.bad,g.neutral||[]].map((group,k)=>group.length?
+  '<div class="'+['blue','red','neutral'][k]+'">'+group.map((role,i)=>
+   '<span><i class="castImage" style="'+rolePortraitStyle(matchPortrait(group,i+1))+'"></i>'+esc(role)+'</span>'
+  ).join('')+'</div>':'').join('')+'</div>'
+}
 function nightRoom(){
  if(typeof NV==='undefined')return ''
  state.activeRoles=[...g.good,...g.bad,...(g.neutral||[])].map(voiceRole)
- return '<div class="moonDisk">'+icon('moon')+'</div><small>N I G H T　/　夜间主持</small><h2>夜幕降临</h2><div class="castline">'+[g.good,g.bad,g.neutral||[]].map((group,k)=>'<span>'+[...new Set(group)].map(r=>esc(r)+(group.filter(t=>t===r).length>1?' ×'+group.filter(t=>t===r).length:'')).join(' · ')+'</span>').join('')+'</div>'+captainPanel()+cta('进入夜间行动语音播报','openNightVoice(false)')+cta('天亮 · 开始记录　→',"stop();next('team')")
+ return '<div class="moonDisk">'+icon('moon')+'</div><small>N I G H T　/　夜间主持</small><h2>夜幕降临</h2>'+nightRoster()+captainPanel()+cta('进入夜间行动语音播报','openNightVoice(false)')+cta('天亮 · 开始记录　→',"stop();next('team')")
 }
 
 function shareImage(c,h){
@@ -171,14 +177,17 @@ function extrasForReport(h){
 
 
 
+function captainBadge(n){
+ return '<span class="captainBadge">'+icon('crown')+seatFace(n)+'</span>'
+}
 function captainPanel(){
- const die='<svg class="rollDie" viewBox="0 0 48 48" aria-hidden="true"><path fill="#fff1cc" d="M24 2 45 13 24 25 3 13Z"/><path fill="#edbe75" d="M3 15 23 27V47L3 35Z"/><path fill="#ffdda4" d="M25 27 45 15V35L25 47Z"/><g fill="#743315">'+[[24,13],[9,24],[17,37],[31,37],[35,31],[39,25]].map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="2.4"/>').join('')+'</g></svg>'
- return '<div class="captainPanel"><div class="captainLegend">首任队长</div><div class="captainActions"><button class="captainChoice" onclick="pickCaptain()" aria-haspopup="dialog" aria-label="手选队长，当前 '+seatName(g.l)+'"><span class="seal">'+icon('crown')+g.l+'</span><span class="captainText" aria-live="polite"><b>'+esc(g.names[g.l-1])+'</b><small>手动选择　⌄</small></span></button><button class="castDie" onclick="captain(0)">'+die+'掷骰选队长</button></div></div>'
+ const die='<svg class="rollDie" viewBox="0 0 48 48" aria-hidden="true"><path fill="#acaeb4" d="M3 16Q3 12 7 10L21 3Q24 2 27 3L41 10Q45 12 45 16V32Q45 36 41 38L27 45Q24 46 21 45L7 38Q3 36 3 32Z"/><path fill="#e4e5e9" d="M3 16Q3 13 7 15L21 22Q24 23 24 27V42Q24 46 20 44L7 38Q3 36 3 32Z"/><path fill="white" d="M6 11 21 3Q24 2 27 3L42 11Q45 13 41 15L27 22Q24 23 21 22L7 15Q3 13 6 11"/><g fill="#19191e"><g transform="matrix(1 .48 -1 .48 24 12.5)"><circle cx="-4" cy="-4" r="2"/><circle cx="4" cy="-4" r="2"/><circle cx="-4" cy="4" r="2"/><circle cx="4" cy="4" r="2"/></g><g transform="matrix(.88 .44 0 1 14 29.5)">'+[[-6,-6],[6,-6],[0,0],[-6,6],[6,6]].map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="2.4"/>').join('')+'</g><g transform="matrix(.88 -.44 0 1 34 29.5)"><circle cx="-6" cy="-6" r="2.4"/><circle r="2.4"/><circle cx="6" cy="6" r="2.4"/></g></g></svg>'
+ return '<div class="captainPanel"><div class="captainLegend">首任队长</div><div class="captainActions"><button class="captainChoice" onclick="pickCaptain()" aria-haspopup="dialog" aria-label="手选队长，当前 '+seatName(g.l)+'">'+captainBadge(g.l)+'<span class="captainText" aria-live="polite"><b>'+esc(g.names[g.l-1])+'</b><small>手动选择　⌄</small></span></button><button class="castDie" onclick="captain(0)">'+die+'掷骰选队长</button></div></div>'
 }
 function pickCaptain(){
  const d=document.createElement('dialog')
  d.className='captainPicker'
- d.innerHTML='<h2>选择首任队长</h2><div>'+seats().map(i=>'<button aria-pressed="'+(i===g.l)+'"><b>'+i+'</b>'+esc(g.names[i-1])+'</button>').join('')+'</div><button>取消</button>'
+ d.innerHTML='<h2>选择首任队长</h2><div>'+seats().map(i=>'<button aria-pressed="'+(i===g.l)+'">'+seatFace(i)+esc(g.names[i-1])+'</button>').join('')+'</div><button>取消</button>'
  document.body.append(d);d.onclose=()=>d.remove()
  d.querySelectorAll('button').forEach((b,j)=>b.onclick=()=>{d.close();if(j<g.names.length)captain(j+1)})
  d.showModal()
@@ -217,7 +226,7 @@ function dieFaces(n,result){
 function drawCaptainDie(ctx,faces,result,motion){
  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
  const target=faces.find(f=>f.num===result)
- const rx=motion*4*Math.PI-.72,ry=motion*3*Math.PI,rz=motion*Math.PI*2+.72
+ const rx=motion*4*Math.PI-.29,ry=motion*3*Math.PI-.16,rz=motion*Math.PI*2
  function rotate(p){
   const x=dot(p,target.right),y=dot(p,target.up),z=dot(p,target.normal)
   const a=x*Math.cos(rz)-y*Math.sin(rz),b=x*Math.sin(rz)+y*Math.cos(rz)
@@ -225,31 +234,49 @@ function drawCaptainDie(ctx,faces,result,motion){
   return [c,b*Math.cos(rx)-d*Math.sin(rx),d*Math.cos(rx)+b*Math.sin(rx)]
  }
  const visible=faces.map(f=>({...f,light:rotate(f.normal)})).filter(f=>f.light[2]>.001)
- ctx.clearRect(0,0,480,480)
- ctx.save();ctx.translate(240,240);ctx.scale(174,-174)
- for(const f of visible){
-  const points=f.points.map(rotate),[x,y,z]=f.light
-  const center=[0,1].map(j=>points.reduce((s,p)=>s+p[j],0)/points.length)
-  const path=new Path2D()
-  points.forEach(([a,b],j)=>j?path.lineTo(a,b):path.moveTo(a,b));path.closePath()
-  const top=z>.70,shine=Math.round(31+z*24+y*11-x*6)
-  const grad=ctx.createLinearGradient(-.5,1,.4,-1)
-  grad.addColorStop(0,top?'#fffde6':'hsl(39 61% '+(shine+14)+'%)')
-  grad.addColorStop(.64,top?'#f7d997':'hsl(32 54% '+shine+'%)')
-  grad.addColorStop(1,top?'#c58332':'#623513')
-  ctx.lineJoin='round';ctx.fillStyle=grad;ctx.fill(path)
-  ctx.strokeStyle='#60320d';ctx.lineWidth=.035;ctx.stroke(path)
-  ctx.strokeStyle='#ffdf8a';ctx.lineWidth=.013;ctx.stroke(path)
-  ctx.save();ctx.clip(path);ctx.translate(...center);ctx.scale(.89,.89);ctx.translate(-center[0],-center[1])
-  ctx.strokeStyle='#68370799';ctx.lineWidth=.012;ctx.stroke(path);ctx.restore()
-  const u=rotate(f.right),v=rotate(f.up)
-  ctx.save();ctx.clip(path);ctx.transform(u[0],u[1],-v[0],-v[1],...center)
-  // Draw type in device-sized units even at very small canvas font sizes.
-  if(f.num===result)ctx.rotate(.72)
-  ctx.scale(.01,.01);ctx.font='bold '+(f.num===10?76:98)+'px Georgia'
-  ctx.fillStyle=top?'#61290e':'#46200e';ctx.textAlign='center';ctx.textBaseline='middle'
-  ctx.fillText(String(f.num),0,3)
-  if(f.num===6||f.num===9)ctx.fillRect(-9,ctx.measureText('6').width*.72,18,2)
+ // Orthographic rounded box. Trace at lower resolution while tumbling.
+ const size=motion>.003?192:480,scale=size*.415
+ const surface=ctx.dieSurface||(ctx.dieSurface=document.createElement('canvas'))
+ if(surface.width!==size)surface.width=surface.height=size
+ const paint=surface.getContext('2d'),image=paint.createImageData(size,size)
+ const [a,b,c]=rotate([1,0,0]),[d,e,f]=rotate([0,1,0]),[h,i,j]=rotate([0,0,1])
+ for(let row=0;row<size;row++){
+  const y=(size/2-row-.5)/scale
+  for(let col=0;col<size;col++){
+   const x=(col+.5-size/2)/scale
+   const A=x*a+y*b,B=x*d+y*e,C=x*h+y*i
+   // Start on the bounding cube so grazing rays reach the narrow side faces.
+   let z=Math.min(1.24,c?(.71*Math.sign(c)-A)/c:Infinity,f?(.71*Math.sign(f)-B)/f:Infinity,j?(.71*Math.sign(j)-C)/j:Infinity)
+   for(let step=0;step<48&&z>=-1.24;step++){
+    const u=A+z*c,v=B+z*f,w=C+z*j
+    const p=u-Math.max(-.51,Math.min(.51,u)),q=v-Math.max(-.51,Math.min(.51,v)),r=w-Math.max(-.51,Math.min(.51,w))
+    const len=Math.sqrt(p*p+q*q+r*r)
+    if(len>.201){z-=len-.2;continue}
+    const nx=(p*a+q*d+r*h)/len,ny=(p*b+q*e+r*i)/len,nz=(p*c+q*f+r*j)/len
+    const gloss=Math.pow(Math.max(0,-.27*nx+.45*ny+.851*nz),42)
+    const light=162+80*nz+27*ny-32*nx+37*gloss+9*y-5*x
+    const k=(row*size+col)*4
+    image.data[k]=light;image.data[k+1]=light+1;image.data[k+2]=light+5;image.data[k+3]=255
+    break
+   }
+  }
+ }
+ paint.putImageData(image,0,0)
+ ctx.clearRect(0,0,480,480);ctx.drawImage(surface,0,0,480,480)
+ ctx.save();ctx.translate(240,240);ctx.scale(480*.415,-480*.415)
+ for(const face of visible){
+  const [x,y,z]=face.light,u=rotate(face.right),v=rotate(face.up)
+  ctx.save();ctx.transform(u[0],u[1],-v[0],-v[1],.71*x,.71*y)
+  ctx.scale(.01,.01)
+  ctx.font='bold '+(face.num===10?82:108)+'px Arial, sans-serif'
+  const label=String(face.num),m=ctx.measureText(label)
+  const left=(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2
+  const baseline=(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2
+  ctx.fillStyle='#ffffffa0';ctx.fillText(label,left,baseline+1)
+  const ink=ctx.createLinearGradient(0,-42,0,42)
+  ink.addColorStop(0,'#08090c');ink.addColorStop(.35,'#24252a');ink.addColorStop(1,'#060609')
+  ctx.fillStyle=ink;ctx.fillText(label,left,baseline)
+  if(face.num===6||face.num===9)ctx.fillRect(-10,43,20,2)
   ctx.restore()
  }
  ctx.restore()

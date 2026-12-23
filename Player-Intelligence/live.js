@@ -29,6 +29,12 @@ function rebuild(){
  }
  for(const a of records.values())a.sort((x,y)=>y.ended_at.localeCompare(x.ended_at))
  db.player_achievements=db.players.filter(p=>!p.merged_into).flatMap(p=>honors(p.player_id))
+ try{
+  const prev=JSON.parse(localStorage.medalLevels||'null')
+  const now=Object.fromEntries(db.player_achievements.map(m=>[JSON.stringify([m.player_id,m.title]),m.tier]))
+  if(prev&&Object.keys(now).some(k=>now[k]>(prev[k]||0)))parent.cue('honor')
+  localStorage.medalLevels=JSON.stringify(now)
+ }catch{}
 }
 let records,honorEvents
 const rows=id=>records.get(root(id))||[]

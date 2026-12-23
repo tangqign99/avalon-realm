@@ -116,7 +116,7 @@ function openLastBattle(){
  const frame=el('warFrame')
  frame.addEventListener('load',()=>{const b=frame.contentDocument.querySelector('.campaign');if(b)b.click()},{once:true})
 }
-function bulkVote(against){g.no=against?seats():[];save();render()}
+function bulkVote(against){cue(against?'nay':'aye');g.no=against?seats():[];save();render()}
 function seatMarks(i){
  return (g.lady===i?'<img src="media/lake.webp" alt="湖中女神">':'')+(g.holder===i?'<img src="media/sword.webp" alt="持剑">':'')
 }

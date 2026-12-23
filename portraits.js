@@ -22,9 +22,9 @@ window.Portraits=(()=>{
   return '<details class="versionNews"><summary>'+icon('compassRose')+'圆桌视角</summary><div class="anglePrefs">'+
    '<div class="direction">'+['↻ 顺时针','↺ 逆时针'].map((label,i)=>'<button type="button" aria-pressed="'+(i===Number(localStorage.angle_mirror==='1'))+'" onclick="Portraits.pref(&quot;mirror&quot;,'+!!i+')">'+label+'</button>').join('')+'</div>'+
    '<label><input type="checkbox" '+(localStorage.angle_lock==='1'?'checked':'')+' onchange="Portraits.pref(&quot;lock&quot;,this.checked)">锁定旋转</label>'+
-   '<label><input type="checkbox" '+(localStorage.teamSound==='0'?'':'checked')+' onchange="localStorage.teamSound=+this.checked">选人音效</label>'+
+
    (navigator.vibrate?'<label><input type="checkbox" '+(localStorage.teamBuzz==='0'?'':'checked')+' onchange="localStorage.teamBuzz=+this.checked">选人震动</label>':'')+
-   '<button type="button" onclick="Portraits.pref(\'reset\')">恢复默认朝向</button></div></details>'
+   '<button type="button" onclick="Portraits.pref(\'reset\')">恢复默认朝向</button></div></details>'+cueSettings()
  }
  function pref(k,on){
   if(k==='reset')localStorage.removeItem('tableView')
@@ -88,6 +88,11 @@ window.Portraits=(()=>{
   let drag
   const angle=e=>Math.atan2(e.clientY-drag.y,e.clientX-drag.x)*180/Math.PI
   el.onpointerdown=e=>{
+   const start=e.target.closest('button.seat')
+   if(start&&e.isPrimary&&e.button===0&&!watch&&(selecting||game.stage==='vote')){
+    sweepSeats(e,game,seats.indexOf(start)+1)
+    return
+   }
    if(locked||e.target.closest('button')||!e.isPrimary||e.button!==0)return
    const r=el.getBoundingClientRect()
    drag={id:e.pointerId,x:r.left+r.width/2,y:r.top+r.height/2,delta:0}
@@ -114,10 +119,26 @@ window.Portraits=(()=>{
   el.dataset.bound='1'
   el.scrollLeft=railX
   let drag,frame,block=false
-  el.onscroll=()=>{railX=el.scrollLeft}
+  let user=false,lastX=0,lastTone=-Infinity
+  function startScroll(){
+   if(!user)lastX=el.scrollLeft
+   user=true
+   try{if(localStorage.teamSound!=='0')nvmEnsure()}catch{}
+  }
+  el.addEventListener('wheel',startScroll,{passive:true})
+  el.addEventListener('scrollend',()=>{if(!drag&&!frame)user=false})
+  el.onscroll=()=>{
+   railX=el.scrollLeft
+   if(!user)return
+   const now=performance.now(),step=Math.max(36,(el.firstElementChild?.offsetWidth||90)*.7)
+   if(Math.abs(railX-lastX)>=step&&now-lastTone>=75){
+    const speed=Math.abs(railX-lastX)/Math.max(70,now-lastTone)
+    lastTone=now;lastX=railX;cue('rail',0,false,Math.min(1.4,.91+speed*.22))
+   }
+  }
   el.onpointerdown=e=>{
    if(!e.isPrimary||e.button!==0)return
-   cancelAnimationFrame(frame);block=false
+   cancelAnimationFrame(frame);frame=0;block=false;startScroll()
    if(e.pointerType==='touch')return
    drag={id:e.pointerId,start:e.clientX,last:e.clientX,left:el.scrollLeft,time:performance.now(),v:0}
   }
@@ -139,7 +160,7 @@ window.Portraits=(()=>{
     const dt=Math.min(40,t-last);last=t
     d.v*=Math.exp(-dt/175)
     el.scrollLeft+=d.v*dt
-    if(el.isConnected&&Math.abs(d.v)>.035)frame=requestAnimationFrame(coast)
+    if(el.isConnected&&Math.abs(d.v)>.035)frame=requestAnimationFrame(coast);else{frame=0;user=false}
    }
    frame=requestAnimationFrame(coast)
   }

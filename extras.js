@@ -22,7 +22,7 @@ function beginSpeech(){
  primeClock()
  const n=g.names.length,first=adjacentSpeaker(g.counter),dir=g.counter?-1:1
  checkpoint();g.speech={order:g.timing===1?[0]:seats().map((_,i)=>(first+i*dir+n)%n+1),pos:0,seconds:g.seconds,until:Date.now()+1000*g.seconds}
- g.stage='speech';refresh()
+ g.stage='speech';cue('bell',.18);refresh()
 }
 function left(){let s=g.speech;return s.until?Math.max(0,Math.ceil((s.until-Date.now())/1000)):s.left}
 function clockText(v){return String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0')}
@@ -44,7 +44,7 @@ function tick(){
  if(!watch&&g?.stage==='speech'&&g.speech.until)syncClockAudio()
  if(page!=='play'){if(!watch&&g?.stage==='speech'&&g.speech.until&&left()===0)clockChange('next');return}
  if(el('elapsed'))el('elapsed').textContent=clockText(Math.floor(((g.end||Date.now())-g.date)/1000))
- if(g?.stage==='speech'&&el('clock')){let v=left();el('clock').textContent=clockText(v);el('clock').style.setProperty('--remain',(360*v/g.speech.seconds)+'deg');el('clock').classList.toggle('urgent',v<=10);if(!v&&g.speech.until)clockChange('next')}
+ if(g?.stage==='speech'&&el('clock')){let v=left();el('clock').textContent=clockText(v);el('clock').style.setProperty('--remain',(360*v/g.speech.seconds)+'deg');el('clock').classList.toggle('urgent',v<=10&&v>0&&!!g.speech.until);if(!v&&g.speech.until)clockChange('next')}
  if(el('assassinTime'))el('assassinTime').textContent=clockText(Math.floor((Date.now()-(g.killStart||Date.now()))/1000))
 }
 function checks(h){return lakeLedger(h)+swordLedger(h)}
@@ -155,7 +155,7 @@ function shareImage(c,h){
  const uri=c.toDataURL(),a=document.createElement('a');a.download='抵抗组织 阿瓦隆-'+h.date+'.png';a.href=uri
  let dlg=document.createElement('dialog');dlg.innerHTML='<img alt="战报预览"><footer><button>保存 PNG</button><button>系统分享</button><button>关闭</button></footer>'
  document.body.append(dlg);dlg.querySelector('img').src=uri
- const [dl,share,close]=dlg.querySelectorAll('button');dl.onclick=()=>a.click();close.onclick=()=>dlg.close();share.hidden=true
+ const [dl,share,close]=dlg.querySelectorAll('button');dl.onclick=()=>{cue('paper');a.click()};close.onclick=()=>dlg.close();share.hidden=true
  if(navigator.canShare)c.toBlob(blob=>{let data={files:[new File([blob],a.download,{type:'image/png'})]};if(navigator.canShare(data)){share.hidden=false;share.onclick=()=>navigator.share(data).catch(()=>{})}})
  dlg.onclose=()=>dlg.remove();dlg.showModal()
 }
@@ -197,7 +197,7 @@ function captain(i){
  g.l=winner
  if(g.lady)g.lady=winner===1?n:winner-1
  refresh()
- if(random)throwCaptainDie(g,winner)
+ if(random)throwCaptainDie(g,winner);else cue('crown')
 }
 function dieFaces(n,result){
  // Draw from the entire table first. The remaining labels are cosmetic.
@@ -260,7 +260,7 @@ function throwCaptainDie(game,winner){
  const canvas=layer.querySelector('canvas'),ctx=canvas.getContext('2d'),shadow=layer.firstElementChild
  const bounds=canvas.getBoundingClientRect(),dx=origin.x+origin.width/2-bounds.x-bounds.width/2,dy=origin.y+origin.height/2-bounds.y-bounds.height/2
  const faces=dieFaces(game.names.length,winner),start=performance.now()
- if(!reduced)reelCaptain()
+ if(!reduced){cue('dice');reelCaptain()}
  function frame(now){
   if(game!==g||g.stage!=='night'||!trigger.isConnected){layer.remove();return}
   const t=reduced?1:Math.min(1,(now-start)/1320),u=Math.min(1,t/.68),bounce=Math.max(0,(t-.68)/.32)
@@ -270,7 +270,7 @@ function throwCaptainDie(game,winner){
   const top=drawCaptainDie(ctx,faces,winner,(1-t)**2)
   if(t<1)return requestAnimationFrame(frame)
   layer.lastElementChild.textContent='首任队长　'+top+' 号 · '+game.names[top-1]
-  layer.classList.add('landed')
+  cue('crown');layer.classList.add('landed')
   setTimeout(()=>layer.remove(),reduced?750:1080)
  }
  requestAnimationFrame(frame)

@@ -13,6 +13,7 @@ function advanceBoundary(){
  const t=g.afterRound
  if(t?.cards&&g.stage==='lady'){g.stage='draw';refresh();return}
  g.stage=t?.next||'team'
+ if(g.stage==='team')cue('crown',.24)
  if(g.stage==='kill')g.killStart=Date.now()
  largeDrawFor=null;delete g.afterRound;delete g.pendingCard;delete g.lakeChoice
  refresh()
@@ -24,19 +25,39 @@ function ladyUI(){
 function transferLake(){
  if(g.stage!=='lady'||!lakeSeats().includes(g.lakeChoice))return
  checkpoint()
- g.checks.push({r:g.afterRound?.r||g.r-1,from:g.lady,to:g.lakeChoice,claim:0,note:''})
+ cue('lake');g.checks.push({r:g.afterRound?.r||g.r-1,from:g.lady,to:g.lakeChoice,claim:0,note:''})
  g.lady=g.lakeChoice;delete g.lakeChoice;advanceBoundary()
 }
 function remainingCards(){
  const count=g.deck.filter(Boolean).length
  return [...Array(2-count).fill(true),...Array(5-g.deck.filter(v=>v===false).length).fill(false)]
 }
-function cardsMoving(){return document.querySelector('.deal.shuffling .dealSlot:last-child')?.getAnimations?.().some(a=>a.playState==='running')}
+function cardsMoving(){return !!document.querySelector('.deal[data-dealing]')||document.querySelector('.deal.shuffling .dealSlot:last-child')?.getAnimations?.().some(a=>a.playState==='running')}
 function spreadCards(){
  if(g.stage!=='draw'||g.pendingCard?.value!==undefined||(g.pendingCard&&(!g.pendingCard.pile||cardsMoving())))return
  const a=remainingCards()
  for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
+ const again=!!g.pendingCard
  g.pendingCard={pile:a};save();render()
+ queueMicrotask(()=>animateDeck(again))
+}
+function liftOrFlip(button,i){
+ if(g.stage!=='draw'||!g.pendingCard?.pile||g.pendingCard.value!==undefined||cardsMoving())return
+ if(button.getAttribute('aria-pressed')==='true')return flipCard(i)
+ liftCard(button)
+ cue('brush')
+}
+function liftCard(button){
+ const past=button.parentElement.querySelector('[aria-pressed="true"]')
+ past?.setAttribute('aria-pressed','false')
+ button.setAttribute('aria-pressed','true')
+ const row=button.parentElement
+ row.querySelectorAll('.makeRoom').forEach(b=>b.classList.remove('makeRoom'))
+ for(const other of [button.previousElementSibling,button.nextElementSibling]){
+  if(!other||other.offsetTop!==button.offsetTop)continue
+  other.classList.add('makeRoom')
+  other.style.setProperty('--nudge',other.offsetLeft<button.offsetLeft?'-3%':'3%')
+ }
 }
 function flipCard(i,manualValue){
  const p=g.pendingCard
@@ -49,6 +70,7 @@ function flipCard(i,manualValue){
  if(!remainingCards().includes(manualValue))return
  g.pendingCard={index:0,value:manualValue,manual:true}
  }
+ cue('flip');if(g.pendingCard.value)cue('switch',.22)
  save();render()
 }
 function confirmCard(){
@@ -93,9 +115,9 @@ function drawUI(){
  const chosen=open&&(!full||i===p.index)
  const value=full?p.pile[i]:p.value
  const title='第'+(i+1)+'张'+(open?(chosen?' · 已选':'')+(value?' · 阵营互换':' · 空白'):'')
- return '<button aria-label="'+title+'" class="dealSlot '+(chosen?'turned':open?'revealed':'')+'" style="--i:'+i+';--offset:'+(((count-1)/2-i)*102)+'%" '+(open?'disabled':'')+' onclick="flipCard('+i+')"><span class="cardArt back"></span>'+(open?'<span class="cardArt front '+(value?'swap':'empty')+'"></span>':'')+'</button>'
+ return '<button aria-label="'+title+'" class="dealSlot '+(chosen?'turned':open?'revealed':'')+'" style="--i:'+i+';--offset:'+(((count-1)/2-i)*102)+'%" '+(open?'disabled':'aria-pressed="false"')+' onclick="liftOrFlip(this,'+i+')"><span class="cardArt back"></span>'+(open?'<span class="cardArt front '+(value?'swap':'empty')+'"></span>':'')+'</button>'
  }).join('')
- return head+'<div class="deal '+(full?'spread ':'')+(open?'opened':'shuffling')+'">'+cards+'</div>'+(open?'<h3>'+(full?'第 '+(p.index+1)+' 张 · ':'')+(p.value?'阵营互换':'空白 · 阵营不变')+'</h3>'+cta('确认结果','confirmCard()')+(p.manual?btn('重新录入','delete g.pendingCard;save();render()'):''):'<div class="dealActions"><button onclick="spreadCards()">'+icon('shuffle')+' 再洗一次</button></div>')+'</div>'
+ return head+'<div class="deal '+(full?'spread ':'')+(open?'opened'+(p.value?' swapped':''):'shuffling')+'" onpointerdown="beginCardSweep(event,this)">'+cards+'</div>'+(open?'<h3>'+(full?'第 '+(p.index+1)+' 张 · ':'')+(p.value?'阵营互换':'空白 · 阵营不变')+'</h3>'+cta('确认结果','confirmCard()')+(p.manual?btn('重新录入','delete g.pendingCard;save();render()'):''):'<div class="dealActions"><button onclick="spreadCards()">'+icon('shuffle')+' 再洗一次</button></div>')+'</div>'
 }
 function assassinUI(){
  const i=g.victim
@@ -114,3 +136,62 @@ function reelCaptain(){
  track.animate([{transform:'translateY(0)'},{transform:'translateY(-1500%)'}],{duration:1500,easing:'cubic-bezier(.12,.54,.17,1)',fill:'forwards'}).onfinish=()=>box.replaceChildren(...track.lastElementChild.children)
 }
 
+
+function beginCardSweep(e,row){
+ if(!e.isPrimary||e.button!==0||!row.matches('.shuffling')||cardsMoving())return
+ const id=e.pointerId,x=e.clientX,y=e.clientY
+ let last=row.querySelector('[aria-pressed="true"]'),time=-Infinity,moved=false
+ try{if(localStorage.teamSound!=='0')nvmEnsure()}catch{}
+ function move(p){
+  if(p.pointerId!==id||!row.isConnected)return
+  if(!moved&&Math.hypot(p.clientX-x,p.clientY-y)<9)return
+  moved=true
+  const next=document.elementFromPoint(p.clientX,p.clientY)?.closest('.dealSlot')
+  if(!next||!row.contains(next)||next===last)return
+  last=next;liftCard(next)
+  const now=performance.now()
+  if(now-time>=48){cue('brush');time=now}
+ }
+ function done(p){
+  if(p.pointerId!==id)return
+  window.removeEventListener('pointermove',move)
+  window.removeEventListener('pointerup',done)
+  window.removeEventListener('pointercancel',done)
+  if(moved&&p.type==='pointerup'){
+   const block=click=>{if(click.detail){click.preventDefault();click.stopPropagation()}}
+   row.addEventListener('click',block,true)
+   const clear=()=>row.removeEventListener('click',block,true)
+   row.addEventListener('pointerdown',clear,{once:true})
+   setTimeout(clear,400)
+  }
+ }
+ window.addEventListener('pointermove',move)
+ window.addEventListener('pointerup',done)
+ window.addEventListener('pointercancel',done)
+}
+
+function animateDeck(again){
+ const row=document.querySelector('.drawPanel .shuffling')
+ if(!row)return
+ cue('shuffle')
+ if(matchMedia('(prefers-reduced-motion:reduce)').matches||!row.animate)return
+ row.dataset.dealing='1'
+ const box=row.getBoundingClientRect()
+ const animations=[...row.children].map((card,i)=>{
+  const b=card.getBoundingClientRect(),sign=i%2?1:-1
+  const x=box.left+box.width/2-b.left-b.width/2,y=box.top+box.height/2-b.top-b.height/2
+  const stack=(dx,angle)=>'translate('+(x+dx)+'px,'+(y-i*.75)+'px) rotate('+angle+'deg) scale(.94)'
+  const pile=stack(0,sign*2)
+  return card.animate([
+   {transform:again?'none':pile,offset:0},
+   {transform:pile,offset:.19},
+   {transform:stack(sign*b.width*.48,sign*9),offset:.32},
+   {transform:pile,offset:.43},
+   {transform:stack(-sign*b.width*.36,-sign*6),offset:.54},
+   {transform:pile,offset:.62+i*.028},
+   {transform:'none',offset:.82+i*.028},
+   {transform:'none',offset:1}
+  ],{duration:1100,easing:'ease-in-out'}).finished
+ })
+ Promise.allSettled(animations).then(()=>delete row.dataset.dealing)
+}

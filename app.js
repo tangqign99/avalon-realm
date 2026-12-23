@@ -27,16 +27,16 @@ function startGame(){
  const player_ids=seatIDs(names,true);if(new Set(player_ids).size!==names.length)return tablePrompt("玩家重复")
  db.lastSeats=player_ids.slice();db.registry.draft=[]
  g={...config,party:gathering()?.end?undefined:gathering()?.id,game_id:registryId(),player_ids,names,l,mode,roundEnd,manual:mode===1,deck:roundEnd?[]:mode===1?Array(5).fill(null):deck.slice(0,5),good,bad,sword:setupState.sword,r:1,stage:'night',team:[],no:[],logs:[],date:Date.now(),roles:[]}
- db.undo=[];db.names=names.join(" ");link='';save();show('play');connectTable()
+ db.undo=[];db.names=names.join(" ");link='';save();show('play');cue('start');connectTable()
 }
 function stop(){stopSample();if(typeof NV!=='undefined'&&NV.open)nvClose()}
 function checkpoint(){db.undo.push(JSON.stringify(g));if(db.undo.length>45)db.undo.shift()}
-function undo(){if(db.undo.length){stop();const current=g;g=normalizeSides(JSON.parse(db.undo.pop()));correctRoster();bindSeats(g);if(g.stage==='speech'&&g.speech.until&&g.speech.until<=Date.now()){g.speech.left=g.speech.seconds;g.speech.until=0}if(current.room){g.room=current.room;g.key=current.key}refresh(true)}}
+function undo(){if(db.undo.length){stop();const current=g;g=normalizeSides(JSON.parse(db.undo.pop()));correctRoster();bindSeats(g);if(g.stage==='speech'&&g.speech.until&&g.speech.until<=Date.now()){g.speech.left=g.speech.seconds;g.speech.until=0}if(current.room){g.room=current.room;g.key=current.key}refresh(true);undoNotice(current,g)}}
 function refresh(rewinding=false){save();render(rewinding);publish()}
-function pick(k,i){let a=g[k];if(a.includes(i))a.splice(a.indexOf(i),1);else if(k!=='team'||a.length<size())a.push(i);if(!g.team.includes(g.holder))delete g.holder;save();render()}
+function pick(k,i){let a=g[k];if(a.includes(i))a.splice(a.indexOf(i),1);else if(k!=='team'||a.length<size())a.push(i);if(k==='no')cue(a.includes(i)?'nay':'aye');if(!g.team.includes(g.holder))delete g.holder;save();render()}
 function next(s){checkpoint();g.stage=s;refresh()}
 function vote(){
- if(g.no.length*2<g.names.length)next('quest')
+ if(g.no.length*2<g.names.length){cue('pass');next('quest')}
  else finish(null)
 }
 const completed=()=>g.logs.filter(a=>a.f!==null),score=()=>completed().filter(a=>a.ok).length
@@ -45,16 +45,18 @@ function finish(f){
  if(f!==null&&(!Number.isInteger(f)||f<0||f>failLimit()))return
  checkpoint()
  let ok=f!==null&&f<(g.r===4&&g.names.length>=7?2:1)
+ cue(f===null?'veto':ok?'success':'failure')
  g.logs.push({r:g.r,l:g.l,team:g.team,no:g.no,holder:g.holder,target:g.target,f,ok,remarks:g.remarks})
  delete g.remarks;speechPick=null
  g.l=g.l%g.names.length+1;g.team=[];g.no=[];delete g.target;delete g.holder;delete g.firstSpeaker;g.stage='team'
  if(f!==null){if(score()===3&&(!g.good.includes('梅林')||!g.bad.includes('刺客')))end('正义','三次任务成功');else if(score()===3){g.stage='kill';g.killStart=Date.now()}else if(completed().length-score()===3)end('邪恶','三次任务失败');else {g.r++}}
  else if(g.logs.filter(a=>a.r===g.r).length===5)end('邪恶','连续五次否决')
  if(f!==null&&score()<3)roundBoundary()
+ if(g.stage==='team')cue('crown',f===null?.32:.58)
  refresh()
 }
-function end(w,why){g.w=w;g.why=why;g.stage='done';g.end=Date.now()}
-function kill(i,hit){checkpoint();g.kill=i;end(hit?'邪恶':'正义',i+'号被刺 · '+(hit?'命中梅林':'未命中'));refresh()}
+function end(w,why){cue(w==='正义'?'light':'dark',g.kill?.32:.6);g.w=w;g.why=why;g.stage='done';g.end=Date.now()}
+function kill(i,hit){checkpoint();g.kill=i;cue('kill');end(hit?'邪恶':'正义',i+'号被刺 · '+(hit?'命中梅林':'未命中'));refresh()}
 function grid(...args){return board(...args)}
 function setOne(k,i){g[k]=i;save();render()}
 function turn(){
@@ -189,6 +191,8 @@ function toggleCup(btn){
  const area=btn.closest('.cupPicker'),fail=btn.getAttribute('aria-pressed')==='true'
  let n=area.querySelectorAll('[aria-pressed=true]').length
  if(!fail&&n>=failLimit()){navigator.vibrate?.(35);btn.animate?.([{translate:'-3px'},{translate:'3px'},{translate:'0'}],150);return}
+ cue('flip');cue('land',.29)
+ if(!matchMedia('(prefers-reduced-motion:reduce)').matches)btn.animate([{translate:'0 0',boxShadow:'0 2px 5px #210c0322'},{translate:'0 -10px',boxShadow:'0 15px 15px #210c0355',offset:.42},{translate:'0 0',boxShadow:'0 2px 5px #210c0322'}],340)
  btn.setAttribute('aria-pressed',String(!fail))
  n+=fail?-1:1
  area.querySelectorAll('.cupRow button').forEach(b=>b.setAttribute('aria-disabled',String(n>=failLimit()&&b.getAttribute('aria-pressed')==='false')))

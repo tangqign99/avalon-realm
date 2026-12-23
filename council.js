@@ -56,7 +56,7 @@ function chooseBlade(i){
 }
 function confirmBlade(){
  if(!['award','reaward'].includes(g.stage)||!canHold(g.holder))return
- if(g.stage==='reaward')next('vote')
+ cue('blade');if(g.stage==='reaward')next('vote')
  else propose()
 }
 function bladeTable(){
@@ -203,23 +203,7 @@ function teamCue(kind){
  try{
   if(localStorage.teamBuzz!=='0')navigator.vibrate?.(({full:[12,35,14],remove:6,add:10,blocked:15,confirm:18})[kind])
  }catch{}
- try{
-  if(localStorage.teamSound==='0')return
-  const ctx=nvmEnsure()
-  if(ctx.state!=='running')ctx.resume().catch(()=>{})
-  function tone(freq,level,length,delay=0,drop=1){
-   const t=ctx.currentTime+delay,o=ctx.createOscillator(),a=ctx.createGain()
-   o.frequency.setValueAtTime(freq,t);o.frequency.exponentialRampToValueAtTime(freq*drop,t+length)
-   a.gain.setValueAtTime(.0001,t);a.gain.linearRampToValueAtTime(level,t+.003);a.gain.exponentialRampToValueAtTime(.0001,t+length)
-   o.connect(a);a.connect(ctx.destination);o.start(t);o.stop(t+length)
-  }
-  const base={add:430,remove:320,full:440,confirm:240,blocked:165}[kind]
-  tone(base,.115,.105,0,.66);tone(base*2.72,.05,.053,0,.81);tone(base*4.2,.023,.026)
-  if(kind==='full'||kind==='confirm'){
-   const f=kind==='full'?1046:784
-   tone(f,.053,.24,.055);tone(f*1.51,.03,.18,.067);tone(2.71*f,.021,.09,.05)
-  }
- }catch{}
+ cue(kind)
 }
 function teamTap(i){
  const remove=g.team.includes(i),blocked=!remove&&g.team.length>=size()
@@ -256,4 +240,136 @@ function teamTap(i){
   g.team.forEach((n,k)=>board.querySelectorAll('.seat')[n-1].animate([{filter:'brightness(1)'},{filter:'brightness(1.38)'},{filter:'brightness(1)'}],{duration:215,delay:k*65}))
   board.closest('.controls').querySelector('big button:enabled')?.classList.add('teamShine')
  }
+}
+
+// Independent mix for interface cues. No speech or music gain is modified.
+const cueGroups=[
+ ['teamSound','操作',{add:'选择队员',remove:'取消选择',blocked:'队伍已满',full:'满员',confirm:'确认组队',aye:'赞成',nay:'反对',flip:'翻牌',paper:'保存战报',brush:'划过牌背',rail:'滑动头像',land:'落牌'}],
+ ['realmEvents','事件',{start:'开局',dice:'掷骰',crown:'队长交接',bell:'开始发言',pass:'通过',veto:'否决',lake:'湖中女神',blade:'授剑',shuffle:'洗牌',switch:'阵营互换',kill:'刺杀',honor:'荣誉解锁'}],
+ ['realmResults','胜负',{success:'任务成功',failure:'任务失败',light:'正义方胜利',dark:'邪恶方胜利'}]
+]
+function cueSettings(){
+ return '<details class="versionNews"><summary>音效与试听</summary><div class="anglePrefs">'+cueGroups.map(([key,name])=>'<label><input type="checkbox" '+(localStorage[key]==='0'?'':'checked')+' onchange="localStorage.'+key+'=+this.checked">'+name+'</label>').join('')+
+ '<label>音量 <input type="range" min="0" max="100" value="'+Number(localStorage.realmVolume??65)+'" oninput="localStorage.realmVolume=this.value"></label><select aria-label="试听音效">'+cueGroups.map(([,n,list])=>'<optgroup label="'+n+'">'+Object.entries(list).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</optgroup>').join('')+'</select><button type="button" onclick="cue(this.previousElementSibling.value,0,true)">试听</button></div></details>'
+}
+function cue(kind,delay=0,preview=false,pitch=1){
+ try{
+  const group=cueGroups.find(([,name,items])=>Object.hasOwn(items,kind))
+  const volume=Math.min(100,Number(localStorage.realmVolume??65))
+  if(watch||!group||(!preview&&localStorage[group[0]]==='0')||!(volume>0))return
+  const ctx=nvmEnsure()
+  if(!ctx)return
+  if(ctx.state!=='running')ctx.resume().catch(()=>{})
+  const bus=ctx.createGain(),start=ctx.currentTime+delay
+  const speechLeft=typeof g!=='undefined'&&g?.stage==='speech'&&g.speech?.until?left():Infinity
+  const talking=(typeof NV!=='undefined'&&NV.playing&&!NV.paused)||window.speechSynthesis?.speaking||[31,30,29,28,11,10,9,8].includes(speechLeft)||speechLeft<=3
+  bus.gain.value=volume/65*(talking?.26:1)
+  bus.connect(ctx.destination)
+  function sound(f,d,v,offset=0,end=f,type='sine',attack=.003){
+   const t=start+offset,a=ctx.createGain()
+   let src
+   if(type==='noise'){
+    src=ctx.createBufferSource()
+    const b=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*d),ctx.sampleRate),data=b.getChannelData(0)
+    for(let j=0;j<data.length;j++)data[j]=Math.random()*2-1
+    src.buffer=b
+    const filter=ctx.createBiquadFilter()
+    filter.type='bandpass';filter.frequency.setValueAtTime(f,t);filter.frequency.exponentialRampToValueAtTime(end,t+d)
+    src.connect(filter);filter.connect(a)
+   }else{
+    src=ctx.createOscillator();src.type=type
+    src.frequency.setValueAtTime(f,t);src.frequency.exponentialRampToValueAtTime(end,t+d)
+    src.connect(a)
+   }
+   a.gain.setValueAtTime(.0001,t);a.gain.linearRampToValueAtTime(v,t+attack);a.gain.exponentialRampToValueAtTime(.0001,t+d)
+   a.connect(bus);src.start(t);src.stop(t+d)
+  }
+  const rustle=(t,d=.14,f=3500)=>sound(f,d,.17,t,800,'noise',.015)
+  const chime=(f,t=0)=>{sound(f,.47,.072,t);sound(f*2.71,.21,.028,t);sound(f*1.51,.29,.036,t+.012)}
+  const knock=(f,t=0)=>{sound(f,.13,.14,t,f*.56);sound(f*2.72,.06,.06,t,f*2)}
+  switch(kind){
+   case 'add':case 'remove':case 'blocked':case 'full':case 'confirm':
+    knock({add:480,remove:285,blocked:165,full:495,confirm:240}[kind])
+    if(['add','remove','full'].includes(kind))sound(1400,.046,.09,0,580,'noise')
+    if(kind==='full'||kind==='confirm')chime(kind==='full'?1046:784,.056)
+    break
+   case 'aye':sound(650,.17,.1,0,920);break
+   case 'nay':knock(226);break
+   case 'bell':chime(880);break
+   case 'crown':chime(1175);chime(1568,.09);break
+   case 'honor':[659,988,1318].forEach((f,i)=>chime(f,i*.11));break
+   case 'dice':[0,.087,.21,.36,.51,.61,.68].forEach((t,i)=>knock(335+i%3*82,t));break
+   case 'brush':sound(3900,.085,.105,0,1250,'noise',.009);sound(470,.045,.038,0,240);break
+   case 'rail':sound(740*pitch,.065,.042,0,480*pitch);sound(1380*pitch,.036,.017);break
+   case 'land':knock(168);sound(900,.07,.08,0,350,'noise');break
+   case 'flip':rustle(0);rustle(.064,.085,5100);break
+   case 'paper':rustle(0,.34,1900);rustle(.18,.21);break
+   case 'shuffle':
+    rustle(0,.26,1600)
+    for(let i=0;i<12;i++)rustle(.18+i*.034,.08,2450+i%4*850)
+    rustle(.62,.35,2850);knock(184,.93);break
+   case 'pass':knock(180);rustle(0,.11,1100);chime(659,.09);break
+   case 'veto':for(let i=0;i<4;i++){rustle(i*.041,.12,2600-i*480);knock(300-i*44,i*.041)}break
+   case 'lake':sound(480,.23,.12,0,1430);sound(690,.29,.065,.12,1840);break
+   case 'blade':case 'kill':rustle(0,.27,5700);sound(kind==='kill'?1650:590,.29,.07,0,kind==='kill'?220:1840);chime(1318,.095);break
+   case 'switch':sound(330,.42,.1,0,990);sound(990,.45,.09,.1,330);break
+   default:{
+    const notes={start:[196,294,392],success:[392,523,659,784],failure:[392,311,233,196],light:[392,494,587,784],dark:[294,220,175,147]}[kind]
+    if(kind==='success')chime(1046,.36)
+    if(kind==='failure')sound(170,.73,.086,.26,85,'triangle',.09)
+    notes.forEach((f,i)=>{sound(f,.72,.088,i*.105,f,'triangle',.056);sound(f/2,.77,.055,i*.105,f/2,'sine',.06)})
+   }
+  }
+ }catch{}
+}
+
+// Keep capture on the document because a selection rebuilds the board.
+function sweepSeats(e,game,first){
+ const stage=game.stage,vote=stage==='vote',field=vote?'no':'team'
+ const add=!game[field].includes(first),seen=new Set()
+ let active=false
+ const host=document.documentElement
+ function mark(i){
+  if(seen.has(i)||g!==game||game.stage!==stage)return
+  seen.add(i)
+  if(game[field].includes(i)===add)return
+  if(vote)pick('no',i)
+  else if(!add||game.team.length<size())teamTap(i)
+ }
+ function move(p){
+  if(p.pointerId!==e.pointerId)return
+  if(!active){
+   if(Math.hypot(e.clientX-p.clientX,e.clientY-p.clientY)<10)return
+   active=true
+   if(host.hasPointerCapture!==undefined&&host.isConnected)try{host.setPointerCapture(e.pointerId)}catch{}
+   mark(first)
+  }
+  const s=document.elementFromPoint(p.clientX,p.clientY)?.closest('.controls .board .seat')
+  if(s)mark([...s.closest('.board').querySelectorAll('.seat')].indexOf(s)+1)
+ }
+ function stop(p){
+  if(p.pointerId!==e.pointerId)return
+  window.removeEventListener('pointermove',move)
+  window.removeEventListener('pointerup',stop)
+  window.removeEventListener('pointercancel',stop)
+  if(active){
+   const suppress=c=>{if(c.detail&&c.target.closest('.controls .board')){c.preventDefault();c.stopImmediatePropagation()}}
+   const clear=()=>window.removeEventListener('click',suppress,true)
+   window.addEventListener('click',suppress,true)
+   window.addEventListener('pointerdown',clear,{once:true,capture:true})
+   setTimeout(clear,400)
+  }
+ }
+ window.addEventListener('pointermove',move)
+ window.addEventListener('pointerup',stop)
+ window.addEventListener('pointercancel',stop)
+}
+function undoNotice(before,after){
+ document.getElementById('undoNotice')?.remove()
+ const notice=document.createElement('div')
+ notice.id='undoNotice';notice.setAttribute('role','status')
+ const last=before.logs.length>after.logs.length?before.logs.at(-1):null
+ const action=last?(last.f===null?'提案否决':'任务结算'):before.checks?.length>after.checks?.length?'女神传递':after.stage==='draw'?'抽牌结果':before.stage==='done'?'对局结算':before.stage==='quest'?'投票确认':before.stage==='speech'?'开始发言':before.stage==='award'?'确认提案':before.stage==='vote'?'进入投票':before.stage==='prepare'?'确认队伍':before.stage==='kill'?'进入刺杀':before.stage==='team'?'队长确认':'上一步'
+ notice.textContent='已撤销'+action+' · '+roundTitle(after.r)+' '+(phases[after.stage]||'')
+ document.body.append(notice);setTimeout(()=>notice.remove(),1850)
 }

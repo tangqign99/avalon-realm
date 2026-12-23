@@ -21,7 +21,7 @@ function board(list,k,fn){
  const len=list.length
  return '<div class="board '+(k==='no'?'voting':'')+'"><div class="dial">'+compass()+'</div><div class="core">'+crest+'<b>'+(k==='holder'?'<img class=bladeMedal src=media/sword.webp alt=王者之剑>':k==='team'?g.team.length+' / '+size():'<div class="voteTotals"><strong>✓ '+(len-g.no.length)+'</strong><strong>× '+g.no.length+'</strong></div>')+'</b><small>'+roundTitle(g.r)+'</small></div>'+list.map((i,j)=>{
  const a=j*2*Math.PI/len
- return '<button style="left:'+(50+40*Math.sin(a))+'%;top:'+(50-40*Math.cos(a))+'%" class="seat '+(i===g.l?"captain ":"")+(k==='holder'?(canHold(i)?(g.holder===i?'on':'eligible'):'unavailable'):(g[k].includes(i)?'on':''))+'" onclick="'+fn(i)+'">'+(i===g.l?icon('crown'):'')+'<b>'+i+'</b><span>'+esc(g.names[j])+'</span><em>'+seatMarks(i)+'</em>'+(k==='no'?'<i class="voteSign">'+(g.no.includes(i)?'×':'✓')+'</i>':'')+'</button>'
+ return '<button style="left:'+(50+40*Math.sin(a))+'%;top:'+(50-40*Math.cos(a))+'%" class="seat '+(i===g.l?"captain ":"")+(k==='holder'?(canHold(i)?(g.holder===i?'on':'eligible'):'unavailable'):(g[k].includes(i)?'on':''))+'" onclick="'+fn(i)+'">'+(i===g.l?'<i class="leaderTag">'+icon('crown')+'队长</i>':'')+'<b>'+i+'</b><span>'+esc(g.names[j])+'</span><em>'+seatMarks(i)+'</em>'+(k==='no'?'<i class="voteSign">'+(g.no.includes(i)?'×':'✓')+'</i>':'')+'</button>'
  }).join('')+'</div>'
 }
 function draw(){

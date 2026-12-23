@@ -37,7 +37,8 @@ async function paintReport(h,reveal){
  const n=h.names.length,cols=5,bands=Math.ceil(n/cols)
  const done=h.logs.filter(a=>a.f!==null),wins=done.filter(a=>a.ok).length
  const notes=[],roundName=r=>'第'+'〇一二三四五'[r]+'轮'
- const hasDraw=r=>h.mode&&typeof h.deck?.[r-1]==='boolean'&&h.stage!=='night'
+ const drawIndex=r=>r-(h.roundEnd?2:1)
+ const hasDraw=r=>h.mode&&typeof h.deck?.[drawIndex(r)]==='boolean'&&h.stage!=='night'
  if(reveal)for(const e of h.events||[])notes.push(roundName(e.r)+'　'+e.event)
  if(h.why&&!['任务结算','三次任务失败','三次任务成功'].includes(h.why))notes.push(h.why+(h.kill&&!h.why.includes('号被刺')?'　目标 '+h.kill+' 号':''))
  const order=[...new Set(h.logs.map(a=>a.r))]
@@ -111,7 +112,7 @@ async function paintReport(h,reveal){
  box(26,y,835,48,gradient(26,0,861,0,navy,'#496480','#f8ebcc','#f8ebcc'));border(26,y,835,48)
  label(roundName(r)+(hasDraw(r)?'':'　✧'),43,y+24,28,cream,220,'left','SimSun')
  if(hasDraw(r)){
- const swap=h.deck[r-1]
+ const swap=h.deck[drawIndex(r)]
  p.beginPath();p.roundRect(179,y+5,222,38,8)
  p.fillStyle=swap?wine:navy;p.fill();stroke('#e5c68b')
  p.save();p.beginPath();p.arc(201,y+24,16,0,Math.PI*2);p.clip()

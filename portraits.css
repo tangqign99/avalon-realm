@@ -41,7 +41,7 @@ body[data-theme=midnight] #ui .board .seat span{color:#ffe7bb;background:#1a2939
 }
 @media(min-width:761px){
  #ui .game.inGame:has(.councilSide){grid-template-columns:minmax(0,1fr) minmax(0,1.17fr)}
- #ui .game.inGame>.controls{order:2;min-width:0}
+ #ui .game.inGame>.playColumn{order:2;min-width:0}
  #ui .game.inGame>.councilSide{order:1;min-width:0}
 }
 #ui .teamClock{background:transparent;border:1px solid #bd945c80;box-shadow:none;border-radius:24px;min-height:34px;font-size:14px;padding:5px 16px;margin:0 auto 10px;display:flex;align-items:center;gap:8px}
@@ -306,3 +306,101 @@ body[data-theme=midnight] #ui .board.choosing{--spark:#ffe5a2}
 @keyframes realmUrgent{50%{box-shadow:inset 0 0 26px #bb352b45,0 0 0 1px #bc453564}}
 @keyframes realmUndo{0%,100%{opacity:0;transform:translateY(6px)}10%,85%{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){#ui .cupPicker .cupRow button{transition:none;animation:none}}
+#ui .questBlade{padding:14px 12px 16px;background:linear-gradient(115deg,#cf975412,#e3b47120);border:1px solid #ba884e57;border-radius:16px;margin-bottom:14px}
+#ui .questBlade header{display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px}
+#ui .questBlade header img{width:36px;height:36px;border-radius:50%}
+#ui .questBlade header small{border-left:1px solid #b5834c80;padding-left:14px;margin-left:6px;opacity:.8}
+#ui .questFaces{display:flex;justify-content:center;gap:clamp(5px,1vw,12px)}
+#ui .questFaces button{position:relative;display:grid;justify-items:center;gap:8px;flex:1;max-width:117px;min-width:0;padding:9px 1px 7px;margin:0;font-size:14px;border:1px solid #bf935460;border-radius:12px;background:#fffcf540;color:inherit;box-shadow:none}
+#ui .questFaces .seatFace{width:clamp(34px,5vw,48px);height:auto;aspect-ratio:1}
+#ui .questFaces button[aria-pressed=true]{background:linear-gradient(130deg,#af5113,#79330f);color:white;box-shadow:inset 0 0 0 2px #edbf76}
+#ui .questFaces button[aria-pressed=true]:after{content:'✓';position:absolute;top:3px;right:5px;color:#ffe9af;font-weight:bold}
+#ui .questBlade .bladeLabel{margin:13px 0 10px}
+@media(max-width:490px){#ui .questBlade header{font-size:14px;gap:4px}#ui .questBlade header small{padding-left:6px}#ui .questBlade{padding-inline:5px}#ui .questFaces button{font-size:12px}}
+#ui .claimPair,#ui .claimPair>span{display:flex;align-items:center;justify-content:center;gap:9px;font-weight:700}
+#ui .claimPair{margin:9px auto 12px;flex-wrap:wrap}
+#ui .claimPair small{color:inherit;opacity:.78}
+#ui .statement .claims button,dialog.claimDialog .pills button{font-weight:700}
+#ui .board .seat.captain .leaderTag{position:absolute;display:flex;align-items:center;justify-content:center;gap:3px;top:-5px;left:50%;transform:translate(-50%,-100%);color:#ffdf85;background:linear-gradient(#59351c,#301a10);box-shadow:0 2px 5px #33170045;border:1.5px solid #ecc168;border-radius:7px;padding:3px 7px;font:700 12px/1.2 system-ui;white-space:nowrap;z-index:8;width:max-content;pointer-events:none}
+#ui .board .seat .leaderTag svg{position:static;transform:none;translate:none;color:#ffdf85;width:15px;height:15px;margin:0;filter:none}
+@media(max-width:510px){#ui .board .seat.captain .leaderTag{font-size:11px;top:-2px;padding:1px 4px}}
+#ui .relicBox .relicLine{grid-template-columns:auto 1fr auto 30px;gap:5px;min-height:36px;margin-top:3px;padding:4px 0}
+#ui .relicBox .relicLine .adjustClaim{display:grid;place-items:center;margin:0;padding:0;width:30px;height:30px;min-height:30px;background:transparent;border:none;box-shadow:none;color:var(--accent)}
+#ui .relicBox .relicLine .adjustClaim:hover{background:#ae782527}
+#ui .castSeats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#ui .castSeats button,#ui .castRoles button,#ui .failSeats button{display:flex;align-items:center;gap:6px;min-width:0;padding:6px;margin:0;border-radius:10px;border:1px solid var(--edge);background:#b5823410;color:inherit;box-shadow:none;font-size:14px}
+#ui .castSeats button span{text-align:left;font-weight:600;overflow-wrap:anywhere}
+#ui .castSeats small{display:block;font-size:12px;font-weight:400}
+#ui .castSeats button[aria-pressed=true],#ui .castRoles button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:#c48c3b25}
+#ui .castImage{display:block;width:34px;aspect-ratio:2/3;border-radius:8px;border:1px solid #ad8444;flex:none;margin-left:auto}
+#ui .castTitle{margin:12px auto 8px;font-weight:600}
+#ui .castRoles,#ui .failSeats>div{display:flex;flex-wrap:wrap;justify-content:center;gap:5px}
+#ui .castRoles button,#ui .failSeats button{flex-direction:column;justify-content:center;font-size:13px;gap:4px;min-width:52px}
+#ui .castRoles .castImage{width:44px;margin:auto}
+#ui .failSeats{border-top:1px solid var(--edge);padding:9px 0}
+#ui .failSeats strong{display:block;font-size:14px;margin-bottom:7px}
+#ui .failSeats button[aria-pressed=true]{background:#902d23;color:#fff6df;border-color:#f4c47c}
+#ui .failSeats button[aria-pressed=true] span:before{content:'× '}
+@media(max-width:490px){#ui .castSeats button{padding:4px;gap:3px;font-size:13px}#ui .castSeats .castImage{width:32px}#ui .castSeats .seatFace{width:27px;height:27px}#ui .failSeats button{min-width:0;flex:1;padding:4px}}
+@media(orientation:landscape) and (min-width:760px){
+#ui .councilSide .tableTools{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px}
+#ui .councilSide .tableTools>details{background:#b28a4210;border:1px solid var(--edge);border-radius:10px;min-width:0}
+#ui .councilSide .tableTools>details>summary{padding:10px;gap:6px;font-size:14px}
+#ui .councilSide .tableTools>details[open]{grid-column:1/-1;background:#b781301c;padding:0 8px 8px;border-color:var(--accent)}
+}
+#ui .playColumn{display:grid;gap:12px;min-width:0;grid-template-columns:minmax(0,1fr)}
+#ui .playColumn>.tableStatus{display:grid;grid-template-columns:1fr 1.15fr 1fr;padding:12px 0;margin:0;border-radius:12px;--edge:#b7834844;--accent:#b87527}
+body[data-theme=paper] #ui .playColumn>.tableStatus{border-color:#99683273;background:linear-gradient(115deg,#fff9e9b8,#fff4dd91);backdrop-filter:blur(6px)}
+#ui .controls{container-type:inline-size}
+@container (min-width:455px){
+ #ui .controls .castSeats{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #ui .controls .castSeats button{padding:6px;gap:5px;font-size:15px;min-height:61px}
+ #ui .controls .castSeats .castImage{width:clamp(36px,8cqw,46px)}
+ #ui .controls .castSeats .seatFace{width:36px;height:36px}
+}
+#ui .tableStatus>div{grid-template-columns:auto auto;justify-content:center;align-items:center;column-gap:6px}
+#ui .tableStatus small{grid-column:1/-1}
+#ui .tableStatus b,#ui .tableStatus #elapsed{font-size:clamp(15px,2vw,20px)}
+#ui .tableStatus .ico{width:16px;height:16px}
+#ui .councilSide .tableTools>details>summary{font:600 14px/1.4 "PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;letter-spacing:.04em;gap:8px;padding:9px}
+#ui .councilSide .tableTools>details>summary .ico{background:#b8803220;padding:5px;box-sizing:border-box;width:29px;height:29px;border-radius:50%;flex:none}
+#ui .councilSide .tableTools>details>summary:after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin-right:5px}
+#ui .councilSide .tableTools>details[open]>summary:after{transform:rotate(225deg)}
+#ui .controls .castSeats button{min-height:48px;gap:8px;padding:5px 8px;font-size:14px;background:linear-gradient(110deg,#ce913117,transparent);border:1px solid var(--edge)}
+#ui .controls .castSeats button[aria-pressed=true]{border-color:var(--accent);background:#d197342b;box-shadow:inset 3px 0 var(--accent)}
+#ui .controls .castSeats button small{font-weight:600;color:var(--accent)}
+#ui .controls .failSeats{display:flex;align-items:center;gap:8px;padding:5px 0}
+#ui .controls .failSeats strong{margin:0;flex:none;text-align:left}
+#ui .controls .failSeats strong small{display:block;font:500 12px/1.6 system-ui}
+#ui .controls .failSeats>div{flex:1;min-width:0;flex-wrap:nowrap;justify-content:start}
+#ui .controls .failSeats button{flex:0 1 72px;min-width:0;padding:4px 0;gap:2px}
+#ui .controls .failSeats button>span{font-size:12px}
+#ui .journal .questSeal{display:inline-flex;align-items:center;vertical-align:middle;gap:2px}
+#ui .journal .questSeal svg{width:22px;height:22px;fill:currentColor;stroke:#dab165}
+#ui .journal .questSeal path+path{fill:none;stroke:white;stroke-width:2.5;stroke-linecap:round}
+#ui .journal .questSeal svg{width:clamp(15px,1.55vw,21px);height:auto}
+#ui .journal .questSeal{gap:0}
+#ui .journal .compactLine{flex-wrap:wrap}
+#ui .journal .proposalCard .votes span{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:3px;font:650 13px/20px system-ui;padding:0;border-radius:4px}
+#ui .journal .votes svg{width:12px;height:12px;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;fill:none}
+#ui .journal .votes .aboard{box-shadow:inset 0 -2px #cf8a23}
+@media(max-width:480px){
+#ui .controls .failSeats>div{gap:2px}
+#ui .controls .failSeats button>span{font-size:11px}
+#ui .journal .proposalCard .votes span{gap:1px;font-size:12px}
+#ui .journal .votes svg{width:10px}
+#ui .controls .castSeats button{padding:4px;gap:5px}
+}
+#ui .pendingSeats>div.aboard{box-shadow:none}
+#ui .pendingSeats>div>span{justify-self:center;text-align:center;padding-bottom:4px;min-width:min(32px,100%)}
+#ui .pendingSeats>div.aboard>span{box-shadow:inset 0 -3px #c88b31}
+#ui .pendingSeats>div>em{display:grid;place-items:center;justify-self:center;margin:0;padding:0;width:26px;height:20px;text-align:center;line-height:1}
+
+#ui .journal .usedSword{border-radius:50%;object-fit:cover;width:20px;height:20px;vertical-align:middle;margin-right:2px}
+#ui .journal .compactLine>b{white-space:nowrap}
+#ui .finale .candidates button,#ui .finale h3{display:flex;align-items:center;justify-content:center;gap:9px}
+#ui .finale .candidates button:not(.on){color:inherit;background:#ab70251a}
+#ui .finale .seatFace{width:34px;height:34px;flex:none}
+
+#ui .lady .rite :is(.lakeHolder,.pills button){display:flex;align-items:center;justify-content:center;gap:9px}
+#ui .lady .rite .seatFace{width:34px;height:34px;flex:none}

@@ -1,7 +1,7 @@
-const VERSION='avalon-realm-1.1.1'
+const VERSION='avalon-realm-1.1.2'
 const CORE=['portraits.js','portraits.css','./','watch.html','guest.js','sounds.js','legacy-codec.js','cloud.js','pack.js','assets.json','realm.css','settings.js','council.js','realm.js','extras.js','record-editor.js','revisions.js','ledger.js','print.js','night337.js','release.js','table.js','rounds.js','Player-Intelligence/bridge.js','Player-Intelligence/live.js','Player-Intelligence/ui.css','festival.js','app.js','qrcode.js','app.webmanifest','media/icon-192.png','media/shift.webp','media/cups.webp','media/deck-hd.webp','media/deck-back.webp','media/deck-swap.webp','media/lake.webp','media/sword.webp','media/herald.webp','media/heraldry.webp','media/classic-clean.webp']
 
-let progress={version:VERSION.slice('avalon-realm-'.length),percent:0,notes:'滑动组队与投票、高清抽牌、音效与撤销提示'}
+let progress={version:VERSION.slice('avalon-realm-'.length),percent:0,notes:'提案逐张显示任务牌、头像录入身份和本日战报优化'}
 self.addEventListener('message',e=>{if(e.data==='status')e.source?.postMessage({realmUpdate:progress})})
 async function announce(percent){
  progress={...progress,percent}

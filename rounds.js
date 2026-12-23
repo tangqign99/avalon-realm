@@ -20,7 +20,7 @@ function advanceBoundary(){
 }
 function lakeSeats(){return seats().filter(i=>i!==g.lady&&!g.checks.some(c=>c.from===i))}
 function ladyUI(){
- return '<div class="rite"><small>'+roundTitle(g.afterRound?.r||g.r-1)+' · 任务结束</small><img class="lakeHero" src="media/lake.webp" alt=""><h2>湖中女神</h2><p>'+person(g.lady)+'　查验并传给</p><div class="pills">'+lakeSeats().map(i=>btn(person(i),"setOne('lakeChoice',"+i+")",i===g.lakeChoice)).join('')+'</div><p>下一轮发言时记录公开声明</p>'+(g.lakeChoice?cta('已验人 · 确认传递','transferLake()'):'')+'</div>'
+ return '<div class="rite"><small>'+roundTitle(g.afterRound?.r||g.r-1)+' · 任务结束</small><img class="lakeHero" src="media/lake.webp" alt=""><h2>湖中女神</h2><p class="lakeHolder">'+seatFace(g.lady)+esc(g.names[g.lady-1])+'　查验并传给</p><div class="pills">'+lakeSeats().map(i=>btn(seatFace(i)+esc(g.names[i-1]),"setOne('lakeChoice',"+i+")",i===g.lakeChoice)).join('')+'</div><p>下一轮发言时记录公开声明</p>'+(g.lakeChoice?cta('已验人 · 确认传递','transferLake()'):'')+'</div>'
 }
 function transferLake(){
  if(g.stage!=='lady'||!lakeSeats().includes(g.lakeChoice))return
@@ -121,7 +121,8 @@ function drawUI(){
 }
 function assassinUI(){
  const i=g.victim
- return '<div class="rite finale"><div class="assassinPortrait"></div><div class="killTitle"><small>三次任务成功 · 最终判定</small><h2>刺杀梅林</h2><div id="assassinTime">'+clockText(Math.floor((Date.now()-g.killStart)/1000))+'</div></div><p>选择刺客指认的玩家</p><div class="pills">'+seats().map(n=>btn(person(n),"setOne('victim',"+n+")",i===n)).join('')+'</div>'+(i?'<h3>目标　'+person(i)+'</h3><div class="pills">'+btn('命中梅林 · 邪恶方胜','kill(g.victim,true)')+btn('未命中 · 正义方胜','kill(g.victim,false)')+'</div>':'')+'</div>'
+ const candidate=n=>seatFace(n)+esc(g.names[n-1])
+ return '<div class="rite finale"><div class="assassinPortrait"></div><div class="killTitle"><small>三次任务成功 · 最终判定</small><h2>刺杀梅林</h2><div id="assassinTime">'+clockText(Math.floor((Date.now()-g.killStart)/1000))+'</div></div><p>选择刺客指认的玩家</p><div class="pills candidates">'+seats().map(n=>btn(candidate(n),"setOne('victim',"+n+")",i===n)).join('')+'</div>'+(i?'<h3>目标　'+candidate(i)+'</h3><div class="pills">'+btn('命中梅林 · 邪恶方胜','kill(g.victim,true)')+btn('未命中 · 正义方胜','kill(g.victim,false)')+'</div>':'')+'</div>'
 }
 function reelCaptain(){
  const box=document.querySelector('.captainChoice')

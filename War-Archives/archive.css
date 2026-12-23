@@ -149,3 +149,10 @@ button.share:hover{color:white;filter:brightness(1.15)}
 #matrix .voteGrid .cell u{right:0;bottom:0}
 #matrix .voteGrid .cell.focus{outline:none;border-color:var(--gold)}
 #matrix .voteGrid .missionMark small{font-size:10px}
+.campaign .track{justify-content:center;align-items:center;gap:2px}
+.campaign .track i{background:none;border:0;width:clamp(19px,2.5vw,32px);height:auto;filter:drop-shadow(0 2px 1px #30190126)}
+.campaign .track svg{width:100%;height:auto;display:block}
+.campaign .track path{stroke:#d8af68;stroke-width:1;fill:#20587a;stroke-linejoin:round}
+.campaign .track .no path:first-child{fill:#94362c}
+.campaign .track path:last-child{stroke:#fff6da;stroke-width:2.3;stroke-linecap:round;fill:none}
+.campaign .track path{animation:none;stroke-dasharray:none;filter:none}

@@ -479,9 +479,18 @@ function ranking(){
  let scores=active().map(p=>({p,...performance(p.player_id)})).filter(x=>today?x.n>0:kind?x.count>=3:x.n>=3)
  scores.sort((a,b)=>b.rate-a.rate||b.n-a.n)
  const buttons=(key,items,current)=>'<section class="rankMenu '+key+'"><h4>'+({order:'排行指标',side:'阵营筛选',role:'选择角色'})[key]+'</h4><div>'+items.map(([v,label])=>'<button aria-pressed="'+(v===current)+'" data-rank="'+key+'" value="'+esc(v)+'" onclick="selectRank(this)">'+(key==='role'?roleFace(v)+'<span>'+esc(label)+'</span>':esc(label))+'</button>').join('')+'</div></section>'
- const categories=[['rate','胜率'],...Object.entries(kinds).map(([k,v])=>[k,v[0]])]
-
- view.innerHTML=`<div>${tab===1?buttons('order',categories,order):today?'<h2>今日胜率 · '+day+'</h2>':'<h2>角色专精</h2>'}
+ if(tab===1){
+  const groups=[['胜率','rate'],['出征与带队','ride','launch','quest','lead'],['刺杀与掩护','hidden','guard','hit']]
+  const group=groups.find(a=>a.includes(order))||groups[0]
+  const option=(k,v,label,on)=>'<button data-rank="'+k+'" value="'+v+'" aria-pressed="'+on+'" onclick="selectRank(this)">'+label+'</button>'
+  const filters=bySide?['',good,bad].map(v=>option('side',v,v?v+'方':'全部阵营',rankSide===v)):group.slice(1).map(v=>option('order',v,kinds[v][0],order===v))
+  view.innerHTML='<section class="league"><div class="leagueTools"><div>'+groups.map(a=>option('order',a===group?order:a[1],a[0],a===group)).join('')+'</div><div class="leagueSub">'+filters.join('')+'</div></div>'+
+   '<div class="leagueTitle"><h3>'+(kind?kind[0]:rankSide?rankSide+'方胜率':'总胜率')+'</h3><small>'+scores.length+' 人上榜 · 至少 3 局</small></div>'+
+   (kind?'<small class="formula">'+kind[1]+'</small>':'')+
+   '<div class="leagueList">'+(scores.map((x,i)=>'<button class="leagueRow" onclick="openProfile(this.value)" value="'+esc(x.p.player_id)+'"><strong>'+(i+1)+'</strong>'+avatar(x.p)+'<b>'+name(x.p.player_id)+'</b><div class="gauge"><i style="width:'+percent(x.rate)+'"></i></div><span>'+x.w+' '+(kind?kind[2]:'胜')+' / '+x.n+' '+(kind?kind[3]:'局')+'</span><em>'+percent(x.rate)+'</em></button>').join('')||'<p>暂无符合条件的记录</p>')+'</div></section>'
+  return
+ }
+ view.innerHTML=`<div>${today?'<h2>今日胜率 · '+day+'</h2>':'<h2>角色专精</h2>'}
  ${roleOnly?buttons('role',cast.map(r=>[r,r]),rankRole):''}
  ${bySide?buttons('side',[['','总胜率'],[good,'正义方胜率'],[bad,'邪恶方胜率']],rankSide):''}<small>${today?'本机时间 · 当日 12:00 至次日 12:00 前结束的对局':(kind?kind[1]+' · ':'')+'仅在册玩家 · 至少 3 局有效样本'}</small></div>
  <h3 class="rankHeading">${today?'今日胜率':roleOnly?esc(rankRole)+' · 胜率':kind?kind[0]:rankSide?rankSide+'方胜率':'总胜率'}<small>${scores.length} 人</small></h3><div class="ranking">${scores.map((x,i)=>`<button class="rank" onclick="openProfile('${x.p.player_id}')"><strong>${i<3?'♛ ':''}${i+1}</strong>${avatar(x.p)}<b>${name(x.p.player_id)}</b><div class="bar"><i style="width:${percent(x.rate)}"></i></div><span>${x.w} ${kind?kind[2]:'胜'} / ${x.n} ${kind?kind[3]:'局'}</span><em>${percent(x.rate)}</em></button>`).join('')||na}</div>`

@@ -64,7 +64,7 @@ function editRecord(index){
     select('提案结果',a.f===null?'reject':a.ok?'ok':'fail',[['reject','否决'],['ok','发车 · 任务成功'],['fail','发车 · 任务失败']],v=>{a.ok=v==='ok';a.f=v==='reject'?null:a.ok?0:round===4&&s.names.length>=7?2:1;a.by='';paint()})+
     (a.f===null?'':input('失败票数',a.f,v=>a.f=+v,'type="number" min="0" max="4"')+input('出败座号',a.by,v=>a.by=nums(v).join(' ')))+
     select('持剑人',a.holder||0,people(),v=>{a.holder=v||undefined;if(!v){delete a.target;delete a.claim}else s.sword=true;paint()})+
-    (a.holder&&a.f!==null?select('翻转对象',a.target??-1,[[-1,'待补'],[0,'未使用'],...choices()],v=>{a.target=v===-1?null:v;if(v<=0)a.claim=0;paint()})+(a.target?select('用剑声明',a.claim||0,[[0,'待声明'],[1,'原牌成功'],[2,'原牌失败']],v=>a.claim=v):''):'')+
+    (a.holder&&a.f!==null?select('翻转对象',a.target??-1,[[-1,'待补'],[0,'未使用'],...choices()],v=>{a.target=v===-1?null:v;if(v<=0)a.claim=0;paint()})+(a.target?select('用剑声明',a.claim||0,[[0,'待声明'],[1,'原牌成功'],[2,'原牌失败'],[3,'拒绝声明']],v=>a.claim=v):''):'')+
     '<button data-up="'+i+'" '+(count===1?'disabled':'')+'>上移</button> <button data-remove="'+i+'">移除此提案</button></section>'
   }).join('')+'<button data-add="proposal">＋ 新增提案</button>'
  }
@@ -77,7 +77,7 @@ function editRecord(index){
     s.deck[round-1]=v;if(v!==null)s.mode||=1
    })+'</section><p>授剑、翻转对象和声明在「提案」内按队伍修改。</p>'
  }
- d.innerHTML='<h2>纠正记录</h2><nav>'+tabs.map((t,i)=>'<button data-tab="'+i+'">'+t+'</button>').join('')+'</nav><div class="editorFields"></div><div role="alert"></div><footer><button data-exit>取消</button><button data-save class="on">保存新版本</button></footer>'
+ d.innerHTML='<h2>编辑战报</h2><nav>'+tabs.map((t,i)=>'<button data-tab="'+i+'">'+t+'</button>').join('')+'</nav><div class="editorFields"></div><div role="alert"></div><footer><button data-versions>历史版本</button><button data-exit>取消</button><button data-save class="on">保存新版本</button></footer>'
  const area=d.querySelector('.editorFields'),msg=d.querySelector('[role=alert]')
  function paint(){
   bindings=[]
@@ -88,6 +88,7 @@ function editRecord(index){
  d.onclick=e=>{
   const b=e.target.closest('button');if(!b)return
   const p=b.dataset
+  if('versions'in p){if(JSON.stringify(initial)!==JSON.stringify(s))return tablePrompt('请先保存当前修改，再查看历史版本。');d.close();return versionsFor(index)}
   if('exit'in p)return d.close()
   if('save'in p)return commit()
   if(p.tab!=null){section=+p.tab;area.scrollTop=0}

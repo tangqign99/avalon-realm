@@ -219,7 +219,7 @@ function watchBoard(ui,h,focus=false){
  const rows=[1,2,3,4,5].map(k=>{
   const lake=h.checks?.find(c=>c.r===k),s=watchColumns.findLast(x=>x.r===k&&x.holder&&x.f!==null),flip=h.mode&&k<=now?h.deck?.[k-1]:null
   return {lake:lake&&[esc(lake.from)+'→'+esc(lake.to||'?'),['待声明','称正义','称邪恶','拒绝'][lake.claim]||'未声明',['','','evil',''][lake.claim]||''],
-   sword:s&&[esc(s.holder)+(s.target?'→'+esc(s.target):' 持剑'),s.target===0?'未用':s.pending?'待执行':!s.target?'待补录':['待声明','称原成功','称原失败'][s.claim]||'待声明',s.claim===2?'evil':''],
+   sword:s&&[esc(s.holder)+(s.target?'→'+esc(s.target):' 持剑'),s.target===0?'未用':s.pending?'待执行':!s.target?'待补录':['待录入','称原成功','称原失败','拒绝声明'][s.claim]||'待声明',s.claim===2?'evil':''],
    shift:typeof flip==='boolean'?[flip?'互换':'不变','',flip?'flip':'']:null}
  })
  const actions=['lake','sword','shift'].map(key=>rows.some(v=>v[key])?'<div class="actionLine '+key+'">'+rows.map((v,i)=>{
@@ -265,26 +265,51 @@ function watchBoard(ui,h,focus=false){
 }
 const watch=new URLSearchParams(location.search).get('view'),page='watch',el=id=>document.getElementById(id)
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-const swordClaims=['未声明','称原牌为成功','称原牌为失败'],roundTitle=r=>'第'+'〇一二三四五'[r]+'轮'
+const swordClaims=['待录入','称原牌为成功','称原牌为失败','拒绝声明'],roundTitle=r=>'第'+'〇一二三四五'[r]+'轮'
 let g
 function theme(){document.body.dataset.theme=document.body.dataset.theme==='paper'?'midnight':'paper'}
 function tablePrompt(t){alert(t)}
 function poster(){location.assign('./?view='+watch+'&report=1')}
+let retryTimer,busy=false,misses=0
+function retryNow(){
+ if(!busy&&!document.hidden)refreshBoard()
+}
+window.addEventListener('online',retryNow)
+window.addEventListener('pageshow',retryNow)
+document.addEventListener('visibilitychange',retryNow)
 async function refreshBoard(){
+ if(busy)return
+ clearTimeout(retryTimer)
+ busy=true
+ let delay=watch?2000:8000
  const ui=el('ui')
  try{
   const data=cloudEnabled?await cloudRpc(watch?'view':'list',watch?{room:watch}:{}):await (await fetch(watch?'/room/'+watch:'/tables',{cache:'no-store',signal:AbortSignal.timeout(8000)})).json()
   if(!watch){
    ui.innerHTML='<article><h2>同桌对局</h2>'+data.filter(r=>/^[a-f0-9]{32}$/.test(r.id)).map(r=>'<p><a style="color:inherit" href="?view='+r.id+'">圆桌 '+r.id.slice(0,6).toUpperCase()+' · '+Number(r.n)+' 人 · '+roundTitle(Number(r.r))+'　'+Number(r.j)+' : '+Number(r.e)+' ›</a></p>').join('')+(data.length?'':'暂无进行中的对局')+'</article>'
   }else{
-   if(!data)throw Error()
+   if(!data)throw Error('missing')
    if(JSON.stringify(data)!==JSON.stringify(g)||el('watchStatus')?.dataset.offline){watchBoard(ui,data);g=data;try{sessionStorage.setItem('watch:'+watch,JSON.stringify(data))}catch{}}
   }
- }catch{
+  misses=0
+ }catch(error){
   const status=el('watchStatus')
-  if(status){status.textContent='上次进度 · 重连中';status.dataset.offline='1'}
-  else ui.textContent='暂时无法连接同桌服务，正在重试…'
- }finally{setTimeout(refreshBoard,watch?2000:8000)}
+  const missing=error.message==='missing',offline=!navigator.onLine
+  const message=offline?'网络已断开':missing?'未找到对局，可能已结束':error.message.startsWith('服务未就绪')?error.message:error.name==='TimeoutError'?'同步超时':'同步失败'
+  delay=Math.min(30000,1500*2**Math.min(++misses-1,5))
+  if(missing)delay=30000
+  if(!status||offline||missing||misses>1){
+   const target=status||ui
+   target.textContent=(status?'上次进度 · ':'')+message+' '
+   target.dataset.offline='1'
+   const b=document.createElement('button')
+   b.textContent='重试';b.onclick=retryNow;target.append(b)
+   if(missing){const a=document.createElement('a');a.href='./watch.html';a.textContent=' 返回大厅';a.style.color='inherit';target.append(a)}
+  }
+ }finally{
+  busy=false
+  if(navigator.onLine&&!document.hidden)retryTimer=setTimeout(refreshBoard,delay)
+ }
 }
 if(watch)try{
  const saved=JSON.parse(sessionStorage.getItem('watch:'+watch))

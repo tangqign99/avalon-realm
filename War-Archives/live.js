@@ -16,7 +16,13 @@ function variant(g){
  return v.length?v.join('、')+'局':g.roles.includes(missing)?missing:'标准局'
 }
 const crest=w=>'<i class="shield '+(w==='邪恶'?'red':'')+'"></i>'
-function track(g){return '<div class="track">'+[1,2,3,4,5].map(r=>{const a=g.done.find(x=>x.r===r);return '<i class="'+(!a?'':a.ok?'yes':'no')+'" aria-label="'+title(r)+(!a?'未进行':a.ok?'成功':'失败')+'">'+(!a?r:a.ok?'✓':'×')+'</i>'}).join('')+'</div>'}
+function track(g){
+ const badges=g.done.slice().sort((a,b)=>a.r-b.r).map(a=>{
+  const label=title(a.r)+(a.ok?'成功':'失败')
+  return '<i role="img" title="'+label+'" aria-label="'+label+'" class="'+(a.ok?'yes':'no')+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 21 5V12Q20 18 12 22Q4 18 3 12V5Z"/><path d="'+(a.ok?'M7 12l3 3 7-7':'M9 9l6 6m0-6-6 6')+'"/></svg></i>'
+ })
+ return '<div class="track">'+(badges.join('')||'暂无记录')+'</div>'
+}
 function list(f=0){
  winFilter=f
  const rate=w=>!games.length?'—':Math.round(games.filter(g=>g.w===w).length*100/games.length)+'%'

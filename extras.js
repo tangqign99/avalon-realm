@@ -111,7 +111,10 @@ function moreTools(){
 
 function enterKill(){stop();checkpoint();g.killStart=Date.now();g.stage='kill';refresh()}
 function forceEnd(yes){tablePrompt('按此胜方提前结束并补录身份？',()=>{stop();checkpoint();end(yes?'正义':'邪恶','提前结束');refresh()})}
-function failChips(a,i){return '<p>'+roundTitle(a.r)+' · 最终失败牌 '+a.f+' 张</p>'+a.team.map(n=>btn(person(n),'markFail('+i+','+n+')',(a.by||'').split(' ').includes(String(n)))).join('')}
+function failChips(a,i){
+ const marked=(a.by||'').split(' ').filter(Boolean)
+ return '<section class="failSeats"><strong>'+roundTitle(a.r)+'<small>失败票 '+marked.length+'/'+a.f+'</small></strong><div>'+a.team.map(n=>'<button aria-pressed="'+marked.includes(String(n))+'" onclick="markFail('+i+','+n+')">'+seatFace(n)+'<span>'+esc(g.names[n-1])+'</span></button>').join('')+'</div></section>'
+}
 function markFail(i,n){let a=g.logs[i],list=(a.by||'').split(' ').filter(Boolean);n=String(n);if(list.includes(n))list=list.filter(x=>x!==n);else if(list.length<a.f)list.push(n);a.by=list.join(' ');save();render()}
 function followUI(){return g.neutral?.length?'<label>混子跟随<select onchange="g.follow=+this.value;refresh()">'+opt(['未知',...seats().map(seatName)],g.follow||0)+'</select></label>':''}
 
@@ -281,7 +284,7 @@ function declarations(last=g.r-1){
  if(!c&&!a)return ''
  return '<div class="declare"><h3>第'+'〇一二三四五'[last]+'轮 · 公开声明</h3>'+(c?statementCard(c,false,last):'')+(a?statementCard(a,true,last):'')+'</div>'
 }
-const swordClaims=['未声明','称原牌为成功','称原牌为失败']
+const swordClaims=['待录入','称原牌为成功','称原牌为失败','拒绝声明']
 function recordClaim(sword,v,note=false,r=g.r-1){
  const row=(sword?g.logs:g.checks).find(a=>a.r===r&&(!sword||a.f!==null))
  if(note)row.note=v;else row.claim=+v

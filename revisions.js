@@ -67,6 +67,7 @@ function archiveWarnings(h){
   if(h.roundEnd&&typeof h.deck?.[r-1]!=='boolean')out.push(roundTitle(r)+'兰斯洛特抽牌')
  }
  for(const a of h.logs)if(h.sword&&a.f!==null&&(!a.holder||a.target==null))out.push(roundTitle(a.r)+'王者之剑')
+ for(const a of h.logs)if(h.sword&&a.f!==null&&a.target&&!a.claim&&h.logs.some(b=>b.r>a.r))out.push(roundTitle(a.r)+'王者之剑声明')
  return out
 }
 function editActions(i){
@@ -81,7 +82,7 @@ function editActions(i){
   if(a.f===null)return
   const r=a.r,c=h.checks?.find(b=>b.r===r),team=seats.filter(([n])=>a.team.includes(n))
   const optional=rounds.has(r)
-  d.innerHTML+='<section><h3>'+roundTitle(r)+'　'+(a.ok?'成功':'失败')+'</h3><b>王者之剑</b>'+select('sw'+j,'持剑人',team.filter(([n])=>n!==a.l||a.holder===n),a.holder)+select('to'+j,'翻转对象',[[0,'未使用'],...team],a.target)+select('sc'+j,'声明',[[1,'原牌成功'],[2,'原牌失败']],a.claim)+
+  d.innerHTML+='<section><h3>'+roundTitle(r)+'　'+(a.ok?'成功':'失败')+'</h3><b>王者之剑</b>'+select('sw'+j,'持剑人',team.filter(([n])=>n!==a.l||a.holder===n),a.holder)+select('to'+j,'翻转对象',[[0,'未使用'],...team],a.target)+select('sc'+j,'声明',[[1,'原牌成功'],[2,'原牌失败'],[3,'拒绝声明']],a.claim)+
    (optional||c?'<b>湖中女神</b>'+select('fr'+r,'持有人',seats,c?.from)+select('lk'+r,'传给',seats,c?.to)+select('cl'+r,'声明',[[1,'正义方'],[2,'邪恶方'],[3,'拒绝声明']],c?.claim):'')+
    (optional?'<b>兰斯洛特</b>'+select('dr'+r,'抽牌',[[0,'阵营不变'],[1,'阵营互换']],typeof h.deck?.[r-1]==='boolean'?+h.deck[r-1]:null):'')+'</section>'
  })

@@ -46,7 +46,7 @@ function finish(f){
  checkpoint()
  let ok=f!==null&&f<(g.r===4&&g.names.length>=7?2:1)
  cue(f===null?'veto':ok?'success':'failure')
- g.logs.push({r:g.r,l:g.l,team:g.team,no:g.no,holder:g.holder,target:g.target,f,ok,remarks:g.remarks})
+ g.logs.push({r:g.r,l:g.l,team:g.team,no:g.no,holder:g.holder,target:g.sword&&f!==null&&g.target===undefined?0:g.target,f,ok,remarks:g.remarks})
  delete g.remarks;speechPick=null
  g.l=g.l%g.names.length+1;g.team=[];g.no=[];delete g.target;delete g.holder;delete g.firstSpeaker;g.stage='team'
  if(f!==null){if(score()===3&&(!g.good.includes('梅林')||!g.bad.includes('刺客')))end('正义','三次任务成功');else if(score()===3){g.stage='kill';g.killStart=Date.now()}else if(completed().length-score()===3)end('邪恶','三次任务失败');else {g.r++}}
@@ -67,7 +67,7 @@ function turn(){
  if(g.stage==='lady')return ladyUI()
  let a=seats(),team=g.team
  if(g.stage==='night')return nightRoom()
- if(g.stage==='quest')return '<h2>执行任务 · '+team.map(chip).join('')+'</h2>'+(g.sword?swordTargetUI():'')+(!g.sword||g.target!==undefined?missionPicker():'')
+ if(g.stage==='quest')return (g.sword?swordTargetUI():'<h2>执行任务 · '+team.map(chip).join('')+'</h2>')+missionPicker()
  if(g.stage==='kill')return assassinUI()
  return reveal()
 }
@@ -91,31 +91,51 @@ function roleChoices(i){
  const pool=[...g.good,...g.bad,...(g.neutral||[])]
  return ['',...new Set(pool)].filter(r=>!r||r==='忠臣'||g.roles[i]===r||!g.roles.includes(r))
 }
+let reviewFocus
+document.addEventListener('click',event=>{
+ if(!document.querySelector('.idReview .castRoles') || event.target.closest('button,a,input,select,textarea,label,summary,dialog,[role="button"],[onclick]'))return
+ reviewFocus=null
+ render()
+})
+function reviewSeat(i){
+ if(identitySwap?.game===g)return swapIdentity(i)
+ reviewFocus={game:g,i:reviewFocus?.game===g&&reviewFocus.i===i?-1:i};render()
+}
+function reviewRole(i,k){
+ const r=roleChoices(i)[k]
+ if(r===undefined)return
+ g.roles[i]=r
+ const next=seats().map(n=>(i+n)%g.names.length).find(j=>!g.roles[j])
+ reviewFocus={game:g,i:r?(next??-1):i}
+ refresh()
+}
 function identityGrid(){
  const swap=identitySwap?.game===g?identitySwap:null
  const count=seats().filter(n=>g.roles[n-1]).length
+ const i=reviewFocus?.game===g?reviewFocus.i:-1
+ const portrait=id=>'<i class="castImage" style="'+rolePortraitStyle(id)+'"></i>'
  return '<section class="idReview"><header><strong>初始身份 · '+count+' / '+g.names.length+'</strong><button onclick="swapIdentity()">'+(swap?'取消对调':'⇄ 对调身份')+'</button></header>'+
- (swap?'<p>'+(swap.first===null?'请选择两名玩家':(swap.first+1)+' 号 ⇄ 请选择另一名玩家')+'</p>':'')+
- '<div class="idSeats">'+seats().map(n=>{
-  const i=n-1,r=g.roles[i]||'',options=roleChoices(i)
-  const tag=swap?'button':'label'
-  return '<'+tag+(swap?' onclick="swapIdentity('+i+')" aria-pressed="'+(swap.first===i)+'"':'')+'><span>'+(r?'<i class="reviewFace" aria-hidden="true" style="'+rolePortraitStyle(matchPortrait(g.roles,n))+'"></i>':'')+person(n)+'</span><small>'+side(g,i)+'</small>'+
-  (swap?'<strong>'+(r||'未揭晓')+'</strong>':'<select aria-label="'+n+' 号初始身份" onchange="assign('+i+',this.value)">'+opt(options.map(x=>x||'未揭晓'),options.indexOf(r))+'</select>')+'</'+tag+'>'
- }).join('')+'</div></section>'
+ '<div class="castSeats">'+g.names.map((name,j)=>'<button onclick="reviewSeat('+j+')" aria-pressed="'+(swap?swap.first===j:i===j)+'">'+seatFace(j+1)+'<span>'+esc(name)+(g.roles[j]?'<small>'+esc(g.roles[j])+'</small>':'')+'</span>'+(g.roles[j]?portrait(matchPortrait(g.roles,j+1)):'')+'</button>').join('')+'</div>'+
+ (swap?'<p>'+(swap.first===null?'请选择两名玩家':(swap.first+1)+' 号 ⇄ 请选择另一名玩家')+'</p>':i<0?'':'<div class="castTitle">'+person(i+1)+' · 选择身份</div><div class="castRoles">'+roleChoices(i).map((role,k)=>{
+ if(!role)return g.roles[i]?'<button onclick="reviewRole('+i+',0)">清除</button>':''
+ const pool=[...g.good,...g.bad,...(g.neutral||[])]
+ if(role!==g.roles[i]&&g.roles.filter(r=>r===role).length>=pool.filter(r=>r===role).length)return ''
+ return '<button aria-pressed="'+(role===g.roles[i])+'" onclick="reviewRole('+i+','+k+')">'+portrait(portraitIndex(role))+'<span>'+esc(role)+'</span></button>'
+ }).join('')+'</div>')+'</section>'
 }
 function reveal(){
  return Array.from({length:score()===3?g.r-1:g.r},(_,i)=>declarations(i+1)).join('')+identityGrid()+followUI()+'<p>点选每张失败牌的提交者，归档后公开。</p>'+g.logs.map((a,i)=>a.f?failChips(a,i):'').join('')+cta('保存战报 · 结束本局','archive()')
 }
 function assign(i,v){const role=roleChoices(i)[v];if(role===undefined)return;g.roles[i]=role;refresh()}
-function archive(confirmed=false){
- if(!g)return
- if(!confirmed){
-  const missing=archiveWarnings(g)
-  if(missing.length)return tablePrompt('尚缺：'+missing.join('、')+'。取消可返回补录，确认将按暂无记录归档。',()=>archive(true))
- }
- if(manual(g)&&!g.roundEnd&&g.deck.slice(0,g.r).includes(null)&&!confirmed)return tablePrompt('存在待记录轮次，两位兰斯洛特的最终阵营将留空。仍要归档吗？',()=>archive(true))
+function archive(){
+ if(!g||g.stage!=='done')return
+ const empty=g.names.map((_,i)=>g.roles[i]?0:i+1).filter(Boolean)
+ if(empty.length)return tablePrompt('请先补录 '+empty.join('、')+' 号的身份')
+ const missing=archiveWarnings(g)
+ if(missing.length)return tablePrompt('请先补录：'+missing.join('、'))
+ if(manual(g)&&!g.roundEnd&&g.deck.slice(0,g.r).includes(null))return tablePrompt('请补录兰斯洛特阵营转换结果')
  let pool=[...g.good,...g.bad,...(g.neutral||[])]
- for(let role of g.roles.filter(Boolean)){if(role==='忠臣'&&pool.includes(role))continue;if(!pool.includes(role))return tablePrompt('身份数量超出阵容');pool.splice(pool.indexOf(role),1)}
+ for(let role of g.roles.filter(Boolean)){if(!pool.includes(role))return tablePrompt('身份数量超出阵容');pool.splice(pool.indexOf(role),1)}
  for(let a of g.logs)if(a.f){let ids=(a.by||'').trim().split(/[ ,，]+/).map(Number);if(ids.length!==a.f||new Set(ids).size!==ids.length||ids.some(i=>!a.team.includes(i)))return tablePrompt('请检查'+roundTitle(a.r)+'失败票归属')}
  const lastSetup={...defaults(g.names.length),count:g.names.length,roles:[...new Set([...g.good,...g.bad,...(g.neutral||[])].map(x=>allRoles.indexOf(x)).filter(i=>i>=0))],ids:g.player_ids.slice(),mode:g.mode,sword:g.sword,lady:!!g.lady,timing:g.timing,total:g.timing===1?g.seconds:240,per:g.timing===2?g.seconds:60}
  const archived={...g}

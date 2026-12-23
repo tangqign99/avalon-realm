@@ -660,8 +660,8 @@ dialog.drawNotice button:disabled{opacity:.45}
 #ui .finale h2{margin:4px 0}
 #ui .finale h3,#ui .finale p{margin:10px auto 0}
 #ui .finale .pills{margin:8px auto}
-#ui .finale .pills:last-child button:first-child{background:#80251e;color:#fff6dd}
-#ui .finale .pills:last-child button:last-child{background:#234660;color:#fff6dd}
+#ui .finale .pills:not(.candidates):last-child button:first-child{background:#80251e;color:#fff6dd}
+#ui .finale .pills:not(.candidates):last-child button:last-child{background:#234660;color:#fff6dd}
 #ui .finale .pills:has(.seatNum) button:not(.on){color:inherit;background:#ab70251a}
 #ui .finale .pills:has(.seatNum) button.on{background:#781e17;color:#fff5da}
 @media(max-width:600px){.deal{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:25px auto}#ui .deal button.dealSlot{width:100%}.deal:has(:only-child){display:flex}.deal:has(:only-child) .dealSlot{max-width:90px}#ui .finale{column-gap:12px}#ui .finale .assassinPortrait{width:76px}}

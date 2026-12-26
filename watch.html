@@ -1,10 +1,10 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f6e9cd"><title>抵抗组织 阿瓦隆 · 莫德雷德的叛徒版</title>
-<link rel="icon" href="data:,"><link rel="preconnect" href="https://nzbpopxrxniixnhnqktw.supabase.co" crossorigin><style>*{box-sizing:border-box}body{margin:0;background:#101f31;color:#fff1d9;font:15px system-ui}body[data-theme=paper]{background:#fff6e6;color:#36271b}button{cursor:pointer}.ico{width:15px;height:15px}article{max-width:520px;margin:auto;padding:18px}article a{display:block;border:1px solid #bc985988;border-radius:14px;padding:16px;text-decoration:none}
+<link rel="icon" href="data:,"><link rel="preconnect" href="https://nzbpopxrxniixnhnqktw.supabase.co" crossorigin><style>*{box-sizing:border-box}body{margin:0;background:var(--wb);color:var(--wt);font:15px system-ui}button{cursor:pointer}.ico{width:15px;height:15px}article{max-width:520px;margin:auto;padding:18px}article a{display:block;border:1px solid var(--wBorder);border-radius:14px;padding:16px;text-decoration:none}
+body{color-scheme:dark;--yes:#78dfcd;--no:#ffa297;--wGold:#edc384;--wb:#101f31;--wt:#fff1d9;--wBorder:#e3c18838;--wMuted:#c4c8cc}
+body[data-theme=paper]{color-scheme:light;--yes:#106359;--no:#a43526;--wGold:#89531e;--wb:#fff6e6;--wt:#36271b;--wBorder:#9c643435;--wMuted:#70593e}
 #ui .watchShell{
- --yes:#78dfcd;--no:#ffa297;--wGold:#edc384;--wb:#101f31ee;--wt:#fff1d9;--wBorder:#e3c18838;--wMuted:#c4c8cc;
  margin:0 auto;width:min(100%,1000px);padding:6px clamp(8px,2.3vw,22px) max(8px,env(safe-area-inset-bottom));color:var(--wt);background:var(--wb);min-height:100svh;font:14px/1.25 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums
 }
-body[data-theme=paper] #ui .watchShell{--yes:#106359;--no:#a43526;--wGold:#89531e;--wb:#fff6e6e8;--wt:#36271b;--wBorder:#9c643435;--wMuted:#70593e}
 #ui .watchShell button{margin:0;padding:0;min-height:0;box-shadow:none;background:none;color:inherit;border:none;font:inherit;letter-spacing:normal}
 #ui .watchShell header,.watchScore,.watchScore span{display:flex;align-items:center}
 #ui .watchShell header{gap:6px;min-height:46px}
@@ -18,7 +18,20 @@ body[data-theme=paper] #ui .watchShell{--yes:#106359;--no:#a43526;--wGold:#89531
 .watchScore span{gap:9px}
 .watchScore b{font:600 30px/1.1 Georgia}.watchScore i{color:var(--wGold)}
 </style>
-<body data-theme="paper"><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<body data-theme="paper"><script>
+function applyWatchTheme(value){
+ document.body.dataset.theme=value==='midnight'?'midnight':'paper'
+ document.querySelector('meta[name="theme-color"]').content=getComputedStyle(document.body).getPropertyValue('--wb').trim()
+}
+function theme(){
+ applyWatchTheme(document.body.dataset.theme==='paper'?'midnight':'paper')
+ try{localStorage.setItem('realmStyle',document.body.dataset.theme)}catch{}
+}
+try{applyWatchTheme(localStorage.getItem('realmStyle'))}catch{applyWatchTheme('paper')}
+window.addEventListener('storage',event=>{
+ if(event.key==='realmStyle'||event.key===null)applyWatchTheme(event.newValue)
+})
+</script><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="crest" viewBox="0 0 100 110">
 <path d="M50 3L56 17 53 61 50 88 47 61 44 17Z M29 31L40 35 50 31 60 35 71 31 66 39 50 42 34 39Z" fill="currentColor"/>
 <path id="wing" d="M45 27L31 11 34 25 12 17 24 35 17 33Q14 77 45 94L50 104M38 49L28 44Q30 66 43 77L38 49Z M9 48Q3 79 38 97M11 65L2 58M15 75L4 70M23 85L11 82M32 92L22 92" stroke="currentColor" fill="none" stroke-width="2.5"/><use href="#wing" transform="translate(100 0) scale(-1 1)"/>
@@ -51,7 +64,6 @@ const watch=new URLSearchParams(location.search).get('view'),page='watch',el=id=
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const swordClaims=['待录入','称原牌为成功','称原牌为失败','拒绝声明'],roundTitle=r=>'第'+'〇一二三四五'[r]+'轮'
 let g
-function theme(){document.body.dataset.theme=document.body.dataset.theme==='paper'?'midnight':'paper'}
 function tablePrompt(t){alert(t)}
 let retryTimer,busy=false,misses=0
 function retryNow(){

@@ -34,10 +34,10 @@ function draw(){
   return
  }
  const title={history:'圆桌编年史',stats:'骑士档案',watch:'公开战报'}
- const png=cta('保存公开战报','poster({...g,roles:[],logs:g.logs.map(({by,...a})=>a)})')
+ const png=btn(icon('bookOpen')+'保存公开战报','poster({...g,roles:[],logs:g.logs.map(({by,...a})=>a)})')
  const tools='<div class="gameTools">'+btn(icon('undo')+'撤销','undo()')+btn(icon('exit')+'放弃本局','abandon()')+'</div>'+(canSync()?'<small id="syncFlag">'+(g?.room?'对局观战 · '+g.room.slice(0,6).toUpperCase():'正在连接')+'</small>':'')
  const content=page==='portal'?portal():page==='party'?gatheringView():page==='victory'?celebration(db.history[0]):home?lobby():play?(g.stage==='night'?'<article class="controls night">'+nightRoom()+'<footer>'+tools+'</footer></article>':council(tools,png)):(['stats','history'].includes(page)?'':'<h1>'+title[page]+'</h1>')+(page==='stats'?intelligenceUI():archiveUI())
- document.getElementById('ui').innerHTML='<nav>'+(home?'<button id="backPortal" style="margin-right:auto;min-height:40px;height:auto;padding:6px 9px;border:1px solid currentColor;border-radius:12px;font-size:14px;white-space:nowrap" onclick="partyIndex=-1;show(&quot;portal&quot;)">‹ 返回首页</button>':'<div role="button" aria-label="返回首页" tabindex="0" onclick="partyIndex=-1;show(&quot;portal&quot;)" onkeydown="if(event.key===&quot;Enter&quot;)this.click()">'+crest+'<b>抵抗组织 阿瓦隆</b></div>')+nav+'<button aria-label="切换纸色与夜色" title="切换纸色与夜色" onclick="theme()">◐</button>'+'</nav><section class="'+(home?'lobby':play?(g.stage==='night'?'game':'game inGame'):'records')+'">'+content+'</section>'
+ document.getElementById('ui').innerHTML=(play?'':'<nav>'+(home?'<button id="backPortal" style="margin-right:auto;min-height:40px;height:auto;padding:6px 9px;border:1px solid currentColor;border-radius:12px;font-size:14px;white-space:nowrap" onclick="partyIndex=-1;show(&quot;portal&quot;)">‹ 返回首页</button>':'<div role="button" aria-label="返回首页" tabindex="0" onclick="partyIndex=-1;show(&quot;portal&quot;)" onkeydown="if(event.key===&quot;Enter&quot;)this.click()">'+crest+'<b>抵抗组织 阿瓦隆</b></div>')+nav+'<button aria-label="切换纸色与夜色" title="切换纸色与夜色" onclick="theme()">◐</button>'+'</nav>')+'<section class="'+(home?'lobby':play?(g.stage==='night'?'game':'game inGame'):'records')+'">'+content+'</section>'
  
 }
 function compass(){

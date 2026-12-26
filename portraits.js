@@ -24,12 +24,12 @@ window.Portraits=(()=>{
   return 'background-image:url(Player-Intelligence/atlas.jpg);background-size:400% 400%;background-position:'+a%4*100/3+'% '+Math.floor(a/4)*100/3+'%'
  }
  function settings(){
-  return '<details class="versionNews"><summary>'+icon('compassRose')+'圆桌视角</summary><div class="anglePrefs">'+
-   '<div class="direction">'+['↻ 顺时针','↺ 逆时针'].map((label,i)=>'<button type="button" aria-pressed="'+(i===Number(localStorage.angle_mirror==='1'))+'" onclick="Portraits.pref(&quot;mirror&quot;,'+!!i+')">'+label+'</button>').join('')+'</div>'+
-   '<label><input type="checkbox" '+(localStorage.angle_lock==='1'?'checked':'')+' onchange="Portraits.pref(&quot;lock&quot;,this.checked)">锁定旋转</label>'+
-
-   (navigator.vibrate?'<label><input type="checkbox" '+(localStorage.teamBuzz==='0'?'':'checked')+' onchange="localStorage.teamBuzz=+this.checked">选人震动</label>':'')+
-   '<button type="button" onclick="Portraits.pref(\'reset\')">恢复默认朝向</button></div></details>'+cueSettings()
+  return '<details class="versionNews"><summary>'+icon('compassRose')+'圆桌视角</summary><div class="anglePrefs viewPrefs">'+
+   '<div class="direction" role="group" aria-label="座位排列方向">'+['↻ 顺时针','↺ 逆时针'].map((label,i)=>'<button type="button" aria-pressed="'+(i===Number(localStorage.angle_mirror==='1'))+'" onclick="Portraits.pref(&quot;mirror&quot;,'+!!i+')">'+label+'</button>').join('')+'</div>'+
+   '<button type="button" class="resetAngle" onclick="Portraits.pref(\'reset\')">'+icon('undo')+'恢复默认朝向</button>'+
+   '<div class="prefToggles"><label>锁定旋转<input type="checkbox" role="switch" '+(localStorage.angle_lock==='1'?'checked':'')+' onchange="Portraits.pref(&quot;lock&quot;,this.checked)"></label>'+
+   (navigator.vibrate?'<label>选人震动<input type="checkbox" role="switch" '+(localStorage.teamBuzz==='0'?'':'checked')+' onchange="localStorage.teamBuzz=+this.checked"></label>':'')+
+   '</div></div></details>'+cueSettings()
  }
  function pref(k,on){
   if(k==='reset')localStorage.removeItem('tableView')

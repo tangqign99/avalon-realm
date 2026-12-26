@@ -1,7 +1,7 @@
-const VERSION='avalon-realm-1.1.5'
+const VERSION='avalon-realm-1.1.6'
 const CORE=['portraits.js','portraits.css','./','watch.html','watch-enhance.js','guest.js','sounds.js','legacy-codec.js','cloud.js','pack.js','assets.json','realm.css','settings.js','council.js','realm.js','extras.js','record-editor.js','revisions.js','ledger.js','print.js','night337.js','release.js','table.js','rounds.js','Player-Intelligence/bridge.js','Player-Intelligence/live.js','Player-Intelligence/ui.css','festival.js','app.js','qrcode.js','app.webmanifest','media/icon-192.png','media/shift.webp','media/cups.webp','media/deck-hd.webp','media/deck-back.webp','media/deck-swap.webp','media/lake.webp','media/sword.webp','media/herald.webp','media/heraldry.webp','media/classic-clean.webp']
 
-let progress={version:VERSION.slice('avalon-realm-'.length),percent:0,notes:'对局观战与私人笔记、提案与梅林推理、拖动排座、反转抽牌和横屏布局更新'}
+let progress={version:VERSION.slice('avalon-realm-'.length),percent:0,notes:'观战主题同步、梅林推理对比与评分、对局工具和音效设置更新'}
 self.addEventListener('message',e=>{if(e.data==='status')e.source?.postMessage({realmUpdate:progress})})
 async function announce(percent){
  progress={...progress,percent}

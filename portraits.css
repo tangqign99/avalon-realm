@@ -24,14 +24,56 @@ body[data-theme=midnight] #ui .board .seat span{color:#ffe7bb;background:#1a2939
 #ui .board .seat.on:after,#ui .board .seat .voteSign{top:-6%;right:-7%;bottom:auto;left:auto;background:#206558;color:white;position:absolute;border-radius:50%;font:600 clamp(14px,4cqw,20px)/1.35 system-ui;width:1.35em;height:1.35em}
 #ui .board .seat.on .voteSign{background:#982a3a}
 #ui .board .seat em:has(img){bottom:12%;left:-14%}
-.anglePrefs{display:flex;align-items:center;justify-content:center;gap:20px;flex-wrap:wrap;padding:16px 0}
-.anglePrefs label{display:flex;gap:7px;align-items:center}
+.anglePrefs{
+ --pref-ink:#53331a;--pref-accent:#934211;--pref-line:#a36b3047;--pref-bg:#fffaf0ad;--pref-off:#b9aa95;
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 10px;
+ color:var(--pref-ink);font:500 14px/1.3 system-ui,sans-serif;letter-spacing:0;container:prefs / inline-size
+}
+[data-theme=midnight] .anglePrefs{--pref-ink:#ffedcc;--pref-accent:#f0bb72;--pref-line:#ecc48e47;--pref-bg:#162a40;--pref-off:#58677b;color-scheme:dark}
+:is(#ui,dialog) .anglePrefs :is(button,select){
+ display:flex;align-items:center;justify-content:center;gap:5px;margin:0;min-width:0;min-height:40px;
+ padding:5px 12px;border:1px solid var(--pref-line);border-radius:8px;box-shadow:none;
+ background:var(--pref-bg);color:inherit;font:inherit;letter-spacing:0;white-space:nowrap;text-shadow:none
+}
+:is(#ui,dialog) .anglePrefs .ico{width:16px;height:16px;margin:0;color:inherit}
+:is(#ui,dialog) .anglePrefs .direction{display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:3px;background:#97632218;border-radius:10px}
+:is(#ui,dialog) .anglePrefs .direction button{padding:4px;min-height:36px;background:none;border-color:transparent}
+:is(#ui,dialog) .anglePrefs :is(.direction button[aria-pressed=true],.cuePrefs>button){
+ background:linear-gradient(#ae551d,#873c10);color:#fff8e8;border-color:#984811;box-shadow:inset 0 1px #fff3,0 2px 4px #55270421
+}
+:is(#ui,dialog) .anglePrefs .resetAngle{color:var(--pref-accent)}
+.prefToggles,.cueVolume{display:flex;grid-column:1/-1;align-items:center;gap:8px}
+:is(#ui,dialog) .prefToggles label{
+ display:flex;align-items:center;justify-content:space-between;gap:6px;flex:1;min-width:0;min-height:42px;
+ white-space:nowrap;cursor:pointer;padding:4px 12px;margin:0;font:inherit;color:inherit;
+ background:var(--pref-bg);border:1px solid var(--pref-line);border-radius:9px
+}
+:is(#ui,dialog) .prefToggles input[role=switch]{
+ appearance:none;-webkit-appearance:none;flex:none;display:block;box-sizing:border-box;
+ width:36px;height:21px;min-height:0;margin:0;padding:3px;border:0;border-radius:20px;cursor:pointer;
+ background:var(--pref-off);box-shadow:inset 0 1px 3px #20180330
+}
+:is(#ui,dialog) .prefToggles input[role=switch]:before{content:"";display:block;width:15px;height:15px;border-radius:50%;background:#fffdf4;box-shadow:0 1px 2px #37210766}
+:is(#ui,dialog) .prefToggles input[role=switch]:checked{background:#a34b17}
+:is(#ui,dialog) .prefToggles input[role=switch]:checked:before{transform:translateX(15px)}
+:is(#ui,dialog) .anglePrefs :focus-visible{outline:2px solid var(--pref-accent);outline-offset:2px}
+:is(#ui,dialog) .cueVolume label{margin:0;font:inherit;white-space:nowrap}
+:is(#ui,dialog) .cueVolume input[type=range]{flex:1;min-width:0;width:0;min-height:34px;margin:0;padding:0;accent-color:var(--pref-accent);cursor:pointer;border:none;background:none;box-shadow:none}
+.cueVolume output{min-width:4ch;color:var(--pref-accent);text-align:right;font-weight:650;font-variant-numeric:tabular-nums}
+:is(#ui,dialog) .cuePrefs select{width:100%;display:block;text-align:left;text-align-last:left}
+:is(#ui,dialog) .cuePrefs>button{min-width:90px}
+@container prefs (max-width:360px){
+ :is(#ui,dialog) .anglePrefs :is(button,select,.prefToggles label){font-size:13px;padding-inline:6px}
+ :is(#ui,dialog) .prefToggles{gap:4px}
+ :is(#ui,dialog) .prefToggles label{gap:3px}
+ :is(#ui,dialog) .anglePrefs .resetAngle .ico{display:none}
+ :is(#ui,dialog) .cuePrefs>button{min-width:70px}
+}
 @media(prefers-reduced-motion:reduce){#ui .board .seat,#cards .card .avatar{transition:none}}
 #ui #setupForm .seatList>div{grid-template-columns:71px minmax(76px,142px) 32px;gap:5px}
 #ui #setupForm .seatList>div>button:last-child{width:30px;min-height:30px;height:30px;align-self:center;padding:0;font-size:16px;line-height:1;border-radius:9px}
 #ui .seatPhoto{width:34px;height:34px;border-radius:50%;box-shadow:0 0 0 1px #bf995d}
-#ui .councilSide .anglePrefs{gap:12px}
-#ui .councilSide .versionNews{margin-top:8px}
+
 #ui .turnable .seat{touch-action:manipulation}
 #ui #setupForm .seatList>div .seatPhoto{box-sizing:border-box;display:block;align-self:center;min-height:0;height:34px;width:34px;padding:0}
 #ui #setupForm .seatHandle{display:grid;grid-template-columns:32px 34px;gap:5px;touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;cursor:grab}
@@ -64,16 +106,14 @@ body[data-theme=midnight] #ui .board .seat span{color:#ffe7bb;background:#1a2939
 #ui .voteTotals{display:flex;gap:.3em;font:700 clamp(14px,4.4cqw,22px) system-ui}
 #ui .voteTotals strong{background:#006652;color:white;padding:.18em .35em;border-radius:6px;white-space:nowrap}
 #ui .voteTotals strong+strong{background:#ad1e39}
-#ui .direction{display:flex;gap:5px}
-#ui .direction button[aria-pressed=true]{background:#954314;color:#fff3d8;border-color:#f6c575}
-#ui .councilSide{--accent:#a34a12;--tint:#b9741c12;--edge:#a6733940;gap:12px}
-body[data-theme=midnight] #ui .councilSide{--accent:#ffcd83;--tint:#f4c26a12;--edge:#cfa96840}
-#ui .councilSide :is(.journal,.tableTools){padding:4px 16px}
-#ui .councilSide :is(.journal,.tableTools)>details{background:transparent;border:none;margin:0;padding:0}
-#ui .councilSide .tableTools>details+details{border-top:1px solid var(--edge)}
-#ui .councilSide :is(.journal,.tableTools)>details>summary{display:flex;align-items:center;justify-content:start;gap:10px;padding:13px 0;font-size:15px;font-weight:500}
-#ui .councilSide :is(.journal,.tableTools)>details>summary:after{margin-left:auto;color:var(--accent)}
-#ui .councilSide :is(.journal,.tableTools) summary .ico{width:19px;height:19px;color:var(--accent)}
+#ui .inGame{--accent:#a34a12;--tint:#b9741c12;--edge:#a6733940}
+#ui .councilSide{gap:12px}
+body[data-theme=midnight] #ui .inGame{--accent:#ffcd83;--tint:#f4c26a12;--edge:#cfa96840}
+#ui .councilSide .journal{padding:4px 16px}
+#ui .councilSide .journal>details{background:transparent;border:none;margin:0;padding:0}
+#ui .councilSide .journal>details>summary{display:flex;align-items:center;justify-content:start;gap:10px;padding:13px 0;font-size:15px;font-weight:500}
+#ui .councilSide .journal>details>summary:after{margin-left:auto;color:var(--accent)}
+#ui .councilSide .journal summary .ico{width:19px;height:19px;color:var(--accent)}
 #ui .councilSide summary small,.running small{font:12px system-ui;border-radius:20px;border:1px solid var(--edge);padding:2px 9px;color:var(--accent)}
 #ui .running{margin-bottom:4px;background:var(--tint);border:1px solid var(--edge);padding:12px;border-radius:9px}
 #ui .running header{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600}
@@ -360,8 +400,6 @@ body:not([data-theme=paper]) #ui .proposalTally .against{color:#ffa297}
 @media(max-width:600px){#ui .deal.spread.opened{row-gap:18px}}
 @media(prefers-reduced-motion:reduce){#ui .deal.spread.opened button.dealSlot.revealed{transition:none}}
 
-#ui .anglePrefs select{max-width:100%;padding:.5em;border:1px solid #ba935d;border-radius:.5em;color:inherit;background:transparent}
-#ui .anglePrefs select option{color:#302017;background:#fff5e4}
 
 .cardArt.back,.cardArt.swap{background-position:center;background-size:100% 100%;background-repeat:no-repeat}
 .cardArt.back{background-image:url(media/deck-back.webp)}
@@ -454,10 +492,6 @@ body:not([data-theme=paper]) #ui .proposalTally .against{color:#ffa297}
  #ui .controls .castSeats .castImage{width:clamp(36px,8cqw,46px)}
  #ui .controls .castSeats .seatFace{width:36px;height:36px}
 }
-#ui .councilSide .tableTools>details>summary{font:600 14px/1.4 "PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;letter-spacing:.04em;gap:8px;padding:9px}
-#ui .councilSide .tableTools>details>summary .ico{background:#b8803220;padding:5px;box-sizing:border-box;width:29px;height:29px;border-radius:50%;flex:none}
-#ui .councilSide .tableTools>details>summary:after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin-right:5px}
-#ui .councilSide .tableTools>details[open]>summary:after{transform:rotate(225deg)}
 #ui .controls .castSeats button{min-height:48px;gap:8px;padding:5px 8px;font-size:14px;background:linear-gradient(110deg,#ce913117,transparent);border:1px solid var(--edge)}
 #ui .controls .castSeats button[aria-pressed=true]{border-color:var(--accent);background:#d197342b;box-shadow:inset 3px 0 var(--accent)}
 #ui .controls .castSeats button small{font-weight:600;color:var(--accent)}
@@ -535,23 +569,51 @@ body[data-theme=midnight] #ui .journal .votes .aboard{box-shadow:inset 0 0 0 1px
  #ui .scoreBand .track{max-width:30cqw}
 }
 
-/* Keep the four disclosure controls anchored above their full-width content. */
-#ui .councilSide .tableTools{position:relative;display:block;padding:64px 8px 8px;overflow-anchor:none}
-#ui .councilSide .tableTools:has(>details:nth-child(3)){padding-top:118px}
-#ui .councilSide .tableTools>details{position:static;margin:0;padding:0;border:0;background:transparent}
-#ui .councilSide .tableTools>details>summary{position:absolute;box-sizing:border-box;left:8px;top:8px;width:calc(50% - 11px);height:48px;border:1px solid var(--edge);border-radius:10px;background:#b28a4210;cursor:pointer;transition:background .16s,box-shadow .16s}
-#ui .councilSide .tableTools>details:only-child>summary{width:calc(100% - 16px)}
-#ui .councilSide .tableTools>details:nth-child(even)>summary{left:calc(50% + 3px)}
-#ui .councilSide .tableTools>details:nth-child(n+3)>summary{top:62px}
-#ui .councilSide .tableTools>details[open]>summary{color:var(--accent);border-color:var(--accent);background:linear-gradient(#fff4,#be87351f);box-shadow:inset 0 1px #fff9,0 3px 0 #a77536,0 5px 9px #45230738}
-#ui .councilSide .tableTools>details[open]{padding:8px;border:1px solid var(--edge);border-radius:10px;background:#b7813010}
-@media(max-width:490px){
- #ui .councilSide .tableTools>details>summary{gap:4px;font-size:13px;padding:4px}
- #ui .councilSide .tableTools>details>summary .ico{width:22px;height:22px;padding:3px}
- #ui .councilSide .tableTools>details>summary small{padding:1px 3px;font-size:10px}
+/* Keep the action row in place when its private panel opens. */
+#ui .matchActions{position:relative;width:100%;min-width:0;container:actions / inline-size}
+#ui .matchActions .hunt{position:static;margin:0;padding:0;border:0;background:none}
+#ui .hunt+.gameTools{position:absolute;top:0;right:0;width:calc((100% - 6px)*2/3);gap:6px;margin:0;max-width:none}
+#ui .matchActions:has(.hunt){max-width:516px}
+#ui .matchActions .hunt>summary{display:flex;justify-content:center;align-items:center;gap:6px;width:calc((100% - 12px)/3);min-height:46px;box-sizing:border-box;cursor:pointer;font:600 15px system-ui;letter-spacing:0;padding:4px;white-space:nowrap}
+#ui .matchActions .hunt>summary:after,#ui .tableTools>details>summary:after{display:none}
+#ui .matchActions .hunt>summary .ico{width:18px;height:18px;margin:0}
+#ui .matchActions .hunt[open]>summary{border-color:#ae6c21;box-shadow:inset 0 1px #fff9,0 2px #a77536}
+#ui #huntBody{padding:6px 0;text-align:left}
+#ui .matchActions .gameTools button{white-space:nowrap;letter-spacing:0;min-width:0}
+@container actions (max-width:390px){
+ #ui .matchActions :is(.hunt>summary,.gameTools button){font-size:13px;padding:3px;gap:3px}
+ #ui .matchActions :is(.hunt>summary,.gameTools button) .ico{width:15px}
 }
-
-#ui .gameTools button:first-child,#ui .night .captainActions button.captainChoice,body dialog.captainPicker button:not([aria-pressed=true]),body[data-theme=paper] dialog.captainPicker{background:linear-gradient(#fffdf6,#f6e9cf);color:#583418;border:1px solid #c19f71;border-radius:11px;box-shadow:0 2px 4px #46260714,inset 0 1px white}
+@container actions (max-width:270px){
+ #ui .matchActions :is(.hunt>summary,.gameTools button) .ico{display:none}
+}
+/* Anchor the disclosure summaries above their full-width content. */
+#ui .playColumn .toolPanel{min-width:0;margin:0;padding:8px;border:1px solid var(--edge);border-radius:12px;text-align:center;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+body[data-theme=paper] #ui .toolPanel{background:linear-gradient(115deg,#fff9e9df,#fff4ddd9);box-shadow:0 5px 22px #66331112;text-shadow:none}
+#ui .tableTools{position:relative;container:tools / inline-size;--slots:4;--step:calc((100% + 5px)/var(--slots));padding-top:44px;overflow-anchor:none}
+#ui .tableTools:has(>button:nth-child(3)){--slots:3}
+#ui .tableTools:has(>button:only-child){--slots:1}
+#ui .tableTools>details{position:static;margin:0;padding:0;border:0;background:none}
+#ui .tableTools>details:nth-child(2){--slot:1}
+#ui .tableTools>details:nth-child(3){--slot:2}
+#ui .tableTools>details>summary,#ui .tableTools>button{
+ position:absolute;top:0;left:calc(var(--slot,0)*var(--step));width:calc(var(--step) - 5px);height:44px;min-height:0;
+ display:flex;align-items:center;justify-content:center;gap:5px;box-sizing:border-box;padding:2px;margin:0;white-space:nowrap;
+ border:1px solid var(--edge);border-radius:9px;background:#b28a4210;color:inherit;cursor:pointer;text-shadow:none;box-shadow:none;
+ font:600 14px/1.2 "PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;letter-spacing:0
+}
+#ui .tableTools>button{left:auto;right:0;background:var(--tint);color:var(--accent)}
+#ui .tableTools>details>summary .ico,#ui .tableTools>button .ico{width:17px;height:17px;margin:0;color:var(--accent)}
+#ui .tableTools>details[open]>summary{color:var(--accent);border-color:var(--accent);background:linear-gradient(#fff4,#be87351f);box-shadow:inset 0 1px #fff9,0 3px 0 #a77536,0 5px 9px #45230738}
+#ui .tableTools>details[open]{margin-top:9px;padding:8px;border:1px solid var(--edge);border-radius:10px;background:#b7813010}
+@container tools (max-width:475px){
+ #ui .tableTools>details>summary,#ui .tableTools>button{gap:3px;font-size:clamp(10px,3.45cqi,13px)}
+ #ui .tableTools>button .ico{display:none}
+}
+@container tools (max-width:375px){
+ #ui .tableTools>details>summary .ico{display:none}
+}
+#ui .matchActions .hunt>summary,#ui .gameTools button:first-child,#ui .night .captainActions button.captainChoice,body dialog.captainPicker button:not([aria-pressed=true]),body[data-theme=paper] dialog.captainPicker{background:linear-gradient(#fffdf6,#f6e9cf);color:#583418;border:1px solid #c19f71;border-radius:11px;box-shadow:0 2px 4px #46260714,inset 0 1px white}
 body .captainPicker .seatFace b{padding:0;box-shadow:none}
 #ui .nightRoster{display:flex;justify-content:center;align-items:flex-start;flex-wrap:wrap;gap:10px 16px;margin:14px auto}
 #ui .nightRoster>div{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;max-width:100%}

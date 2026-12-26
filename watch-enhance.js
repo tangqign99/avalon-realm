@@ -1,6 +1,6 @@
 // Compact spectator view. Private notes stay on this device.
 (() => {
- let tab='board',game,notes,notesTheme='midnight',boardTheme='paper',saved=true;
+ let tab='board',game,notes,saved=true;
  const undo=[];
  const key = () => 'avalon-private-watch:' + (watch || 'local');
  function read(){
@@ -23,11 +23,11 @@
  style.textContent = `
  #ui .watchShell{max-width:660px;display:flex;flex-direction:column;height:var(--watchHeight,100dvh);min-height:0;padding-bottom:env(safe-area-inset-bottom,0px)}
  #ui .watchShell>header{flex:none}
- .reportPreview{width:min(94vw,600px);max-height:92dvh;padding:0;border:1px solid #b79258;border-radius:10px;background:#fff6e6}
+ .reportPreview{width:min(94vw,600px);max-height:92dvh;padding:0;border:1px solid var(--wBorder);border-radius:10px;background:var(--wb)}
  .reportPreview::backdrop{background:#100c09aa}
  .reportPreview img{width:100%;display:block}
- .reportPreview footer{display:flex;gap:8px;position:sticky;bottom:0;padding:8px;background:#fff6e6}
- .reportPreview button{flex:1;background:#faefd9;border:1px solid #b79258;border-radius:6px;color:#603614;font:600 14px system-ui;min-height:42px}
+ .reportPreview footer{display:flex;gap:8px;position:sticky;bottom:0;padding:8px;background:var(--wb)}
+ .reportPreview button{flex:1;background:#ad8f571a;border:1px solid var(--wBorder);border-radius:6px;color:var(--wt);font:600 14px system-ui;min-height:42px}
  .reportPreview button:first-child{background:#8d4019;color:white}
  .spectatorBoard{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
  #ui .watchScore{gap:12px;padding:2px 0;font:600 13px system-ui}
@@ -66,12 +66,9 @@
  .spectatorEvent{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--wMuted);white-space:nowrap}
  .spectatorEvent img{width:16px;height:18px;object-fit:contain}
  @media(max-width:360px){.spectatorLine{gap:4px;font-size:12px}.spectatorLine b,.spectatorLine small{font-size:11px}#ui .watchScore{gap:6px}}
- body[data-theme=midnight]:has(.writing){background:#1b1613}
- body[data-theme=midnight] #ui .writing{--wb:#1b1613;--wt:#e0d5ba;--wMuted:#b8ae98;--wGold:#edc578;--wBorder:#cbb89126}
  .writing header{position:relative}
  .writing header h2{position:absolute;left:50%;transform:translateX(-50%);margin:0;font-size:16px}
  .writing header:has([data-offline]) h2{display:none}
- #ui .writing header button{border:none}
  #ui .writing .watchScore>span{display:none}
  .writing .spectatorTrack{max-width:none}
  .writing .spectatorTrack em{width:31px;height:31px;font-size:16px}
@@ -344,11 +341,7 @@
    '<div class="watchScore"></div><div id="watchPane"></div><div class="spectatorTable"></div><div class="spectatorNav" role="tablist" aria-label="观战模式"></div></div>';
   const shell=ui.querySelector('.watchShell');
   const [mode,share]=shell.querySelectorAll('header button');
-  mode.onclick=()=>{
-   theme();
-   if(tab==='notes')notesTheme=document.body.dataset.theme;
-   else boardTheme=document.body.dataset.theme;
-  };
+  mode.onclick=theme;
   share.onclick=async()=>{
    share.disabled=true;share.textContent='生成中…';
    try{await poster(game,false)}
@@ -383,7 +376,6 @@
   }
   shell.style.setProperty('--n',h.names.length);
   shell.classList.toggle('writing',writing);
-  document.body.dataset.theme=writing?notesTheme:boardTheme;
   shell.querySelector('header h2').hidden=!writing;
   shell.querySelector('header strong').textContent=writing?'':h.names.length+' 人局 · '+roundTitle(now)+
    (h.w||['night','lady','kill','done','draw'].includes(h.stage)?' · '+phaseName(h):'');

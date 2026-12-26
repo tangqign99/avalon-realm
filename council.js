@@ -135,15 +135,17 @@ function council(tools,png){
  const active=['team','revise','vote'].includes(g.stage),decl=g.stage==='speech'||(!g.timing&&g.stage==='vote')?declarations():''
  const timer=g.stage==='team'?'<button class="teamClock" onclick="changeTimer()">'+icon('dialTime')+'<span>'+(['不计时','全体发言','轮流发言'][g.timing||0])+'</span>'+(g.timing?'<b>'+clockText(g.seconds)+'</b>':'')+'<i>⌄</i></button>':''
 
- const toolsUI=g.stage==='kill'?privatePanel():moreTools()+Portraits.settings()
+ const hunt=g.stage==='done'?'':privatePanel()
+ const toolsUI=g.stage==='kill'?'':Portraits.settings()+moreTools()
+ const actions='<footer><div class="matchActions">'+hunt+tools+'</div></footer>'
+ const toolbar='<article class="toolPanel"><div class="tableTools">'+toolsUI.replaceAll('<details class=', '<details name="gameTool" class=')+png+'</div></article>'
  const pending=['award','reaward','team','speech','prepare','revise','adjust','vote','quest'].includes(g.stage)
  const current=pending?'<div class="running"><header>'+icon('crown')+g.l+' 号　'+roundTitle(g.r)+' · 提案 '+(1+g.logs.filter(a=>a.r===g.r).length)+'<small>'+({award:'授剑中',reaward:'重新授剑',vote:'投票中',quest:'出征中',speech:'发言中',revise:'调整中',adjust:'调整中'}[g.stage]||'组队中')+'</small></header><div class="pendingSeats">'+seats().map(i=>'<div class="'+(g.team.includes(i)?'aboard':'')+'">'+seatFace(i)+'<span>'+esc(g.names[i-1])+'</span>'+(g.stage==='vote'?(g.no.includes(i)?'<em class=reject>×</em>':'<em>✓</em>'):'')+'</div>').join('')+'</div></div>':''
 
  const journal='<article class="journal"><div class="journalCaption">'+icon('bookOpen')+'提案记录 <small>'+g.logs.length+' 次</small></div>'+current+(g.logs.length?roundLog():'')+'</article>'
  return scoreBand()+((manual(g)&&!g.roundEnd)?'<div class="quickShift">'+lanceUI()+'</div>':'')+
- '<div class="playColumn"><article class="controls '+(g.stage==='award'?'bladeStep':g.stage)+'">'+timer+decl+(active?proposed():['award','reaward'].includes(g.stage)?bladeTable():turn())+(g.stage==='speech'?'':speechBar())+'<footer>'+tools+'</footer></article></div>'+
- '<div class="councilSide">'+journal+(g.stage==='kill'?'':'<div class="powers">'+lanceUI()+checks(g)+'</div>')+
- (toolsUI?'<article class="tableTools">'+toolsUI.replaceAll('<details class=', '<details name="gameTool" class=')+'</article>':'')+png+'</div>'
+ '<div class="playColumn"><article class="controls '+(g.stage==='award'?'bladeStep':g.stage)+'">'+timer+decl+(active?proposed():['award','reaward'].includes(g.stage)?bladeTable():turn())+(g.stage==='speech'?'':speechBar())+actions+'</article>'+toolbar+'</div>'+
+ '<div class="councilSide">'+journal+(g.stage==='kill'?'':'<div class="powers">'+lanceUI()+checks(g)+'</div>')+'</div>'
 
 }
 
@@ -261,8 +263,12 @@ const cueGroups=[
  ['realmResults','胜负',{success:'任务成功',failure:'任务失败',light:'正义方胜利',dark:'邪恶方胜利'}]
 ]
 function cueSettings(){
- return '<details class="versionNews"><summary><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6M19 6q6 6 0 12"/></svg>音效与试听</summary><div class="anglePrefs">'+cueGroups.map(([key,name])=>'<label><input type="checkbox" '+(localStorage[key]==='0'?'':'checked')+' onchange="localStorage.'+key+'=+this.checked">'+name+'</label>').join('')+
- '<label>音量 <input type="range" min="0" max="100" value="'+Number(localStorage.realmVolume??65)+'" oninput="localStorage.realmVolume=this.value"></label><select aria-label="试听音效">'+cueGroups.map(([,n,list])=>'<optgroup label="'+n+'">'+Object.entries(list).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</optgroup>').join('')+'</select><button type="button" onclick="cue(this.previousElementSibling.value,0,true)">试听</button></div></details>'
+ const volume=Number(localStorage.realmVolume??65)
+ const speaker='<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6M19 6q6 6 0 12"/></svg>'
+ return '<details class="versionNews"><summary>'+speaker+'音效与试听</summary><div class="anglePrefs cuePrefs">'+
+ '<div class="prefToggles">'+cueGroups.map(([key,name])=>'<label>'+name+'<input type="checkbox" role="switch" '+(localStorage[key]==='0'?'':'checked')+' onchange="localStorage.'+key+'=+this.checked"></label>').join('')+'</div>'+
+ '<div class="cueVolume"><label for="cueLevel">音量</label><input id="cueLevel" type="range" min="0" max="100" value="'+volume+'" oninput="this.nextElementSibling.value=this.value+&quot;%&quot;;localStorage.realmVolume=this.value"><output for="cueLevel">'+volume+'%</output></div>'+
+ '<select aria-label="试听音效">'+cueGroups.map(([,n,list])=>'<optgroup label="'+n+'">'+Object.entries(list).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</optgroup>').join('')+'</select><button type="button" onclick="cue(this.previousElementSibling.value,0,true)">'+speaker+'试听</button></div></details>'
 }
 function cue(kind,delay=0,preview=false,pitch=1){
  try{

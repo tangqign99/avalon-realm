@@ -1,6 +1,11 @@
 window.Portraits=(()=>{
  const names='阿弟 菜头 淏文 黄桃 鹭文 小洪 小黄 小李 小吴 小小 小小黄 延平 杨洛 振宁'.split(' ')
- const ids=JSON.parse(localStorage.realmPortraits||'{}')
+ let ids={}
+ try{ids=JSON.parse(localStorage.realmPortraits||'{}')||{}}catch{}
+ function spectator(name,seat){
+  const index=names.indexOf(name)
+  return index<0?css({avatar:seat%16}):'background-image:url(media/players/'+index+'.jpg)'
+ }
  function bind(players){
   let changed=false
   names.forEach((n,k)=>{
@@ -170,7 +175,7 @@ window.Portraits=(()=>{
   const p=db.registry.players.find(p=>!p.merged_into&&regLabel(p)===n)
   return '<i class="seatPhoto" style="'+(p?css(p):'')+'"></i>'
  }
- return {bind,css,settings,pref,board,rail,lobby}
+ return {bind,css,settings,pref,board,rail,lobby,spectator}
 })()
 
 

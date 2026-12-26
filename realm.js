@@ -35,7 +35,7 @@ function draw(){
  }
  const title={history:'圆桌编年史',stats:'骑士档案',watch:'公开战报'}
  const png=cta('保存公开战报','poster({...g,roles:[],logs:g.logs.map(({by,...a})=>a)})')
- const tools='<div class="gameTools">'+btn(icon('undo')+'撤销','undo()')+btn(icon('exit')+'放弃本局','abandon()')+'</div>'+(canSync()?'<small id="syncFlag">'+(g?.room?'同桌只读 · '+g.room.slice(0,6).toUpperCase():'正在连接')+'</small>':'')
+ const tools='<div class="gameTools">'+btn(icon('undo')+'撤销','undo()')+btn(icon('exit')+'放弃本局','abandon()')+'</div>'+(canSync()?'<small id="syncFlag">'+(g?.room?'对局观战 · '+g.room.slice(0,6).toUpperCase():'正在连接')+'</small>':'')
  const content=page==='portal'?portal():page==='party'?gatheringView():page==='victory'?celebration(db.history[0]):home?lobby():play?(g.stage==='night'?'<article class="controls night">'+nightRoom()+'<footer>'+tools+'</footer></article>':council(tools,png)):(['stats','history'].includes(page)?'':'<h1>'+title[page]+'</h1>')+(page==='stats'?intelligenceUI():archiveUI())
  document.getElementById('ui').innerHTML='<nav>'+(home?'<button id="backPortal" style="margin-right:auto;min-height:40px;height:auto;padding:6px 9px;border:1px solid currentColor;border-radius:12px;font-size:14px;white-space:nowrap" onclick="partyIndex=-1;show(&quot;portal&quot;)">‹ 返回首页</button>':'<div role="button" aria-label="返回首页" tabindex="0" onclick="partyIndex=-1;show(&quot;portal&quot;)" onkeydown="if(event.key===&quot;Enter&quot;)this.click()">'+crest+'<b>抵抗组织 阿瓦隆</b></div>')+nav+'<button aria-label="切换纸色与夜色" title="切换纸色与夜色" onclick="theme()">◐</button>'+'</nav><section class="'+(home?'lobby':play?(g.stage==='night'?'game':'game inGame'):'records')+'">'+content+'</section>'
  
@@ -123,7 +123,7 @@ function watchBoard(ui,h,focus=false){
  const marks=(lakeInfo?'<span>'+iconPic('lake','湖中女神')+lakeInfo+'</span>':'')+(sword?'<span>'+iconPic('sword','王者之剑')+sword+'</span>':'')+(shift?'<span>'+iconPic('shift','兰斯洛特')+shift+'</span>':'')
  const info=a?'<div class="watchTeam"><b>'+roundTitle(r)+' · '+a.num+' 提</b><span>'+(a.team.length?'队伍 '+esc(a.team.join(' · ')):'组队中')+'</span><strong>'+(Number.isInteger(a.f)?a.f+' 张失败':a.f===null?'未发车':'')+'</strong></div>':''
  const holder=h.lady?'<span>'+iconPic('lake','湖中女神')+esc(h.lady)+' 持有</span>':''
- ui.innerHTML='<div class="watchShell" style="--n:'+n+'"><header><div><small id="watchStatus">● 同桌只读</small><strong>'+stage+'</strong></div><button onclick="theme()" aria-label="切换主题">◐</button><button onclick="poster(g)" aria-label="保存公开战报">保存战报</button></header>'+
+ ui.innerHTML='<div class="watchShell" style="--n:'+n+'"><header><div><small id="watchStatus">● 对局观战</small><strong>'+stage+'</strong></div><button onclick="theme()" aria-label="切换主题">◐</button><button onclick="poster(g)" aria-label="保存公开战报">保存战报</button></header>'+
  '<div class="watchScore"><span>'+scoreCrest(true)+'正义 <b>'+won+'</b></span><i>✦</i><span><b>'+(done.length-won)+'</b> 邪恶'+scoreCrest(false)+'</span></div>'+
  '<div class="watchTabs">'+tabs+'</div>'+actions+'<div class="watchKey"><span class="vYes">✓ 赞成</span><span class="vNo">× 反对</span><span>▣ 入队</span>'+holder+'<button onclick="watchSelect(null)" '+(watchPick===null&&!watchPanned?'disabled':'')+'>'+(watchPick===null&&!watchPanned?'最新':'回最新')+'</button></div>'+
  (cols?'<div class="watchScroll"><div class="watchGrid" style="--count:'+watchColumns.length+';--n:'+n+'"><div class="watchNames"><b>轮 · 提案</b><em>队长</em>'+names+'<strong>赞 : 反</strong><small>结果</small></div>'+cols+'</div></div>':'<div class="watchEmpty">'+crest+'<p>等待第一支队伍</p></div>')+

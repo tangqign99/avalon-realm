@@ -1,14 +1,20 @@
 function dateLabel(h){return h.dateOnly||new Date(h.date).toLocaleString()}
 function installHistory(){
- if(!window.oldRealm||watch||db.v337Imported)return
- const seed=window.oldRealm.map(validate)
+ if(!window.oldRealm||watch)return
+ const through=db.localHistoryThrough||0
+ const seed=window.oldRealm.filter(row=>row.cloudId?row.cloudId>through:!db.v337Imported).map(validate)
+ if(!seed.length)return
  const merged=[...db.history]
  for(const row of seed){
- const i=merged.findIndex(h=>h.date===row.date||h.original&&h.original.index===row.sourceIndex&&h.original.date===row.original.date&&h.original.startTime===row.original.startTime)
+ const matches=h=>h.date===row.date||h.revisions?.[0]?.before?.date===row.date||
+  (row.cloudId&&h.cloudId===row.cloudId)||(row.game_id&&h.game_id===row.game_id)||
+  (row.original&&h.original&&h.original.index===row.sourceIndex&&h.original.date===row.original.date&&h.original.startTime===row.original.startTime)
+ if(db.trash?.some(matches))continue
+ const i=merged.findIndex(matches)
  if(i<0)merged.push(row)
- else if(merged[i].why==='原版导入'&&merged[i].logs.every(a=>a.unknown))merged[i]=row
+ else if(!row.cloudId&&merged[i].why==='原版导入'&&merged[i].logs.every(a=>a.unknown))merged[i]=row
  }
- const next={...db,history:merged.sort((a,b)=>b.date-a.date),v337Imported:true}
+ const next={...db,history:merged.sort((a,b)=>b.date-a.date),v337Imported:true,localHistoryThrough:Math.max(through,...seed.map(row=>row.cloudId||0))}
  store.realm=JSON.stringify(next);db=next
 }
 const manual=h=>!!h.mode&&(h.mode===1||h.manual)
@@ -110,12 +116,15 @@ function roundLog(){
    const seal=ok=>'<svg class="'+(ok?'blue':'red')+'" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 21 5V12Q20 18 12 22Q4 18 3 12V5Z"/><path d="'+(ok?'M7 12l3 3 7-7':'M9 9l6 6m0-6-6 6')+'"/></svg>'
    const blade=a.target>0?'<img class="usedSword" src="media/sword.webp" alt="已使用王者之剑">':''
    const result=a.f===null?'否决':blade+'<span class="questSeal" role="img" aria-label="任务'+(a.ok?'成功':'失败')+'，成功牌'+successes+'张，失败牌'+a.f+'张">'+a.team.map((_,i)=>seal(i<successes)).join('')+'</span>'
-   const sword=a.f!==null&&a.holder&&a.target>0?'　剑 '+a.holder+(a.target?' → '+a.target:'')+(a.claim?' · '+swordClaims[a.claim]:''):''
+   const sword=a.f!==null&&a.holder&&a.target>0?'剑 '+a.holder+' → '+a.target+(a.claim?' · '+swordClaims[a.claim]:''):''
+   const yes=g.names.length-a.no.length,no=a.no.length
    const remarks=speechLines(a.remarks,g.names)
    return `<section class="proposal proposalCard">
     <div class="compactLine"><strong>提案 ${k+1}</strong><div class="proposalTeam">${icon('crown')}${seatFace(a.l)} → ${a.team.map(seatFace).join('')}</div><b class="${a.f===null?'':a.ok?'blue':'red'}">${result}</b></div>
-    <div class="votes">${votes}</div>
-    <div class="proposalTally">${g.names.length-a.no.length} 赞成　${a.no.length} 反对${sword}</div>
+    <div class="proposalVotes"><div class="votes">${votes}</div>
+     <div class="proposalTally" aria-label="${yes} 赞成，${no} 反对"><b class="agree">${yes}<span> 赞成</span></b><b class="against">${no}<span> 反对</span></b></div>
+    </div>
+    ${sword?'<div class="proposalSword">'+sword+'</div>':''}
     ${remarks?'<div class="proposalWords">'+remarks+'</div>':''}
    </section>`
   }).join('')

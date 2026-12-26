@@ -10,6 +10,15 @@ async function loadPrintArt(){
  })
  return Promise.all((window.printArt||['scroll.png','atlas.png','percival.png','classic-clean.png','lake.png','sword.png','shift.png']).concat(window.scoreSheet||'heraldry.png',window.cupSheet||'cups.png').map(async url=>{const img=new Image();img.src=url;await img.decode();return img}))
 }
+function shareImage(c,h){
+ const uri=c.toDataURL(),a=document.createElement('a');a.download='抵抗组织 阿瓦隆-'+h.date+'.png';a.href=uri
+ let dlg=document.createElement('dialog');dlg.className='reportPreview';dlg.innerHTML='<img alt="战报预览"><footer><button>保存 PNG</button><button>系统分享</button><button>关闭</button></footer>'
+ document.body.append(dlg);dlg.querySelector('img').src=uri
+ const [dl,share,close]=dlg.querySelectorAll('button');dl.onclick=()=>{window.cue?.('paper');a.click()};close.onclick=()=>dlg.close();share.hidden=true
+ if(navigator.canShare)c.toBlob(blob=>{let data={files:[new File([blob],a.download,{type:'image/png'})]};if(navigator.canShare(data)){share.hidden=false;share.onclick=()=>navigator.share(data).catch(()=>{})}})
+ dlg.onclose=()=>dlg.remove();dlg.showModal()
+}
+
 async function poster(h,reveal=false){
  try{shareImage(await paintReport(h,reveal&&!watch&&h.stage==='done'),h)}
  catch(e){artwork=null;console.error(e);tablePrompt('战报生成失败，请确认应用已完整解压。')}
@@ -58,7 +67,7 @@ async function paintReport(h,reveal){
  border(10,10,867,bottom+130);border(15,15,857,bottom+120)
  p.drawImage(art,0,0,887,510,0,0,887,510)
  box(0,137,448,42,gradient(0,0,448,0,'#0d1b30','#142641','#13263e'))
- const same=db.history.filter(a=>new Date(a.date).toDateString()===new Date(h.date).toDateString()&&a.date<=h.date).length
+ const same=reveal&&db.history.filter(a=>new Date(a.date).toDateString()===new Date(h.date).toDateString()&&a.date<=h.date).length
  label((reveal&&same?'当日第 '+same+' 局  ·  ':'')+n+' 人局'+(h.end?'  ·  '+Math.round((h.end-h.date)/60000)+' 分钟':''),28,157,22,cream,350,'left')
  if(!reveal){
  box(0,0,448,110,gradient(0,0,448,0,'#071324','#0b1a30','#10233c'))

@@ -81,13 +81,41 @@ function claimFold(sword,r,value){
  row.confirmed=value;refresh()
 }
 function ledgerLine(r,from,to,text,tone='',action=''){
- return '<div class="relicLine"><small>'+roundTitle(r)+'</small><span>'+chip(from)+(to?' → '+chip(to):'')+'</span><b class="'+tone+'">'+text+'</b>'+action+'</div>'
+ return '<div class="relicLine" '+action+'><small>'+roundTitle(r)+'</small><span>'+chip(from)+(to?' → '+chip(to):'')+'</span><b class="'+tone+'">'+text+'</b></div>'
 }
 function claimEntry(h,row,sword){
  if(watch||h!==g||page!=='play'||(sword&&row.target===0))return ''
  if(row.r>=g.r&&g.stage!=='done')return ''
  if(row.r===g.r-1&&['team','award','prepare','lady','draw'].includes(g.stage)&&!row.confirmed)return ''
- return '<button class="adjustClaim" aria-label="'+roundTitle(row.r)+(row.confirmed||row.claim?'修改声明':'补录声明')+'" onclick="editClaim('+sword+','+row.r+')">'+'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 16 16 4l4 4L8 20l-5 1zM13 7l4 4"/></svg></button>'
+ return 'role="button" tabindex="0" title="长按'+(row.confirmed||row.claim?'修改':'补录')+'声明" '+ledgerEditEvents('editClaim('+sword+','+row.r+')')
+}
+function ledgerEditEvents(action){
+ return 'onpointerdown="holdLedgerEdit(event,()=>'+action+')" oncontextmenu="return false" onkeydown="if(event.key===&quot;Enter&quot;||event.key===&quot; &quot;){event.preventDefault();if(!event.repeat)'+action+'}"'
+}
+function holdLedgerEdit(e,edit){
+ if(e.button!==0||!e.isPrimary)return
+ const line=e.currentTarget,controller=new AbortController(),options={signal:controller.signal}
+ const cancel=()=>{clearTimeout(timer);line.classList.remove('holding');controller.abort()}
+ const timer=setTimeout(()=>{
+  cancel()
+  if(!line.isConnected||document.hidden)return
+  // Touch release can otherwise click the newly opened dialog's backdrop.
+  const release=new AbortController(),capture={capture:true,once:true,signal:release.signal}
+  window.addEventListener('click',event=>{
+   release.abort()
+   if(event.detail){event.preventDefault();event.stopImmediatePropagation()}
+  },capture)
+  window.addEventListener('pointerdown',()=>release.abort(),capture)
+  window.addEventListener('pointercancel',()=>release.abort(),capture)
+  edit()
+ },350)
+ line.classList.add('holding')
+ line.setPointerCapture(e.pointerId)
+ line.addEventListener('pointermove',p=>{
+  if(Math.hypot(p.clientX-e.clientX,p.clientY-e.clientY)>9)cancel()
+ },options)
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])line.addEventListener(type,cancel,options)
+ window.addEventListener('blur',cancel,options)
 }
 function editClaim(sword,r){
  const row=(sword?g.logs:g.checks).find(a=>a.r===r&&(!sword||a.f!==null))
@@ -118,7 +146,7 @@ function lakeLedger(h){
 }
 function swordLedger(h){
  const rows=h.logs.filter(a=>a.holder&&a.f!==null)
- if(!rows.length&&!h.holder)return ''
+ if(!rows.length&&!h.holder)return h.sword&&h===g&&page==='play'?relicSection('sword','王者之剑','待授剑',''):''
  return relicSection('sword','王者之剑',h.holder?chip(h.holder)+'持剑':rows.length+' 轮',rows.map(a=>ledgerLine(a.r,a.holder,a.target,a.target===0?'未使用':a.claim?swordClaims[a.claim]:a.target?'已翻转':'待录入','',claimEntry(h,a,true))).join(''))
 }
 function allegiancePanel(){
@@ -126,9 +154,11 @@ function allegiancePanel(){
  const tiles=Array.from({length:4-offset},(_,k)=>{
  const i=k+offset
  const v=g.deck[i],known=typeof v==='boolean'
- return '<button '+(!known||g.stage==='kill'||g.stage==='done'?'disabled':'onclick="editDraw('+i+')"')+'><span class="cardArt '+(!known?'back':v?'swap':'empty')+'"></span><small>'+roundTitle(i+1)+'</small><b>'+(!known?'—':v?'互换':'不变')+'</b></button>'
+ const editable=known&&g.stage!=='kill'&&g.stage!=='done'
+ const label=roundTitle(i+1)+' · '+(!known?'未抽牌':v?'互换':'不变')+(editable?' · 长按修改':'')
+ return '<button title="'+label+'" aria-label="'+label+'" '+(editable?ledgerEditEvents('editDraw('+i+')'):'disabled')+'><small>'+roundTitle(i+1)+'</small><span class="cardArt '+(!known?'back':v?'swap':'empty')+'"></span></button>'
  }).join('')
- return relicSection('shift','兰斯洛特',(shifted(g)?'已互换':'初始阵营')+' · 余 '+(7-n),'<div class="cardRail">'+tiles+'</div>')
+ return '<section class="relicBox shiftBox" aria-label="兰斯洛特 · '+(shifted(g)?'已互换':'初始阵营')+' · 余 '+(7-n)+' 张"><div class="cardRail">'+tiles+'</div></section>'
 }
 
 

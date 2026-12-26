@@ -32,17 +32,19 @@ function remainingCards(){
  const count=g.deck.filter(Boolean).length
  return [...Array(2-count).fill(true),...Array(5-g.deck.filter(v=>v===false).length).fill(false)]
 }
-function cardsMoving(){return !!document.querySelector('.deal[data-dealing]')||document.querySelector('.deal.shuffling .dealSlot:last-child')?.getAnimations?.().some(a=>a.playState==='running')}
-function spreadCards(){
- if(g.stage!=='draw'||g.pendingCard?.value!==undefined||(g.pendingCard&&(!g.pendingCard.pile||cardsMoving())))return
+function cardsMoving(){return !!document.querySelector('.deal[data-dealing]')}
+function shuffledCards(){
  const a=remainingCards()
  for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
- const again=!!g.pendingCard
- g.pendingCard={pile:a};save();render()
- queueMicrotask(()=>animateDeck(again))
+ return a
+}
+function spreadCards(){
+ if(g.stage!=='draw'||g.pendingCard?.value!==undefined||cardsMoving())return
+ g.pendingCard={pile:shuffledCards()};save();render()
+ queueMicrotask(animateDeck)
 }
 function liftOrFlip(button,i){
- if(g.stage!=='draw'||!g.pendingCard?.pile||g.pendingCard.value!==undefined||cardsMoving())return
+ if(g.stage!=='draw'||g.pendingCard?.value!==undefined||cardsMoving())return
  if(button.getAttribute('aria-pressed')==='true')return flipCard(i)
  liftCard(button)
  cue('brush')
@@ -61,11 +63,12 @@ function liftCard(button){
 }
 function flipCard(i,manualValue){
  const p=g.pendingCard
- if(g.stage!=='draw'||p?.value!==undefined)return
- if(p?.pile){
- if(cardsMoving())return
- if(!Number.isInteger(i)||i<0||i>=p.pile.length)return
- g.pendingCard={pile:p.pile,index:i,value:p.pile[i]}
+ if(g.stage!=='draw'||p?.value!==undefined||cardsMoving())return
+ if(manualValue===undefined){
+ // An untouched spread has no saved order until the first draw or shuffle.
+ const pile=p?.pile||shuffledCards()
+ if(!Number.isInteger(i)||i<0||i>=pile.length)return
+ g.pendingCard={pile,index:i,value:pile[i]}
  }else{
  if(!remainingCards().includes(manualValue))return
  g.pendingCard={index:0,value:manualValue,manual:true}
@@ -104,20 +107,23 @@ function drawUI(){
   const button=document.querySelector('.drawPanel .expandDraw')
   if(button&&!button.closest('dialog'))enlargeDraw(button)
  })
- const p=g.pendingCard,remaining=remainingCards(),n=remaining.length
+ const p=g.pendingCard||{},remaining=remainingCards(),n=remaining.length
  const head='<div class="rite drawPanel"><small>'+roundTitle(g.afterRound.r)+' · 任务结束</small><h2>'+emblem('shift')+' 兰斯洛特 <button type="button" class="expandDraw" onclick="enlargeDraw(this)">全屏放大</button></h2>'
- if(!p)return head+'<div class="cardArt back"></div><p>剩余 '+n+' 张　·　空白 '+remaining.filter(v=>!v).length+'　互换 '+remaining.filter(Boolean).length+'</p>'+cta('洗牌并抽卡','spreadCards()')+'<h3>手动录入实体牌</h3><div class="pills">'+[false,true].map(v=>'<button '+(remaining.includes(v)?'':'disabled')+' onclick="flipCard(0,'+v+')"><span class="cardArt '+(v?'swap':'empty')+'"></span>'+(v?'阵营互换':'空白')+'</button>').join('')+'</div></div>'
  const open=typeof p.value==='boolean'
  // Manual results and older saved reveals have no recorded pile.
- const full=Array.isArray(p.pile)
- const count=full?p.pile.length:1
+ const full=!open||Array.isArray(p.pile)
+ const count=full?n:1
  const cards=Array.from({length:count},(_,i)=>{
  const chosen=open&&(!full||i===p.index)
- const value=full?p.pile[i]:p.value
+ const value=full?p.pile?.[i]:p.value
  const title='第'+(i+1)+'张'+(open?(chosen?' · 已选':'')+(value?' · 阵营互换':' · 空白'):'')
  return '<button aria-label="'+title+'" class="dealSlot '+(chosen?'turned':open?'revealed':'')+'" style="--i:'+i+';--offset:'+(((count-1)/2-i)*102)+'%" '+(open?'disabled':'aria-pressed="false"')+' onclick="liftOrFlip(this,'+i+')"><span class="cardArt back"></span>'+(open?'<span class="cardArt front '+(value?'swap':'empty')+'"></span>':'')+'</button>'
  }).join('')
- return head+'<div class="deal '+(full?'spread ':'')+(open?'opened'+(p.value?' swapped':''):'shuffling')+'" onpointerdown="beginCardSweep(event,this)">'+cards+'</div>'+(open?'<h3>'+(full?'第 '+(p.index+1)+' 张 · ':'')+(p.value?'阵营互换':'空白 · 阵营不变')+'</h3>'+cta('确认结果','confirmCard()')+(p.manual?btn('重新录入','delete g.pendingCard;save();render()'):''):'<div class="dealActions"><button onclick="spreadCards()">'+icon('shuffle')+' 再洗一次</button></div>')+'</div>'
+ const deal='<div class="deal '+(full?'spread ':'')+(open?'opened'+(p.value?' swapped':''):'shuffling')+'" onpointerdown="beginCardSweep(event,this)">'+cards+'</div>'
+ if(open)return head+deal+'<h3>'+(full?'第 '+(p.index+1)+' 张 · ':'')+(p.value?'阵营互换':'空白 · 阵营不变')+'</h3>'+cta('确认结果','confirmCard()')+(p.manual?btn('重新录入','delete g.pendingCard;save();render()'):'')+'</div>'
+ const shuffle='<div class="dealActions"><span>点一下抽出，再点翻面<small>剩余 '+n+' 张 · 空白 '+remaining.filter(v=>!v).length+' · 互换 '+remaining.filter(Boolean).length+'</small></span><button onclick="spreadCards()">'+icon('shuffle')+(p.pile?' 再洗一次':' 洗牌')+'</button></div>'
+ const manual='<h3>手动录入实体牌</h3><div class="pills">'+[false,true].map(v=>'<button '+(remaining.includes(v)?'':'disabled')+' onclick="flipCard(0,'+v+')"><span class="cardArt '+(v?'swap':'empty')+'"></span>'+(v?'阵营互换':'空白')+'</button>').join('')+'</div>'
+ return head+deal+shuffle+manual+'</div>'
 }
 function assassinUI(){
  const i=g.victim
@@ -171,7 +177,7 @@ function beginCardSweep(e,row){
  window.addEventListener('pointercancel',done)
 }
 
-function animateDeck(again){
+function animateDeck(){
  const row=document.querySelector('.drawPanel .shuffling')
  if(!row)return
  cue('shuffle')
@@ -184,7 +190,7 @@ function animateDeck(again){
   const stack=(dx,angle)=>'translate('+(x+dx)+'px,'+(y-i*.75)+'px) rotate('+angle+'deg) scale(.94)'
   const pile=stack(0,sign*2)
   return card.animate([
-   {transform:again?'none':pile,offset:0},
+   {transform:'none',offset:0},
    {transform:pile,offset:.19},
    {transform:stack(sign*b.width*.48,sign*9),offset:.32},
    {transform:pile,offset:.43},

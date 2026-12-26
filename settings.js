@@ -37,6 +37,95 @@ function swapSeat(i){
  else{const a=setupState.people;[a[i],a[swapFrom]]=[a[swapFrom],a[i]];swapFrom=-1}
  refreshLobby()
 }
+function startSeatDrag(e){
+ const zone=e.target.closest('.seatHandle')
+ if(!zone||!e.isPrimary||e.button!==0)return
+ const handle=e.target.closest('button')||zone
+ const row=zone.parentElement,list=row.parentElement,rows=Array.from(list.children),from=rows.indexOf(row)
+ const controller=new AbortController(),options={signal:controller.signal}
+ let x=e.clientX,y=e.clientY,ghost,frame,moved=false,to=from
+ const animate=!matchMedia('(prefers-reduced-motion: reduce)').matches
+ handle.setPointerCapture(e.pointerId)
+ // Keep the normal number tap, but swallow the click generated after a drag.
+ const suppress=event=>{
+  if(event.detail){event.preventDefault();event.stopImmediatePropagation()}
+ }
+ function preview(index){
+  if(index===to)return
+  const order=rows.slice()
+  order.splice(index,0,order.splice(from,1)[0])
+  const before=order.map(r=>r.getBoundingClientRect().top)
+  order.forEach((r,i)=>{
+   r.style.order=i
+   r.querySelector('.seatHandle button').textContent=i+1
+  })
+  if(animate)order.forEach((r,i)=>{
+   if(r===row)return
+   r.getAnimations().forEach(a=>a.cancel())
+   const dy=before[i]-r.getBoundingClientRect().top
+   if(dy)r.animate([{transform:'translateY('+dy+'px)'},{transform:'none'}],{duration:150,easing:'ease-out'})
+  })
+  to=index
+  ghost.lastChild.textContent=(to+1)+'号 · '+setupState.people[from]
+ }
+ function position(){
+  ghost.style.left=Math.max(4,Math.min(innerWidth-ghost.offsetWidth-4,x-20))+'px'
+  ghost.style.top=(y<60?y+18:y-55)+'px'
+  const rect=list.getBoundingClientRect()
+  const inside=x>=rect.left&&x<=rect.right&&y>=rect.top&&y<=rect.bottom
+  const step=(rect.height-row.offsetHeight)/(rows.length-1)
+  const slot=Math.round((y-rect.top-row.offsetHeight/2)/step)
+  preview(inside?Math.max(0,Math.min(rows.length-1,slot)):from)
+  row.classList.toggle('dragTarget',inside)
+ }
+ function scrollEdge(){
+  if(!row.isConnected)return finish()
+  const step=y<42?-7:y>innerHeight-42?7:0
+  if(step&&moved){window.scrollBy(0,step);position()}
+  frame=requestAnimationFrame(scrollEdge)
+ }
+ function lift(){
+  clearTimeout(timer)
+  if(!row.isConnected)return finish()
+  ghost=document.createElement('div')
+  ghost.className='lobbyDrag'
+  ghost.setAttribute('aria-hidden','true')
+  ghost.append(row.querySelector('.seatPhoto').cloneNode(),(from+1)+'号 · '+setupState.people[from])
+  document.body.append(ghost)
+  list.classList.add('dragging')
+  row.classList.add('dragOrigin')
+  position();scrollEdge()
+ }
+ const timer=setTimeout(lift,160)
+ function finish(event){
+  if(event?.pointerId!=null&&event.pointerId!==e.pointerId)return
+  clearTimeout(timer);cancelAnimationFrame(frame);controller.abort()
+  if(ghost||moved){
+   handle.addEventListener('click',suppress,{capture:true,once:true})
+   handle.addEventListener('pointerdown',()=>handle.removeEventListener('click',suppress,true),{once:true})
+  }
+  if(!ghost)return
+  if(event?.type==='pointerup'){x=event.clientX;y=event.clientY;position()}
+  ghost.remove()
+  if(!list.isConnected)return
+  if(event?.type==='pointerup'&&to!==from){
+   const people=setupState.people
+   people.splice(to,0,people.splice(from,1)[0])
+   swapFrom=-1
+  }
+  refreshLobby()
+ }
+ handle.addEventListener('pointermove',event=>{
+  if(event.pointerId!==e.pointerId)return
+  x=event.clientX;y=event.clientY
+  if(Math.hypot(x-e.clientX,y-e.clientY)>10)moved=true
+  if(ghost)position()
+  else if(Math.abs(y-e.clientY)>=7){moved=true;lift()}
+ },options)
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])handle.addEventListener(type,finish,options)
+ window.addEventListener('blur',finish,options)
+ window.addEventListener('keydown',event=>{if(event.key==='Escape')finish()},options)
+}
 function roster(change){
  let a=poolList(),people=setupState.people
  change(a,people);db.pool=a;db.names=setupState.people.join(" ");save();refreshLobby()
@@ -89,9 +178,9 @@ function timerControls(){
 }
 function formHTML(){
  const s=setupState,n=s.people.length,pool=poolList()
- return '<div class="roster">'+presetBar()+'<div class="countRow"><h3>'+icon('stats')+'玩家人数</h3><div class="seg">'+[6,7,8,9,10].map(k=>btn(k,'changeCount('+k+')',k===n)).join('')+'</div></div><div class="seatHead"><h3>玩家名称</h3></div><div class="seatList">'+s.people.map((x,i)=>{
+ return '<div class="roster">'+presetBar()+'<div class="countRow"><h3>'+icon('stats')+'玩家人数</h3><div class="seg">'+[6,7,8,9,10].map(k=>btn(k,'changeCount('+k+')',k===n)).join('')+'</div></div><div class="seatHead"><h3>玩家名称</h3></div><div class="seatList" title="长按号码或头像拖动排序" onpointerdown="startSeatDrag(event)">'+s.people.map((x,i)=>{
  const names=[x,...pool.filter(v=>!s.people.includes(v))]
- return '<div>'+btn(String(i+1),'swapSeat('+i+')',swapFrom===i)+Portraits.lobby(x)+'<select aria-label="'+(i+1)+'号玩家" onchange="setSeat('+i+',this.value)">'+names.map(v=>'<option>'+esc(v)+'</option>').join('')+'</select><button title="交换座位" aria-label="交换'+(i+1)+'号座位" class="'+(swapFrom===i?'on':'')+'" onclick="swapSeat('+i+')">⇄</button></div>'
+ return '<div><span class="seatHandle">'+btn(String(i+1),'swapSeat('+i+')',swapFrom===i)+Portraits.lobby(x)+'</span><select aria-label="'+(i+1)+'号玩家" onchange="setSeat('+i+',this.value)">'+names.map(v=>'<option>'+esc(v)+'</option>').join('')+'</select><button title="交换座位" aria-label="交换'+(i+1)+'号座位" class="'+(swapFrom===i?'on':'')+'" onclick="swapSeat('+i+')">⇄</button></div>'
  }).join('')+'</div>'+btn('加入对局','joinTable()')+'</div>'+
  '<div class="rules"><h3>'+icon('crown')+'本局角色</h3>'+roleRows()+
  '<h3>可选规则</h3><div class="toggles">'+['lady','sword'].map((k,i)=>'<label class="switch">'+['湖中女神','王者之剑'][i]+'<input type=checkbox '+(s[k]?'checked':'')+' onchange="setupState.'+k+'=this.checked"></label>').join('')+'</div><h3>计时模式</h3>'+timerControls()+cta(icon('moon')+' 进入夜间行动语音播报　→','startGame()')+'</div>'

@@ -68,18 +68,25 @@ function rankMerlin(names,logs,known){
  for(const a of logs){
   counts[a.r]=(counts[a.r]||0)+1
   if(a.unknown||!Array.isArray(a.no)||!a.team?.length)continue
-  votes.push({a,num:counts[a.r],risk:a.team.some(i=>known.includes(i)),knownYes:known.filter(i=>!a.no.includes(i)).length})
+  const evil=a.team.filter(i=>known.includes(i))
+  votes.push({a,num:counts[a.r],evil,knownYes:known.filter(i=>!a.no.includes(i)).length})
  }
  if(!known.length||candidates.length<2||!votes.length)return {final,rank:[]}
  const rank=candidates.map(i=>{
-  const steps=votes.map(({a,num,risk,knownYes})=>{
+  const steps=votes.map(({a,num,evil,knownYes})=>{
+   const risk=evil.length>0,against=a.no.length,agree=names.length-against
    const yes=+!a.no.includes(i),on=a.team.includes(i)
    const other=candidates.filter(j=>j!==i&&!a.no.includes(j)).length
    const delta=final?(other/(candidates.length-1)-knownYes/known.length)*(2*yes-1):
     on?0:(risk?-1:1)*(yes-1+a.no.length/names.length)
    const why=final?'其余候选 '+other+'/'+(candidates.length-1)+' · 已知席 '+knownYes+'/'+known.length:
     on?'本人在队，不计分':(risk?'含已知席':'无已知席')+' · 全桌 '+(names.length-a.no.length)+'/'+names.length
-   return {r:a.r,num,yes,why,delta}
+   const evidence=(yes?'赞成':'反对')+(risk?'让反方 '+evil.join('、')+' 号上车':'未带已知反方的提案')
+   const split=agree===against?'赞反各半':yes?(agree>against?'多数赞成':'少数赞成'):
+    against>agree?'多数反对，区分度低':against===1?'唯一反对':'少数反对'
+   const salient=!yes&&risk&&agree>against
+   const context=agree+' 赞 '+against+' 反 · '+split+(on?' · 本人在队':'')
+   return {r:a.r,num,yes,why,delta,evidence,context,salient,team:a.team.join('、')}
   })
   return {i,steps,score:steps.reduce((s,v)=>s+v.delta,0)}
  }).sort((a,b)=>b.score-a.score)
@@ -88,7 +95,7 @@ function rankMerlin(names,logs,known){
 }
 function huntBody(){
  const known=knownSeats(),limit=g.bad.length
- const controls='<p>点选已知邪恶方（含自己、奥伯伦和莫德雷德）　'+known.length+' / '+limit+'</p><div class="suspects">'+seats().map(i=>'<button aria-pressed="'+known.includes(i)+'" '+(!known.includes(i)&&known.length>=limit?'disabled':'')+' onclick="markKnown('+i+')">'+seatFace(i)+esc(g.names[i-1])+'</button>').join('')+'</div>'
+ const controls='<p>点选已知反方（含自己）　'+known.length+' / '+limit+'</p><div class="suspects">'+seats().map(i=>'<button aria-pressed="'+known.includes(i)+'" '+(!known.includes(i)&&known.length>=limit?'disabled':'')+' onclick="markKnown('+i+')">'+seatFace(i)+esc(g.names[i-1])+'</button>').join('')+'</div>'
  if(!g.good.includes('梅林'))return '本局未配置梅林'
  if(!known.length)return controls
  const {final,rank}=rankMerlin(g.names,g.logs,known)
@@ -98,12 +105,19 @@ function huntBody(){
  const fmt=x=>Math.abs(x)<.0005?'0':(x>0?'+':'')+x.toFixed(3)
  const rule=final?'三次成功 · 对照两组投票':'未满三次成功 · 队外投票'
  const explain=final?'其余候选赞成率减去已知席赞成率。本人赞成加上差值，反对减去差值。':'本人在队不计分。队中无已知席时，按本人票（赞成 1、反对 0）减全桌赞成率计分。含已知席时反向计分。'
- return controls+'<p>'+rule+' · '+rank[0].steps.length+' 次提案</p><h4>'+lead+'</h4>'+
- (known.length!==limit?'<p>请核对开局已知席，当前仅按所选座号计算。</p>':'')+
+ const step=t=>'<div class="huntStep'+(t.salient?' salient':'')+'" title="'+esc('队伍 '+t.team+' · '+t.why)+'"><span>'+
+  roundTitle(t.r)+'第'+t.num+'提 · '+esc(t.evidence)+'<small>'+esc(t.context)+'</small></span><b>'+fmt(t.delta)+'</b></div>'
+ const candidate=x=>{
+  const key=x.steps.filter(t=>t.salient),other=x.steps.filter(t=>!t.salient)
+  return '<details name="merlinCandidate" class="huntRank"><summary><small>'+x.place+'</small>'+seatFace(x.i)+'<span>'+esc(g.names[x.i-1])+'</span>'+
+   (key.length?'<small class="huntCount">少数反对 '+key.length+' 次</small>':'')+'<b>'+fmt(x.score)+'</b></summary>'+
+   key.map(step).join('')+(key.length&&other.length?'<details><summary>其余 '+other.length+' 次提案</summary>'+other.map(step).join('')+'</details>':other.map(step).join(''))+'</details>'
+ }
+ return controls+'<p><b>'+lead+'</b> · '+rank[0].steps.length+' 次提案</p>'+
+ (known.length!==limit?'<p>只按已选的反方座号判断。</p>':'')+
  (top.length===1&&rank[0].score-rank[1].score<.1?'<p>前两名相差不足 0.1 分，谨慎判断。</p>':'')+
- rank.map(x=>'<details class="huntRank"><summary><small>'+x.place+'</small>'+seatFace(x.i)+'<span>'+esc(g.names[x.i-1])+'</span><b>'+fmt(x.score)+'</b></summary>'+
- x.steps.map(t=>'<div class="huntStep"><span>'+roundTitle(t.r)+' · 提案 '+t.num+'　'+(t.yes?'赞成':'反对')+'<br><small>'+t.why+'</small></span><b>'+fmt(t.delta)+'</b></div>').join('')+'</details>').join('')+
- '<p>'+explain+' 含否决提案，三次成功后按新规则重算整局。分数仅供排序，不代表身份概率。</p>'
+ rank.map(candidate).join('')+
+ '<details><summary>推理依据 · '+rule+'</summary><p>少数反对指过半玩家赞成让已选反方上车时，该玩家投反对票。多人共同反对的提案区分度较低。此标记只影响线索展示顺序。</p><p>'+explain+' 含否决提案，三次成功后按新规则重算整局。分数仅供排序，不代表身份概率。</p></details>'
 }
 function moreTools(){
  return g.stage==='done'?'':privatePanel()+'<details class="strike"><summary>'+icon('blades')+'拍刀</summary><div class="strikeActions">'+btn(icon('blades')+' 刺杀梅林','enterKill()')+'<details><summary>提前结束对局</summary>'+btn('正义方胜','forceEnd(true)')+btn('邪恶方胜','forceEnd(false)')+'</details></div></details>'
@@ -158,15 +172,6 @@ function nightRoom(){
  if(typeof NV==='undefined')return ''
  state.activeRoles=[...g.good,...g.bad,...(g.neutral||[])].map(voiceRole)
  return '<div class="moonDisk">'+icon('moon')+'</div><small>N I G H T　/　夜间主持</small><h2>夜幕降临</h2>'+nightRoster()+captainPanel()+cta('进入夜间行动语音播报','openNightVoice(false)')+cta('天亮 · 开始记录　→',"stop();next('team')")
-}
-
-function shareImage(c,h){
- const uri=c.toDataURL(),a=document.createElement('a');a.download='抵抗组织 阿瓦隆-'+h.date+'.png';a.href=uri
- let dlg=document.createElement('dialog');dlg.innerHTML='<img alt="战报预览"><footer><button>保存 PNG</button><button>系统分享</button><button>关闭</button></footer>'
- document.body.append(dlg);dlg.querySelector('img').src=uri
- const [dl,share,close]=dlg.querySelectorAll('button');dl.onclick=()=>{cue('paper');a.click()};close.onclick=()=>dlg.close();share.hidden=true
- if(navigator.canShare)c.toBlob(blob=>{let data={files:[new File([blob],a.download,{type:'image/png'})]};if(navigator.canShare(data)){share.hidden=false;share.onclick=()=>navigator.share(data).catch(()=>{})}})
- dlg.onclose=()=>dlg.remove();dlg.showModal()
 }
 
 function extrasForReport(h){

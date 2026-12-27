@@ -47,11 +47,34 @@ function applyQuery(reset){
 }
 $('query').onsubmit=e=>{e.preventDefault();applyQuery(false)}
 $('downloads').innerHTML='<button onclick="parent.releasePanel()">恢复与最近删除</button>'+['全量 JSON','胜率清单','逐局全量','角色榜'].map((v,i)=>'<button onclick="parent.download('+i+')">'+v+'</button>').join('')+' <a href="https://tangqign99.github.io/avalon-app/" target="_blank" rel="noopener">原应用 ↗</a>'
-let trigger
+let trigger,loadingReplay=false
 async function openGame(i,b){
- trigger=b;window.listTop=parent.scrollY
- if(!window.replay){b.disabled=true;try{await new Promise((ok,fail)=>{let s=document.createElement('script');s.src='War-Archives/actual.js';s.onload=ok;s.onerror=fail;document.head.append(s)})}catch{alert('请完整解压应用文件');return}finally{b.disabled=false}}
- $('home').hidden=true;$('detail').hidden=false;names=games[i].names;seats=names.map((_,k)=>k+1);parent.archiveTools(games[i].index);replay(games[i]);parent.scrollTo(0,0)
+ if(loadingReplay)return
+ loadingReplay=true
+ const battle=games[i]
+ $('archiveError')?.remove()
+ const top=parent.scrollY
+ try{
+  if(!window.replay){
+   b.disabled=true
+   await new Promise((ok,fail)=>{const s=document.createElement('script');s.src='War-Archives/actual.js';s.onload=ok;s.onerror=fail;document.head.append(s)})
+  }
+  if(!b.isConnected)return
+  // Keep the list visible until the selected record has rendered successfully.
+  replay(battle)
+  parent.archiveTools(battle.index)
+  trigger=b;window.listTop=top
+  $('home').hidden=true;$('detail').hidden=false;parent.scrollTo(0,0)
+ }catch(error){
+  console.error('战报详情加载失败',error)
+  $('detail').hidden=true;$('detail').replaceChildren();$('home').hidden=false
+  const message=document.createElement('p')
+  message.id='archiveError';message.setAttribute('role','alert')
+  message.textContent='战报详情加载失败，请重新点选这场战役或刷新页面。'
+  b.after(message)
+ }finally{
+  b.disabled=false;loadingReplay=false
+ }
 }
 
 list()

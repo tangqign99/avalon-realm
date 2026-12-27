@@ -10,16 +10,15 @@ function replay(g){
  if(g.kill&&g.logs.length)events.push({a:g.logs.at(-1),i:g.logs.length-1,phase:'刺杀'})
  $('detail').innerHTML=`<div class="row warActions"><div><button onclick="closeGame()">‹ 全部战役</button><button onclick="parent.editRecord(game.index)">编辑战报</button><button class="share" onclick="this.disabled=true;parent.shareArchive(game.index).finally(()=>this.disabled=false)">↗ 保存分享复盘</button></div><label>NO. ${g.id}　 /　${g.date}</label><b>${g.w}方胜利</b></div>
  <article class="roster"><div id="identities"></div></article>
- ${g.kill?verdict(killer,g.kill,hit):""}
+ ${g.kill?verdict(killer,g.kill,hit)+'<div id="reviewSlot"></div>':""}
  <div class="grid"><article class="map"><div class="row"><h3>圆桌战术图</h3><small>◆ 出征　·　点座位看表现</small></div><nav id="rounds"></nav><div id="arena"></div><div id="relics"></div><div id="personal"></div></article>
  <div class="stack"><article><div class="row"><h3>战役时间轴</h3><b id="index"></b></div><div id="now" aria-live="polite"></div>
  <input aria-label="回放进度" type="range" min="0" max="${events.length-1}" id="seek" oninput="jump(+this.value)">
  <div class="row"><button id="prev" onclick="jump(pos-1)">‹ 上一步</button><button id="play" onclick="play()">▶ 播放</button><button id="next" onclick="jump(pos+1)">下一步 ›</button></div></article>
- <article><div class="row"><h3>投票热力矩阵</h3><small>✓ 赞成　× 反对　◆ 入队　♛ 队长　败 提交失败牌</small></div><div id="matrix"></div><div id="proposalDetail"></div></article></div></div>
+ <article class="roundLedger"><div class="row"><h3>提案记录</h3><small><b class="vYes">赞成</b>　<b class="vNo">反对</b>　金框上车</small></div><div id="matrix" style="--n:${seats.length}"></div><div id="proposalDetail"></div></article></div></div>
  <article><div class="row"><h3>战役分析</h3><small>全局统计</small></div><div id="metrics"></div><p id="turning"></p><div id="public"></div></article>
 `
- $('matrix').innerHTML=voteMatrix(g)
- $('matrix').firstElementChild.insertAdjacentHTML('beforeend',actionRows(g))
+ $('matrix').innerHTML=proposalHistory(g)
  const known=g.logs.filter(a=>a.no),agree=known.filter(a=>!a.no.length||a.no.length===seats.length).length
  $('metrics').innerHTML=[['组队通过率',pct(g.done.length,g.logs.length)],['全票一致率',pct(agree,known.length)],['提案否决',g.logs.length-g.done.length+' 次'],['失败牌',g.done.reduce((n,a)=>n+a.f,0)+' 张']].map(([k,v])=>'<div>'+k+'<strong>'+v+'</strong></div>').join('')
  const last=g.done.at(-1),four=g.done.find(a=>a.r===4)
@@ -28,6 +27,7 @@ function replay(g){
  $('identities').style.setProperty('--players',seats.length);$('identities').innerHTML=seats.map(s=>'<button class="portraitCard" onclick="choose('+s+')" aria-label="'+s+'号 '+names[s-1]+' '+g.roles[s-1]+'"><canvas width="360" height="600"></canvas><span>'+names[s-1]+'</span></button>').join('')
  document.querySelectorAll('.portraitCard canvas').forEach((canvas,k)=>paintSeat(canvas,k+1,g.roles[k]))
  if(events.length)jump(events.length-1);else{$('arena').textContent=missing;$('seek').disabled=true;['prev','next','play'].forEach(id=>$(id).disabled=true)}
+ if(g.kill)renderMerlinReview(g)
 }
 function portrait(s){
  const role=game.roles[s-1],id=faceIndex(role,s)
@@ -35,18 +35,31 @@ function portrait(s){
  const slot=classicSlot(id),sheet=slot>=0?'classic-clean':id===8?'percival':'atlas',x=slot>=0?slot%2:id===8?0:id%4,y=slot>=0?Math.floor(slot/2):id===8?0:Math.floor(id/4),n=sheet==='atlas'?4:sheet==='percival'?1:2
  return 'background-image:linear-gradient(transparent 55%,#050a14 98%),url(War-Archives/'+sheet+'.jpg);background-size:100% 100%,'+n*100+'% '+n*100+'%;background-position:center,'+100*x/(n-1||1)+'% '+100*y/(n-1||1)+'%'}
 function pct(a,b){return b?Math.round(a/b*100)+'%':missing}
-function voteMatrix(g){
- const headers=g.logs.map((a,i)=>{
-  const num=g.logs.slice(0,i+1).filter(b=>b.r===a.r).length
-  return '<button class="voteHead '+(a.f!==null?'departed':'')+'" onclick="voteAt('+i+')"><b>'+a.r+'·'+num+'</b><small>'+(a.f!==null?'发车':'否决')+'</small></button>'
- }).join('')
- const players=seats.map(s=>'<button class="player" onclick="choose('+s+')">'+s+' '+names[s-1]+'</button>'+g.logs.map((a,i)=>{
-  const on=a.team.includes(s),fail=a.by?.includes(s),no=a.no?.includes(s),vote=!a.no?'—':no?'×':'✓'
-  const label=names[s-1]+' · '+title(a.r)+(a.l===s?' 队长':'')+(on?' 入队':'')+(!a.no?' 票型缺失':no?' 反对':' 赞成')+(fail?' 提交失败牌':'')
-  return '<button onclick="voteAt('+i+')" aria-label="'+label+'" title="'+label+'" class="cell '+(!a.no?'':no?'no':'yes')+(on?' inTeam':'')+(a.f!==null?' departed':'')+'">'+(a.l===s?'<i>♛</i>':'')+'<b>'+vote+'</b>'+(on?'<em>◆</em>':'')+(fail?'<u>败</u>':'')+'</button>'
- }).join('')).join('')
- const result='<span class="player">任务结果</span>'+g.logs.map(a=>'<div class="missionMark '+(a.f===null?'':a.ok?'yes':'no')+'">'+(a.f===null?'—':(a.ok?'成功':'失败')+'<small>'+a.f+' 败票</small>'+(a.f>(a.by?.length||0)?'<small>缺提交人</small>':''))+'</div>').join('')
- return '<div class="heat voteGrid" style="--n:'+g.logs.length+'"><small class="player">轮·提案</small>'+headers+players+result+'</div>'
+function proposalHistory(g){
+ const counts={}
+ return g.logs.map((a,i)=>{
+  const n=counts[a.r]=(counts[a.r]||0)+1,passed=a.f!==null,known=Array.isArray(a.no)
+  const heading=n===1?'<h4>第'+a.r+'轮任务 · 需要'+a.team.length+'名队员</h4>':''
+  const tally=known?(seats.length-a.no.length)+'∶'+a.no.length+' → ':'票型缺失 · '
+  const votes=seats.map(s=>{
+   const on=a.team.includes(s),no=known&&a.no.includes(s)
+   const label=s+'号 '+names[s-1]+(on?' · 上车':'')+(known?no?' · 反对':' · 赞成':' · 票型缺失')
+   return '<span title="'+label+'" aria-label="'+label+'" class="'+(known?no?'no':'yes':'')+(on?' team':'')+'">'+s+'</span>'
+  }).join('')
+  const row='<button class="spectatorProposal '+(passed?'passed':'rejected')+'" data-log="'+i+'" onclick="voteAt('+i+')">'+
+   '<span class="spectatorLine"><strong title="'+names[a.l-1]+'">'+a.l+'号队长 → '+a.team.join('·')+'</strong><small>第'+n+'次组队</small>'+
+   '<b class="'+(passed?'vYes':'vNo')+'">'+tally+(passed?'通过组队':'否决组队')+'</b></span><span class="spectatorVotes">'+votes+'</span></button>'
+  let mission=''
+  if(passed){
+   const cards=Number.isInteger(a.f)&&a.f>=0&&a.f<=a.team.length?
+    '<span class="spectatorCard fail">失败</span>'.repeat(a.f)+'<span class="spectatorCard">成功</span>'.repeat(a.team.length-a.f):''
+   const who=a.f?'<small title="'+failNames(a)+'">出败 '+(a.by?.length?a.by.join('、')+'号':'未录')+(a.by?.length&&a.by.length<a.f?'等':'')+'</small>':''
+   const task=events.findIndex(e=>e.i===i&&e.phase==='任务')
+   mission='<button class="spectatorMission" onclick="jump('+task+')"><strong class="'+(a.ok?'vYes':'vNo')+'">'+(a.ok?'任务成功':'任务失败')+'</strong><span class="spectatorCards">'+cards+'</span>'+who+'</button>'
+  }
+  const actions=Object.values(proposalActions(g,a,i)).map(x=>'<button class="spectatorEvent" title="'+x.detail+'" onclick="jump('+x.event+')"><img alt="'+x.label+'" src="media/'+x.kind+'.webp">'+x.short+(x.kind==='sword'&&a.target&&a.claim?' '+a.claim:'')+'</button>').join('')
+  return heading+row+mission+(actions?'<div class="spectatorEvents">'+actions+'</div>':'')
+ }).join('')||'<p>暂无提案记录</p>'
 }
 
 function failNames(a){return !a.f?'无失败牌':a.by?.length?a.by.map(s=>s+'号 '+names[s-1]).join('、')+(a.by.length<a.f?' · 其余暂无记录':''):missing}
@@ -82,9 +95,8 @@ function draw(){
  $('index').textContent=(pos+1)+' / '+events.length;$('seek').value=pos;$('prev').disabled=!pos;$('next').disabled=pos===events.length-1
  $('now').innerHTML='<b>'+title(a.r)+' · 提案 '+g.logs.slice(0,i+1).filter(t=>t.r===a.r).length+' · '+phase+'</b>　'+(phase==='言行'?events[pos].line:killing?g.ending:phase==='抽牌'?(g.shifts[a.r-1]?'兰斯洛特 · 阵营互换':'兰斯洛特 · 阵营不变'):['验人','声明'].includes(phase)?check:phase==='授剑'?blade:phase==='任务'?(a.ok?'成功':'失败')+'　'+failNames(a):phase==='表决'?(a.no?(seats.length-a.no.length)+' 赞成 / '+a.no.length+' 反对':'暂无记录')+'　'+(a.f===null?'否决':'通过'):'♛ '+names[a.l-1]+'　队伍 '+a.team.join(' · '))
  $('proposalDetail').innerHTML=proposalDetail(g,a,i,phase)
- const cells=[...document.querySelector('.heat').children],cols=g.logs.length+1
- cells.forEach((b,k)=>{b.classList.toggle('focus',k%cols===i+1);b.classList.toggle('muted',b.classList.contains('cell')&&(k%cols>i+1||k%cols===i+1&&['组队','声明','言行'].includes(phase)));b.classList.toggle('chosen',k===s*cols)})
- const el=cells[i+1],box=$('matrix');if(el.offsetLeft+el.offsetWidth>box.scrollLeft+box.clientWidth)box.scrollLeft=el.offsetLeft+el.offsetWidth-box.clientWidth;else if(el.offsetLeft<box.scrollLeft+79)box.scrollLeft=el.offsetLeft-79
+ $('matrix').querySelector('[aria-current]')?.removeAttribute('aria-current')
+ $('matrix').querySelector('[data-log="'+i+'"]')?.setAttribute('aria-current','step')
 }
 
 const classicSlot=id=>[4,5,7,9].indexOf(id)
@@ -96,6 +108,64 @@ async function paintSeat(canvas,s,name){
  if(!sheets.has(file)){const img=new Image();img.src='War-Archives/'+file+'.jpg';sheets.set(file,img.decode().then(()=>img))}
  const img=await sheets.get(file)
  paintKnight(canvas.getContext('2d'),img,id,name,0,0,360,600,!game.sides[s-1]?'#57412b':evil(s)?'#801525':'#123c68',s)
+}
+function renderMerlinReview(g,input){
+ // The archive is loaded on demand and can be newer than the open app tab.
+ const slot=$('reviewSlot')
+ const open=new Set([...slot.querySelectorAll('.mrEntry[open]')].map(d=>d.dataset.seat))
+ try{
+  if(typeof parent.merlinRoster!=='function'||typeof parent.rankMerlin!=='function'){
+   slot.innerHTML='<div class="merlinReview">梅林推测需要新版页面，请刷新后重新打开此战报。</div>'
+   return
+  }
+  slot.innerHTML=merlinReview(g,$('mrOberon')?.checked)
+  if(!input)return
+  const panel=slot.querySelector('.merlinReview')
+  panel.open=true
+  for(const row of panel.querySelectorAll('.mrEntry'))row.open=open.has(row.dataset.seat)
+  $(input.id)?.focus({preventScroll:true})
+ }catch(error){
+  console.error('梅林推测加载失败',error)
+  slot.innerHTML='<div class="merlinReview">梅林推测暂时无法显示。<button onclick="renderMerlinReview(game)">重试</button></div>'
+ }
+}
+function merlinReview(g,includeOberon=true){
+ // Reconstruct the initial night, not the final sides or live session marks.
+ const {known,oberon,mordred}=parent.merlinRoster(g.roles)
+ const ballots=g.logs.map(({r,l,team,no,f,ok})=>({r,l,team,no,f,ok}))
+ // Only supply the set of roles in play, never a seat-to-role map or the Merlin answer.
+ const cast=[...new Set(g.roles)].sort()
+ const {final,rank,profile}=parent.rankMerlin(g.names,ballots,known,includeOberon?oberon:0,mordred,cast)
+ const truth=g.roles.indexOf('梅林')+1
+ const person=i=>i+'号 '+g.names[i-1]
+ const incomplete=g.names.some((_,i)=>!g.roles[i]||g.roles[i]===missing)
+ if(!rank.length||incomplete)return '<div class="merlinReview">梅林推测　'+
+  (incomplete||!known.length?'初始身份不全，无法还原邪恶方视角。':'有效票型或候选人不足，无法排名。')+'</div>'
+ const count=rank[0].steps.length
+ const best=rank.filter(x=>x.place===1)
+ const result=best.length===rank.length?'全员同分':best.length===1?'首选 '+person(best[0].i):'并列首选 '+best.map(x=>x.i).join('、')+' 号'
+ const actual=rank.find(x=>x.i===truth)
+ const placement=x=>(rank.some(t=>t!==x&&t.place===x.place)?'并列':'')+'第 '+x.place+' 名'
+ const answer=actual?'梅林 '+person(truth)+' · '+placement(actual):'梅林身份未记录'
+ const fmt=n=>(n>0.0005?'+':'')+(Math.abs(n)<.0005?'0':n.toFixed(3))
+ const step=t=>'<div class="mrVote"><span>'+title(t.r)+'第'+t.num+'提 · '+t.evidence+
+  '<small>'+t.context+' · '+t.why+'</small>'+t.clues.map(c=>'<small class="mrClue">'+c+'</small>').join('')+
+  '</span><b class="stepScore">'+fmt(t.delta+t.behavior)+
+  (t.behavior?'<small>投票 '+fmt(t.delta)+'</small><small>行为 '+fmt(t.behavior)+'</small>':'')+'</b></div>'
+ const entry=x=>'<details class="mrEntry" data-seat="'+x.i+'"><summary><b>'+placement(x)+'</b><span>'+person(x.i)+
+  (x.i===truth?' · 梅林':'')+(x.bonus?' · 两项 +1':'')+'</span><strong>'+fmt(x.score)+'</strong></summary>'+
+  '<p>投票分 '+fmt(x.base)+' · 行为分 '+fmt(x.behavior)+(x.bonus?' · 双线索 +1':'')+(x.minority?' · <span style="white-space:nowrap">少数反对 '+x.minority+' 次</span>':'')+
+  (x.leadTie?' · 同分同次数，带队避开人数 '+fmt(x.avoided):'')+
+  (x.tiebreak?' · 同分按少数反对次数排序':'')+'</p>'+x.steps.map(step).join('')+'</details>'
+ const perspective=oberon?(includeOberon?'含奥伯伦':'未标奥伯伦'):''
+ return '<details class="merlinReview"><summary><b>梅林推测</b><strong>'+result+(perspective?' · '+perspective:'')+'</strong><span>'+answer+'</span></summary>'+
+  '<p>刺杀前 · '+(final?'三次任务成功':'提前拍刀')+' · '+profile+' · 重算 '+count+' 次提案'+
+  (count<ballots.length?'，跳过 '+(ballots.length-count)+' 次不完整票型':'')+'</p>'+
+  '<p>按梅林视角计入的反方　'+[...known,...(oberon&&includeOberon?[oberon]:[])].sort((a,b)=>a-b).map(person).join('　')+'</p>'+
+  (oberon?'<label class="mrOption"><input id="mrOberon" type="checkbox" onchange="renderMerlinReview(game,this)" '+(includeOberon?'checked':'')+'>计入奥伯伦 · '+person(oberon)+'</label><p>梅林能看见奥伯伦。座号取自归档，关闭可模拟实战中尚未猜到他的情况。</p>':'')+
+  (mordred?'<p>莫德雷德 '+person(mordred)+' 对梅林隐藏，仅排除其候选资格。</p>':'')+
+  '<p>按初始身份认人，兰斯洛特反转不改变开局视角。刺杀目标和梅林答案不计分。</p>'+
+  rank.map(entry).join('')+'</details>'
 }
 function verdict(from,to,hit){
  const actor=s=>!s?'<span>刺客暂无记录</span>':'<span class="actor"><i style="'+portrait(s)+'"></i><span><b>'+s+'号 '+names[s-1]+'</b><small>'+game.roles[s-1]+'</small></span></span>'
@@ -196,23 +266,12 @@ function proposalActions(g,a,i){
    const refused=c.claim==='拒绝声明'
    const label=refused?'拒绝声明':c.claim?'声明'+c.claim:missing
    const tone=refused?'refused':c.claim==='正义方'?'just':c.claim==='邪恶方'?'evil':''
-   add('lake','湖中女神','验人',c.from+'→'+c.to+'<small class="lakeVerdict '+tone+'">'+(c.claim||missing)+'</small>',who(c.from)+' → '+who(c.to)+' · '+label)
+   add('lake','湖中女神','验人',c.from+'→'+c.to+'<small class="lakeVerdict '+tone+'">'+(refused?c.claim:c.claim?'称'+c.claim.replace(/方$/,''):'未声明')+'</small>',who(c.from)+' → '+who(c.to)+' · '+label)
   }
   const v=g.shifts[a.r-1]
   if(typeof v==='boolean')add('shift','兰斯洛特','抽牌',v?'互换':'不变',v?'阵营互换':'阵营不变')
  }
  return out
-}
-function actionRows(g){
- const cols=g.logs.map((a,i)=>proposalActions(g,a,i))
- return ['sword','lake','shift'].map(kind=>{
-  const first=cols.find(col=>col[kind])?.[kind]
-  if(!first)return ''
-  return '<div class="riteLabel"><img src="media/'+kind+'.webp" alt="">'+first.label+'</div>'+cols.map(col=>{
-   const x=col[kind]
-   return x?'<button class="riteCell" title="'+x.detail+'" aria-label="'+x.label+' '+x.detail+'" onclick="jump('+x.event+')">'+x.short+'</button>':'<span class="riteBlank">·</span>'
-  }).join('')
- }).join('')
 }
 function proposalDetail(g,a,i,phase){
  const num=g.logs.slice(0,i+1).filter(b=>b.r===a.r).length

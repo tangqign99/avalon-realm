@@ -52,24 +52,57 @@ function privatePanel(){
  if(watch)return ""
  return '<details class="hunt"><summary>'+icon('privateEye')+'梅林推理</summary><div id="huntBody">'+huntBody()+'</div></details>'
 }
-function knownKey(){return 'knownEvil-'+(g.game_id||g.date)}
+// Use the night host's actual show-of-thumbs list. Never infer seats from final sides.
+function merlinRoster(roles){
+ const known=roles.flatMap((r,j)=>{
+  const role=r==='莫德雷德的爪牙'?'爪牙':voiceRole(r)
+  return role!=='奥伯伦'&&NV_EVIL_THUMB.includes(role)?[j+1]:[]
+ })
+ return {known,oberon:roles.indexOf('奥伯伦')+1,mordred:roles.indexOf('莫德雷德')+1}
+}
+function knownKey(){return (g.bad.includes('莫德雷德')?'merlinSight-':'knownEvil-')+(g.game_id||g.date)}
+function knownLimit(){return merlinRoster(g.bad).known.length}
 function knownSeats(){
  const picked=JSON.parse(sessionStorage.getItem(knownKey())||'[]')
- return [...new Set(picked)].filter(i=>Number.isInteger(i)&&i>=1&&i<=g.names.length).slice(0,g.bad.length)
+ return [...new Set(picked)].filter(i=>Number.isInteger(i)&&i>=1&&i<=g.names.length).slice(0,knownLimit())
+}
+function specialSeat(role,known){
+ const i=Number(sessionStorage.getItem(knownKey()+'-'+role))
+ return g.bad.includes(role)&&seats().includes(i)&&!known.includes(i)?i:0
+}
+function markSpecial(role,i){
+ const known=knownSeats()
+ if(!['奥伯伦','莫德雷德'].includes(role)||!g.bad.includes(role)||known.includes(i))return
+ if(i&&i===specialSeat(role==='奥伯伦'?'莫德雷德':'奥伯伦',known))return
+ const key=knownKey()+'-'+role
+ if(i===0)sessionStorage.removeItem(key)
+ else if(seats().includes(i))sessionStorage.setItem(key,String(i))
+ refreshHunt()
 }
 function markKnown(i){
  const known=knownSeats()
  if(known.includes(i))known.splice(known.indexOf(i),1)
- else if(known.length<g.bad.length)known.push(i)
+ else if(known.length<knownLimit()&&seats().includes(i)&&i!==specialSeat('奥伯伦',known)&&i!==specialSeat('莫德雷德',known))known.push(i)
  sessionStorage.setItem(knownKey(),JSON.stringify(known))
+ refreshHunt()
+}
+function refreshHunt(){
  const panel=el('huntBody')
  const expanded=new Set([...panel.querySelectorAll('details[open][data-seat]')].map(d=>d.dataset.seat))
  panel.innerHTML=huntBody()
  for(const d of panel.querySelectorAll('details[data-seat]'))if(expanded.has(d.dataset.seat))d.open=true
 }
-function rankMerlin(names,logs,known){
+function rankMerlin(names,logs,known,oberon=0,mordred=0,roles=[]){
+ // Mordred is unseen by Merlin. Removing him as a target must not change anyone else's evidence.
+ known=[...new Set([...known,oberon].filter(i=>i!==mordred&&Number.isInteger(i)&&i>=1&&i<=names.length))]
+ const side=known.includes(oberon)?'可见反方（含奥伯伦）':'可见反方'
  const final=logs.filter(a=>a.f!=null&&a.ok).length>=3
- const candidates=names.map((_,j)=>j+1).filter(i=>!known.includes(i))
+ const unseen=names.map((_,j)=>j+1).filter(i=>!known.includes(i))
+ const candidates=unseen.filter(i=>i!==mordred)
+ const complete=known.length===3&&roles.includes('刺客')&&roles.includes('莫甘娜')&&!roles.includes('莫德雷德')
+ const seven=complete&&names.length===7&&roles.includes('奥伯伦')&&known.includes(oberon)
+ const eight=complete&&names.length===8&&roles.some(r=>r==='邪恶兰斯洛特'||r==='兰斯洛特(红)')
+ const profile=seven?'7 人奥伯伦':eight?'8 人双兰':'通用规则'
  const counts={},votes=[]
  for(const a of logs){
   counts[a.r]=(counts[a.r]||0)+1
@@ -78,58 +111,120 @@ function rankMerlin(names,logs,known){
   const evil=a.team.filter(i=>known.includes(i))
   votes.push({a,num:counts[a.r],evil,knownYes:known.filter(i=>!a.no.includes(i)).length})
  }
- if(!known.length||candidates.length<2||!votes.length)return {final,rank:[]}
+ if(!known.length||candidates.length<2||!votes.length)return {final,rank:[],profile}
  const rank=candidates.map(i=>{
-  const steps=votes.map(({a,num,evil,knownYes})=>{
+  const steps=votes.map(({a,num,evil,knownYes},j)=>{
    const risk=evil.length>0,against=a.no.length,agree=names.length-against
    const yes=+!a.no.includes(i),on=a.team.includes(i)
-   const other=candidates.filter(j=>j!==i&&!a.no.includes(j)).length
-   // A known opponent on the team fixes the direction of the evidence in both phases.
-   const delta=risk?(yes?-against:agree)/names.length:
-    final?(other/(candidates.length-1)-knownYes/known.length)*(2*yes-1):
-    on?0:yes-agree/names.length
-   const why=risk?(yes?'减去全桌反对率':'加上全桌赞成率'):
-    final?'其余候选 '+other+'/'+(candidates.length-1)+' · 已知席 '+knownYes+'/'+known.length:
-    on?'本人在队，不计分':'无已知席 · 全桌 '+agree+'/'+names.length
-   const evidence=(yes?'赞成':'反对')+(risk?'让反方 '+evil.join('、')+' 号上车':'未带已知反方的提案')
+   const other=unseen.filter(j=>j!==i&&!a.no.includes(j)).length
+   let raw,why
+   if(!final){
+    raw=on?0:(risk?-1:1)*(yes-agree/names.length)
+    why=on?'本人在队，该票记零':(risk?'队外反向计分':'队外正向计分')+' · 全桌赞成 '+agree+'/'+names.length
+   }else if(risk&&agree===against){
+    raw=yes?-.5:.5
+    why='有可见反方上车，平票时反对加 0.5，赞成减 0.5'
+   }else{
+    let support=other,total=unseen.length-1
+    let label='其余未亮明席位赞成 '
+    if(risk&&agree<against){
+     // Give other candidates in the same team position a second vote.
+     const peers=unseen.filter(j=>a.team.includes(j)===on)
+     support+=peers.filter(j=>!a.no.includes(j)).length
+     total+=peers.length
+     label=(on?'在队':'队外')+'同位置加权后赞成 '
+    }
+    raw=(support/total-knownYes/known.length)*(2*yes-1)
+    why=label+support+'/'+total+' · '+side+'赞成 '+knownYes+'/'+known.length
+   }
+   const delta=risk&&!yes?Math.max(0,raw):risk&&agree>against?Math.min(0,raw):raw
+   // Only use consecutive proposals. Never bridge a missing ballot or a new round.
+   const prev=votes[j-1]
+   const first=a.r===1&&!yes&&known.length>=2&&knownYes===known.length
+   const reduced=a.l===i&&prev&&prev.a.r===a.r&&prev.num+1===num&&prev.a.no.includes(i)&&
+    prev.a.no.length*2>=names.length&&prev.evil.length>evil.length
+   const clues=[]
+   let behavior=0
+   if(seven&&a.r===1&&a.l===i){
+    behavior+=risk?-1:1
+    clues.push('首轮组队'+(risk?'带了可见反方，组队分 −1':'未带可见反方，组队分 +1'))
+   }
+   if(eight&&a.r===1&&!risk&&on){
+    behavior+=.5
+    clues.push('首轮在没有可见反方的队伍中，行为分 +0.5')
+   }
+   if((seven||eight)&&prev&&prev.a.r===a.r&&prev.num+1===num&&prev.a.team.includes(i)===on&&
+    prev.a.no.includes(i)!==a.no.includes(i)&&(yes?prev.evil.length>evil.length:prev.evil.length<evil.length)){
+    behavior+=.5
+    clues.push('与上提同在'+(on?'队内':'队外')+'，可见反方 '+prev.evil.length+' → '+evil.length+' 人，改投'+(yes?'赞成':'反对')+'，行为分 +0.5')
+   }
+   const avoided=a.l===i?(a.team.length-Number(on))*known.length/(names.length-1)-evil.length:0
+   if(first)clues.push('首轮'+side+'全赞成，本人反对')
+   if(reduced)clues.push('反对第'+prev.num+'提后接任队长，车上可见反方从 '+prev.evil.join('、')+' 号减至 '+(evil.length?evil.join('、')+' 号':'0 人'))
+   const evidence=(yes?'赞成':'反对')+(risk?'让反方 '+evil.join('、')+' 号上车':'未带可见反方的提案')
    const split=agree===against?'赞反各半':yes?(agree>against?'多数赞成':'少数赞成'):
     against>agree?'多数反对，区分度低':against===1?'唯一反对':'少数反对'
    const salient=!yes&&risk&&agree>against
-   const context=agree+' 赞 '+against+' 反 · '+split+(on?' · 本人在队':'')
-   return {r:a.r,num,yes,why,delta,evidence,context,salient,team:a.team.join('、')}
+   const context=agree+' 赞 '+against+' 反 · '+split+(evil.includes(oberon)?' · '+oberon+' 号按奥伯伦计':'')+(on?' · 本人在队':'')+(raw!==delta?(yes?' · 赞成不加分':' · 反对不扣分'):'')
+   return {r:a.r,num,yes,why,delta,evidence,context,salient,team:a.team.join('、'),first,reduced:!!reduced,clues,behavior,avoided}
   })
-  return {i,steps,score:steps.reduce((s,v)=>s+v.delta,0)}
- }).sort((a,b)=>b.score-a.score)
- for(const v of rank)v.place=rank.findIndex(x=>Math.abs(x.score-v.score)<1e-7)+1
- return {final,rank}
+  const base=steps.reduce((s,v)=>s+v.delta,0)
+  const bonus=steps.some(t=>t.first)&&steps.some(t=>t.reduced)?1:0
+  const minority=steps.filter(t=>t.salient).length
+  const behavior=steps.reduce((s,v)=>s+v.behavior,0)
+  const avoided=steps.reduce((s,v)=>s+v.avoided,0)
+  return {i,steps,base,bonus,minority,behavior,avoided,score:base+bonus+behavior}
+ })
+ const compare=(a,b)=>Math.abs(a.score-b.score)>=1e-7?b.score-a.score:
+  b.minority-a.minority||(Math.abs(a.avoided-b.avoided)<1e-7?0:b.avoided-a.avoided)
+ rank.sort(compare)
+ for(const v of rank){
+  v.place=rank.findIndex(x=>compare(x,v)===0)+1
+  v.tiebreak=rank.some(x=>Math.abs(x.score-v.score)<1e-7&&x.minority!==v.minority)
+  v.leadTie=rank.some(x=>Math.abs(x.score-v.score)<1e-7&&x.minority===v.minority&&Math.abs(x.avoided-v.avoided)>=1e-7)
+ }
+ return {final,rank,profile}
 }
 function huntBody(){
- const known=knownSeats(),limit=g.bad.length
- const controls='<p>点选已知反方（含自己）　'+known.length+' / '+limit+' · 仅本机</p><div class="suspects">'+seats().map(i=>'<button aria-pressed="'+known.includes(i)+'" '+(!known.includes(i)&&known.length>=limit?'disabled':'')+' onclick="markKnown('+i+')">'+seatFace(i)+esc(g.names[i-1])+'</button>').join('')+'</div>'
  if(!g.good.includes('梅林'))return '本局未配置梅林'
- if(!known.length)return controls
- const {final,rank}=rankMerlin(g.names,g.logs,known)
+ const known=knownSeats(),limit=knownLimit(),oberon=specialSeat('奥伯伦',known),mordred=specialSeat('莫德雷德',known)
+ const base=g.bad.filter(r=>r!=='奥伯伦'&&r!=='莫德雷德').map(r=>voiceRole(r)==='兰斯洛特(红)'?'初始红兰':r)
+ let controls='<p><b>梅林可见的反方</b> · 仅本机</p><p>点选'+[...new Set(base)].map(esc).join('、')+'　'+known.length+' / '+limit+'</p><div class="suspects">'+seats().map(i=>'<button aria-pressed="'+known.includes(i)+'" '+(i===oberon||i===mordred?'class="guessed" disabled':!known.includes(i)&&known.length>=limit?'disabled':'')+' onclick="markKnown('+i+')">'+seatFace(i)+esc(g.names[i-1])+'</button>').join('')+'</div>'
+ const pick=(role,id,label,current,other,help)=>!g.bad.includes(role)?'':'<div class="sightPick"><label for="'+id+'">'+label+'</label><select id="'+id+'" onchange="markSpecial(&quot;'+role+'&quot;,+this.value)"><option value="0">暂不标记</option>'+
+  seats().filter(i=>!known.includes(i)&&i!==other).map(i=>'<option value="'+i+'"'+(i===current?' selected':'')+'>'+i+' 号 '+esc(g.names[i-1])+'</option>').join('')+'</select>'+
+  (current?'<button onclick="markSpecial(&quot;'+role+'&quot;,0)">清除</button>':'')+'</div><p>'+help+'</p>'
+ controls+=pick('奥伯伦','oberonSeat','推测奥伯伦',oberon,mordred,oberon?oberon+' 号按梅林可见的反方重算全部提案，移出候选。':'梅林能看见他。可根据场上行为标记，未标记时保留为候选。')
+ controls+=pick('莫德雷德','mordredSeat','莫德雷德',mordred,oberon,'梅林看不见他。标记后只移出候选，不计入可见反方。')
+ const selected=known.length+Number(!!oberon)
+ if(!selected)return controls
+ const {final,rank,profile}=rankMerlin(g.names,g.logs,known,oberon,mordred,g.bad)
  if(!rank.length)return controls+'<p>等待完整投票记录。</p>'
  const top=rank.filter(v=>v.place===1)
  const lead=top.length===rank.length?'全员同分，暂时无法区分':top.length>1?'并列第一 · '+top.map(v=>v.i+'号').join('、'):'首选 · '+top[0].i+'号 '+esc(g.names[top[0].i-1])
  const fmt=x=>Math.abs(x)<.0005?'0':(x>0?'+':'')+x.toFixed(3)
  const rule=final?'三次任务成功后':'未满三次任务成功'
- const explain=final?'其余候选赞成率减去已知反方赞成率。本人赞成加上差值，反对减去差值。':'本人在队不计分。队外按本人票（赞成 1、反对 0）减全桌赞成率计分。'
+ const explain=final?'用其余未亮明席位的赞成率减去梅林可见反方的赞成率。本人赞成取原值，反对取相反数。</p><p>有可见反方上车时，平票按反对加 0.5、赞成减 0.5。多数反对时，未亮明席位中本人计 1 票、其他与本人同在队或同在队外的各 2 票，其余各 1 票。':'本人在队时该票记零。队外用本人票（赞成 1、反对 0）减全桌赞成率。有可见反方上车时取相反数。'
  const step=t=>'<div class="huntStep'+(t.salient?' salient':'')+'" title="'+esc('队伍 '+t.team+' · '+t.why)+'"><span>'+
-  roundTitle(t.r)+'第'+t.num+'提 · '+esc(t.evidence)+'<small>'+esc(t.context)+'</small></span><b>'+fmt(t.delta)+'</b></div>'
+  roundTitle(t.r)+'第'+t.num+'提 · '+esc(t.evidence)+'<small>'+esc(t.context)+'</small><small>'+esc(t.why)+'</small>'+t.clues.map(c=>'<small><strong>'+esc(c)+'</strong></small>').join('')+'</span><b class="stepScore">'+fmt(t.delta+t.behavior)+
+  (t.behavior?'<small>投票 '+fmt(t.delta)+'</small><small>行为 '+fmt(t.behavior)+'</small>':'')+'</b></div>'
  const candidate=x=>{
-  const key=x.steps.filter(t=>t.salient),other=x.steps.filter(t=>!t.salient)
+  const key=x.steps.filter(t=>t.salient||t.clues.length),other=x.steps.filter(t=>!t.salient&&!t.clues.length)
+  const note=x.bonus?'两条线索齐全，另加 1 分。留意派西维尔。':x.steps.some(t=>t.first||t.reduced)?'双线索只满足一项。':''
   return '<details class="huntRank" data-seat="'+x.i+'"><summary><small>'+x.place+'</small>'+seatFace(x.i)+'<span>'+esc(g.names[x.i-1])+'</span>'+
-   (key.length?'<small class="huntCount">少数反对 '+key.length+' 次</small>':'')+'<b>'+fmt(x.score)+'</b></summary>'+
+   (x.bonus?'<small class="huntCount">两项 +1</small>':x.minority?'<small class="huntCount">少数反对 '+x.minority+' 次</small>':'')+'<b>'+fmt(x.score)+'</b></summary>'+
+   '<div class="huntStep salient"><span>投票分 '+fmt(x.base)+' · 行为分 '+fmt(x.behavior)+(x.minority?' · <span style="white-space:nowrap">少数反对 '+x.minority+' 次</span>':'')+'<small>'+note+(x.tiebreak?'同分按少数反对次数排序。':'')+(x.leadTie?'再同分看带队避开人数 '+fmt(x.avoided)+'。':'')+'</small></span></div>'+
    key.map(step).join('')+(key.length&&other.length?'<details data-seat="more-'+x.i+'"><summary>其余 '+other.length+' 次提案</summary>'+other.map(step).join('')+'</details>':other.map(step).join(''))+'</details>'
  }
- return controls+'<p><b>'+lead+'</b> · '+rank[0].steps.length+' 次提案</p>'+
+ return controls+'<p><b>'+lead+'</b> · '+profile+' · '+rank[0].steps.length+' 次提案</p>'+
  (known.length!==limit?'<p>只按已选的反方座号判断。</p>':'')+
- (top.length===1&&rank[0].score-rank[1].score<.1?'<p>前两名相差不足 0.1 分，谨慎判断。</p>':'')+
+ (selected<2?'<p>标记至少两名反方后，再判断首轮反方是否同票。</p>':'')+
+ (top.length===1&&rank[0].leadTie?'<p>总分和少数反对次数相同，按带队避开人数排序。</p>':top.length===1&&rank[0].tiebreak?'<p>同分时，少数反对次数多的排在前面。</p>':top.length===1&&rank[0].score-rank[1].score<.1?'<p>前两名相差不足 0.1 分，谨慎判断。</p>':'')+
  rank.map(candidate).join('')+
  '<details><summary>推理依据 · '+rule+'</summary>'+
+ '<p>每条提案右侧为投票分与行为分之和，双线索奖励全局另计。标全可见反方后，7 人奥伯伦局首轮带队避开全部可见反方加 1 分，带入减 1 分。8 人双兰局首轮在没有可见反方的队中每次加 0.5 分。</p><p>这两种配置同轮连续提案中，若本人都在队或都在队外，可见反方增多改投反对、减少改投赞成，各加 0.5 分。以上单独计入行为分。</p><p>各配置同分且少数反对次数相同，再比较历次带队随机预计带入的可见反方人数减实际人数的总和。</p>'+
  (g.mode?'<p>建议标记开局看到的红兰。当前勾选用于整局复算，翻牌后不会自动更换座号。</p>':'')+
- '<p>有已选反方上车时，反对加全桌赞成率，赞成扣全桌反对率。反对的人越少，加分越多。过半赞成时标记为少数反对。</p><p>没有已选反方上车时，'+explain+'</p><p>计入被否决的提案。分数仅供排序，不代表身份概率。</p></details>'
+ '<p>'+explain+'</p><p>有可见反方上车，反对始终不扣分。若过半赞成，赞成不加分。总分相同，优先看这类提案中少数反对的次数。</p>'+
+ '<p>首轮可见反方全赞成时本人反对，并且曾反对一支有可见反方的队伍，紧接着在同轮带队减少可见反方人数。两条都出现时全局加 1 分，不限先后，不重复加分。</p><p>按当前标记复算全部提案，含被否决的提案。分数只用于排序，不代表身份概率。</p></details>'
 }
 function moreTools(){
  return g.stage==='done'?'':'<details class="strike"><summary>'+icon('blades')+'拍刀</summary><div class="strikeActions">'+btn(icon('blades')+' 刺杀梅林','enterKill()')+'<details><summary>提前结束对局</summary>'+btn('正义方胜','forceEnd(true)')+btn('邪恶方胜','forceEnd(false)')+'</details></div></details>'

@@ -14,9 +14,19 @@ function archiveQuery(n,t,q){
  if(arguments.length){filterN=n;todayOnly=t;searchName=q}
  return {n:filterN,t:todayOnly,q:searchName}
 }
+function archiveShifts(h){
+ const shifts=h.mode?(h.deck||[]).slice(0,h.r).map(v=>typeof v==='boolean'?v:null):[]
+ // Earlier imports kept the draw only in their round events.
+ for(const {r,event} of h.events||[]){
+  if(!Number.isInteger(r)||r<1||r>5||shifts[r-1]!=null)continue
+  if(event==='未反转')shifts[r-1]=false
+  else if(/^反转(?:\s|$)/.test(event))shifts[r-1]=true
+ }
+ return shifts
+}
 function archiveSource(){
  return games().map(h=>({
- day:new Date(h.date).toLocaleDateString("sv-SE"),lady:!!h.lady,sword:!!h.sword,shifts:h.mode?(h.deck||[]).slice(0,h.r).map(v=>typeof v==='boolean'?v:null):[],cast:[...(h.good||[]),...(h.bad||[])].map(esc),index:db.history.indexOf(h),names:h.names.map(esc),roles:h.names.map((_,k)=>esc(h.roles?.[k]||'暂无记录')),
+ day:new Date(h.date).toLocaleDateString("sv-SE"),lady:!!h.lady,sword:!!h.sword,shifts:archiveShifts(h),cast:[...(h.good||[]),...(h.bad||[])].map(esc),index:db.history.indexOf(h),names:h.names.map(esc),roles:h.names.map((_,k)=>esc(h.roles?.[k]||'暂无记录')),
  sides:h.names.map((_,k)=>side(h,k)),date:h.date?esc(shortDate(h)):'暂无记录',
  duration:h.date&&h.end&&h.end>=h.date?Math.round((h.end-h.date)/60000)+' 分钟':'暂无记录',
  w:esc(h.w||''),why:esc(h.why||''),kill:h.kill,mode:h.mode,

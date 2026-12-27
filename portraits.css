@@ -237,6 +237,15 @@ body[data-theme=midnight] #ui .controls .teamClock{background:#132941;color:#ffe
 #ui .suspects{display:grid;grid-template-columns:repeat(auto-fit,minmax(58px,1fr));gap:5px}
 #ui .suspects button{display:grid;justify-items:center;padding:5px 0;font-size:13px;gap:4px;min-width:0}
 #ui .suspects button[aria-pressed=true]{background:#852837;color:white}
+#ui .suspects button.guessed{border:1px dashed var(--accent);background:var(--tint);color:var(--accent);opacity:1}
+#ui .sightPick{display:flex;align-items:center;gap:8px;margin-top:10px;padding-top:8px;border-top:1px solid var(--edge)}
+#ui .sightPick label{font-size:14px;font-weight:650;color:var(--accent);white-space:nowrap}
+#ui .sightPick select,#ui .sightPick button{min-height:38px;margin:0;padding:4px 9px;border:1px solid var(--edge);border-radius:8px;background:var(--tint);color:inherit}
+#ui .sightPick select{flex:1;min-width:0;font-size:16px;text-align:left;text-align-last:left}
+#ui .sightPick button{font-size:13px;white-space:nowrap}
+#ui .huntStep .stepScore{text-align:right;align-self:flex-start}
+#ui .huntStep .stepScore small{color:inherit;opacity:.85;font-weight:400}
+#ui .huntStep .stepScore small:last-child{color:var(--accent);font-weight:600;opacity:1}
 #ui .clue{display:flex;align-items:center;gap:8px;font-size:13px;border-top:1px solid var(--edge);padding:5px 0}
 #ui .clue>b{margin-left:auto}
 .uploadBox{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:12px 0}

@@ -17,6 +17,7 @@ function advanceBoundary(){
  if(g.stage==='kill')g.killStart=Date.now()
  largeDrawFor=null;delete g.afterRound;delete g.pendingCard;delete g.lakeChoice
  refresh()
+ if(g.stage==='team')passCrown()
 }
 function lakeSeats(){return seats().filter(i=>i!==g.lady&&!g.checks.some(c=>c.from===i))}
 function ladyUI(){
@@ -26,7 +27,9 @@ function transferLake(){
  if(g.stage!=='lady'||!lakeSeats().includes(g.lakeChoice))return
  checkpoint()
  cue('lake');g.checks.push({r:g.afterRound?.r||g.r-1,from:g.lady,to:g.lakeChoice,claim:0,note:''})
+ const from=g.lady
  g.lady=g.lakeChoice;delete g.lakeChoice;advanceBoundary()
+ passLake(from,g.lady)
 }
 function remainingCards(){
  const count=g.deck.filter(Boolean).length

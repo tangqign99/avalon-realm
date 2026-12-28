@@ -1,7 +1,7 @@
-const VERSION='avalon-realm-1.1.7'
-const CORE=['portraits.js','portraits.css','./','watch.html','watch-enhance.js','guest.js','sounds.js','legacy-codec.js','cloud.js','pack.js','assets.json','realm.css','settings.js','council.js','realm.js','extras.js','record-editor.js','revisions.js','ledger.js','print.js','night337.js','release.js','table.js','rounds.js','Player-Intelligence/bridge.js','Player-Intelligence/live.js','Player-Intelligence/ui.css','festival.js','app.js','qrcode.js','app.webmanifest','media/icon-192.png','media/shift.webp','media/cups.webp','media/deck-hd.webp','media/deck-back.webp','media/deck-swap.webp','media/lake.webp','media/sword.webp','media/herald.webp','media/heraldry.webp','media/classic-clean.webp']
+const VERSION='avalon-realm-1.1.8'
+const CORE=['portraits.js','portraits.css','./','watch.html','watch-enhance.js','guest.js','sounds.js','legacy-codec.js','cloud.js','pack.js','assets.json','realm.css','settings.js','council.js','realm.js','extras.js','record-editor.js','revisions.js','ledger.js','print.js','night337.js','release.js','table.js','rounds.js','Player-Intelligence/archives.js','Player-Intelligence/bridge.js','Player-Intelligence/live.js','Player-Intelligence/ui.css','festival.js','app.js','qrcode.js','app.webmanifest','media/icon-192.png','media/shift.webp','media/cups.webp','media/deck-hd.webp','media/deck-back.webp','media/deck-swap.webp','media/lake.webp','media/sword.webp','media/herald.webp','media/heraldry.webp','media/classic-clean.webp']
 
-let progress={version:VERSION.slice('avalon-realm-'.length),percent:0,notes:'梅林推理按配置自动计分，历史复盘新增刺杀前排名和逐提得分'}
+let progress={version:VERSION.slice('avalon-realm-'.length),percent:0,notes:'玩家归档与恢复同步到服务器，支持离线保存和联网重试'}
 self.addEventListener('message',e=>{if(e.data==='status')e.source?.postMessage({realmUpdate:progress})})
 async function announce(percent){
  progress={...progress,percent}

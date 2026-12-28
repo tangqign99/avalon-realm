@@ -45,6 +45,7 @@ function initRegistry(){
  db.registry||={players:[],merges:[],draft:[],version:1}
  if(fresh)for(const n of new Set([...(db.pool||defaultRoster),...(db.hidden||[])]))registerName(n,db.registry,db.hidden?.includes(n))
  for(const h of [...db.history,g])bindSeats(h)
+ if(typeof PlayerArchives!=='undefined')PlayerArchives.start()
  if(fresh&&store.realm&&!store.realmBeforeRegistry)try{store.realmBeforeRegistry=store.realm}catch{}
  save()
 }
@@ -102,6 +103,10 @@ function registryData(){
 function persistRegistry(data){
  const before=setupState?seatIDs(setupState.people):[]
  const reg=structuredClone({version:1,players:data.players,merges:data.merges,draft:data.draft})
+ const added=reg.players.length>db.registry.players.length
+ // A history download may have added players while the profile editor was open.
+ for(const p of db.registry.players)if(!reg.players.some(x=>x.player_id===p.player_id))reg.players.push(p)
+ if(typeof PlayerArchives!=='undefined')PlayerArchives.apply(reg)
  for(const h of [...db.history,g])if(h&&new Set(h.player_ids.map(i=>rootPlayer(i,reg))).size!==h.names.length)throw Error('同局玩家不能合并')
  store.realm=JSON.stringify({...db,registry:reg})
  db.registry=reg
@@ -116,6 +121,7 @@ function persistRegistry(data){
   })
   setupState.people=fillSeats(names,names.length)
  }
+ if(added&&typeof PlayerArchives!=='undefined')PlayerArchives.sync()
 }
 function seatDraft(ids){
  if(g)return tablePrompt('已有进行中的对局，请先结束本局。')
@@ -127,7 +133,7 @@ function seatDraft(ids){
  db.lastSeats=ids.slice();save();show('home')
 }
 function intelligenceUI(){
- const src='<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="Player-Intelligence/ui.css"><link rel="stylesheet" href="portraits.css"><main><section class="hero"><label>PLAYER INTELLIGENCE</label><h1>玩家情报中心</h1><div id="overview"></div></section><nav id="nav"></nav><section id="view"></section><footer>胜率只计算胜方和个人阵营均已记录的完赛对局 · 胜场 / 有效场次</footer></main><script src="Player-Intelligence/live.js"></script>'
+ const src='<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="Player-Intelligence/ui.css"><link rel="stylesheet" href="portraits.css"><main><section class="hero"><label>PLAYER INTELLIGENCE</label><h1>玩家情报中心</h1><div id="overview"></div><div id="archiveSync"><span id="archiveStatus" role="status"></span><button onclick="parent.retryPlayerArchives()">立即同步</button></div></section><nav id="nav"></nav><section id="view"></section><footer>胜率只计算胜方和个人阵营均已记录的完赛对局 · 胜场 / 有效场次</footer></main><script src="Player-Intelligence/live.js"></script>'
  return '<iframe id="playerFrame" title="玩家情报中心" style="width:100%;height:800px;border:0;border-radius:14px" srcdoc="'+esc(src)+'"></iframe><details><summary>更多统计与导出</summary>'+leaders()+'</details>'
 }
 function pickPlayers(){

@@ -54,6 +54,7 @@ function finish(f){
  if(f!==null&&score()<3)roundBoundary()
  if(g.stage==='team')cue('crown',f===null?.32:.58)
  refresh()
+ if(g.stage==='team')passCrown()
 }
 function end(w,why){cue(w==='正义'?'light':'dark',g.kill?.32:.6);g.w=w;g.why=why;g.stage='done';g.end=Date.now()}
 function kill(i,hit){checkpoint();g.kill=i;cue('kill');end(hit?'邪恶':'正义',i+'号被刺 · '+(hit?'命中梅林':'未命中'));refresh()}
@@ -210,16 +211,17 @@ function missionPicker(){
 function toggleCup(btn){
  const area=btn.closest('.cupPicker'),fail=btn.getAttribute('aria-pressed')==='true'
  let n=area.querySelectorAll('[aria-pressed=true]').length
- if(!fail&&n>=failLimit()){navigator.vibrate?.(35);btn.animate?.([{translate:'-3px'},{translate:'3px'},{translate:'0'}],150);return}
+ if(!fail&&n>=failLimit()){navigator.vibrate?.(35);if(tableMotionOn())btn.animate?.([{translate:'-3px'},{translate:'3px'},{translate:'0'}],200);return}
  cue('flip');cue('land',.29)
- if(!matchMedia('(prefers-reduced-motion:reduce)').matches)btn.animate([{translate:'0 0',boxShadow:'0 2px 5px #210c0322'},{translate:'0 -10px',boxShadow:'0 15px 15px #210c0355',offset:.42},{translate:'0 0',boxShadow:'0 2px 5px #210c0322'}],340)
+ if(tableMotionOn())btn.animate([{translate:'0 0',boxShadow:'0 2px 5px #210c0322'},{translate:'0 -10px',boxShadow:'0 15px 15px #210c0355',offset:.42},{translate:'0 0',boxShadow:'0 2px 5px #210c0322'}],340)
+ if(g.sword&&g.target>0)swordGleam(btn)
  btn.setAttribute('aria-pressed',String(!fail))
  n+=fail?-1:1
  area.querySelectorAll('.cupRow button').forEach(b=>b.setAttribute('aria-disabled',String(n>=failLimit()&&b.getAttribute('aria-pressed')==='false')))
  area.querySelector('[aria-live]').textContent='成功 '+(g.team.length-n)+'　失败 '+n+(n>=failLimit()?' · 已达上限':'')
 }
 function confirmCups(btn){
- if(g.stage!=='quest'||!btn.isConnected||btn.disabled)return;const area=btn.closest('.cupPicker'),n=area.querySelectorAll('[aria-pressed=true]').length,game=g;btn.disabled=true;area.classList.add('packing');area.querySelectorAll('button').forEach(b=>b.disabled=true);setTimeout(()=>{if(game===g&&g.stage==='quest'&&btn.isConnected)finish(n)},window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:260)
+ if(g.stage!=='quest'||!btn.isConnected||btn.disabled)return;const area=btn.closest('.cupPicker'),n=area.querySelectorAll('[aria-pressed=true]').length,game=g;btn.disabled=true;area.classList.add('packing');area.querySelectorAll('button').forEach(b=>b.disabled=true);setTimeout(()=>{if(game===g&&g.stage==='quest'&&btn.isConnected)finish(n)},tableMotionOn()?260:0)
 }
 
 

@@ -173,4 +173,5 @@ function toggleBladeTarget(i){
  cue(g.target?'blade':'remove')
  save()
  document.querySelector('.questBlade').outerHTML=swordTargetUI()
+ if(g.target)swordGleam(document.querySelector('.questFaces [aria-pressed=true]'))
 }

@@ -116,7 +116,13 @@ async function importData(file,quiet=false){
   if(!uuid(h.game_id)||db.history.some(x=>x.game_id===h.game_id))h.game_id=registryId()
   bindSeats(h,reg)
  }
+ if(!watch&&typeof PlayerArchives!=='undefined')PlayerArchives.apply(reg)
  snapshotRealm('导入前');store.realm=JSON.stringify(merged);db=merged;setupState=undefined;if(!quiet||page==='history')render();if(!quiet)tablePrompt('新增 '+rows.length+' 局，重复时间已跳过')
+ if(!watch&&typeof PlayerArchives!=='undefined'){
+  PlayerArchives.init(reg)
+  if(quiet)document.getElementById('playerFrame')?.contentWindow?.refreshPlayerArchives?.()
+  else PlayerArchives.sync()
+ }
  }catch{tablePrompt('导入未完成，请检查备份格式和浏览器存储空间。')}
 }
 function replayPanel(h,i){

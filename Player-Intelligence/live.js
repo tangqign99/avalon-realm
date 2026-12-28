@@ -296,6 +296,7 @@ const icon=side=>`<i class="shield ${side===bad?'evil':''}"></i>`
 const metric=(label,value)=>`<div class="metric"><small>${label}</small><strong>${value}</strong></div>`
 function go(i){parent.scrollTo(0,0);tab=i;focusID=null;query='';seat=null;render()}
 function render(){
+ showArchiveStatus()
  $('overview').innerHTML=`在册 <b>${active().length}</b> 人　 ·　 已完成 <b>${db.games.filter(g=>g.status==='completed').length}</b> 局　 ·　 归档 <b>${db.players.filter(p=>p.archived&&!p.merged_into).length}</b> 人`
  const today=hasToday()
  if(!today&&tab===6)tab=0
@@ -403,7 +404,30 @@ function edit(id){
  })
  photo=setupPhoto(p)
 }
-function archivePlayer(id){const p=find(id);if(!p.archived&&!confirm('归档后保留全部记录，并从待开局座位移除。确认归档？'))return;p.archived=!p.archived;db.draft=db.draft.filter(x=>x!==id);save();render()}
+function showArchiveStatus(){
+ const line=$('archiveStatus')
+ if(!line)return
+ const status=parent.playerArchiveStatus()
+ line.textContent=status.text
+ line.nextElementSibling.hidden=!status.enabled
+}
+function refreshPlayerArchives(){
+ // Keep edit forms bound to their original object until they finish.
+ if(modal.open){
+  modal.addEventListener('close',refreshPlayerArchives,{once:true})
+  return
+ }
+ db=parent.registryData()
+ rebuild()
+ render()
+}
+function archivePlayer(id){
+ const p=find(id)
+ const hint=parent.playerArchiveStatus().enabled?'联网后将同步到其他设备。':''
+ if(!p.archived&&!confirm('归档后保留历史对局，并从待开局座位移除。'+hint+'确认归档？'))return
+ try{parent.setPlayerArchive(id,!p.archived)}
+ catch{alert('归档状态未能完整保存，请检查本机存储空间后重试。')}
+}
 function mergeDialog(id){popup('合并玩家档案',`<p>将「${name(id)}」并入下方档案。保留历史姓名和对局。</p><select id="target" required><option value="">选择保留的玩家</option>${choices('',id)}</select>`,()=>{
  const dest=$('target').value
  if(!confirm('确认将 '+find(id).name+' 并入 '+friendlyName(find(dest))+'？合并后不可直接撤销。'))return false

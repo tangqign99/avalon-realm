@@ -122,6 +122,7 @@ function syncArchive(quiet=false){
    }
    if(!g&&added===games.length&&!skipped&&cursor>0&&cursor!==db.cloudCursor){db.cloudCursor=cursor;save()}
    const revStatus=typeof syncRevisions==='function'&&!g?await syncRevisions():''
+   if(typeof PlayerArchives!=='undefined'&&(added||enriched||!quiet))await PlayerArchives.sync()
    store.cloudStatus='新增 '+added+' 局 · 本机 '+db.history.length+' 局'+ (db.history.some(a=>a.awaitingSync)?' · 有待上传对局':'')+(skipped?' · '+skipped+' 条待检查':'')+revStatus
   }catch{store.cloudStatus='同步未完成 · 本机记录保留，联网后重试'}
   if(!quiet)tablePrompt(store.cloudStatus)

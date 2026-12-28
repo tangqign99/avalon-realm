@@ -42,11 +42,113 @@ function scoreBand(){
 }
 function proposed(){
  const vote=g.stage==='vote',revise=g.stage==='revise',full=g.team.length===size()
- const head='<div class="linehead"><h2>'+icon('crown')+seatFace(g.l)+esc(g.names[g.l-1])+(revise?' · 调整名单':' · 队长')+'</h2><span>第 '+(1+g.logs.filter(a=>a.r===g.r).length)+' 次提案</span></div>'
+ const head='<div class="linehead"><h2>'+icon('crown')+seatFace(g.l)+esc(g.names[g.l-1])+(revise?' · 调整名单':' · 队长')+'</h2><span>第 '+(1+g.logs.filter(a=>a.r===g.r).length)+' 次提案</span>'+carryTeamButton()+'</div>'
  const table=grid(seats(),vote?'no':'team',i=>vote?"pick('no',"+i+")":"teamTap("+i+")")
  if(vote)return head+table+'<div class="fastVote">'+btn('✓ 全部赞成','bulkVote(false)',!g.no.length)+btn('× 全部反对','bulkVote(true)',g.no.length===g.names.length)+'</div>'+cta('确认投票　'+(g.names.length-g.no.length)+' 赞成 · '+g.no.length+' 反对','vote()')
  const label=g.sword?'确认提案 · 选择持剑者':revise?'确认名单并投票':g.timing===2?'选择发言顺序':g.timing?'进入发言':'开始投票'
  return head+table+(full?cta(label+'　→','confirmRoster()'):'<big><button disabled>还需选择 '+(size()-g.team.length)+' 名队员</button></big>')
+}
+function choosingRoster(){
+ return ['team','revise'].includes(g.stage)
+}
+function carryTeamButton(){
+ if(!choosingRoster()||!g.logs.length)return ''
+ const previous=g.logs.at(-1).team
+ const same=previous.length===g.team.length&&previous.every(i=>g.team.includes(i))
+ return '<button type="button" class="carryTeam" onclick="carryTeam()" '+(same?'disabled':'')+' title="上一车 '+previous.join('、')+' 号">'+icon('undo')+'沿用上一车</button>'
+}
+function carryTeam(){
+ if(!g||watch||!choosingRoster()||!g.logs.length)return
+ const previous=g.logs.at(-1).team
+ const apply=team=>{
+  g.team=team.slice()
+  delete g.holder
+  teamCue(g.team.length===size()?'full':'add')
+  save();render()
+ }
+ if(previous.length<=size())return apply(previous)
+ const sheet=reviewSheet('沿用上一车')
+ const selected=new Set(g.team.filter(i=>previous.includes(i)))
+ sheet.innerHTML='<p>上一车有 '+previous.length+' 人，本轮请选择要保留的 '+size()+' 人。</p><div class="retainRoster">'+
+  previous.map(i=>'<button data-keep="'+i+'">'+seatFace(i)+esc(g.names[i-1])+'</button>').join('')+'</div><button class="reviewConfirm">确认沿用</button>'
+ const confirm=sheet.querySelector('.reviewConfirm')
+ const update=()=>{
+  for(const b of sheet.querySelectorAll('[data-keep]')){
+   const on=selected.has(+b.dataset.keep)
+   b.setAttribute('aria-pressed',on)
+   b.disabled=!on&&selected.size===size()
+  }
+  confirm.disabled=selected.size!==size()
+ }
+ sheet.querySelectorAll('[data-keep]').forEach(b=>b.onclick=()=>{
+  const i=+b.dataset.keep
+  if(selected.has(i))selected.delete(i);else selected.add(i)
+  update()
+ })
+ confirm.onclick=()=>{sheet.closest('dialog').close();apply(previous.filter(i=>selected.has(i)))}
+ update()
+}
+function reviewSheet(title){
+ const d=document.createElement('dialog')
+ d.className='tableReview'
+ d.setAttribute('aria-label',title)
+ d.innerHTML='<header><strong>'+esc(title)+'</strong><button type="button" aria-label="关闭" autofocus>×</button></header><div class="reviewBody"></div>'
+ d.querySelector('button').onclick=()=>d.close()
+ d.onclick=e=>{if(e.target===d)d.close()}
+ d.onclose=()=>d.remove()
+ document.body.append(d)
+ d.showModal()
+ return d.lastElementChild
+}
+function teamChange(before,after){
+ const out=before.filter(i=>!after.includes(i)),into=after.filter(i=>!before.includes(i))
+ if(out.length&&into.length)return '换人 '+out.join('、')+' → '+into.join('、')
+ return out.length?'下车 '+out.join('、'):into.length?'上车 '+into.join('、'):'原班人马'
+}
+function voteChanges(a,b){
+ if(!a||!b||a.unknown||b.unknown||!Array.isArray(a.no)||!Array.isArray(b.no))return null
+ return {yes:a.no.filter(i=>!b.no.includes(i)),no:b.no.filter(i=>!a.no.includes(i))}
+}
+function changeLine(a,b){
+ const diff=voteChanges(a,b)
+ const list=(t,ids,cls)=>ids?.length?'<span class="'+cls+'">'+t+' '+ids.join('、')+'</span>':''
+ return '<div class="changeLine"><b>'+teamChange(a.team,b.team)+'</b>'+
+  list('改赞',diff?.yes,'towardYes')+list('改反',diff?.no,'towardNo')+
+  (diff&&!diff.yes.length&&!diff.no.length?'<span>无人改票</span>':'')+'</div>'
+}
+function journalRows(){
+ const counts={}
+ const rows=g.logs.map(a=>({...a,num:counts[a.r]=(counts[a.r]||0)+1}))
+ if(['team','revise','award','reaward','adjust','prepare','speech','vote','quest'].includes(g.stage)){
+  rows.push({r:g.r,num:(counts[g.r]||0)+1,l:g.l,team:g.team,no:g.stage==='quest'?g.no:null,pending:true,remarks:g.remarks})
+ }
+ return rows
+}
+function proposalCompare(rows=journalRows(),right=rows.length-1){
+ if(rows.length<2)return
+ if(right>1&&rows[right].pending&&!rows[right].team.length)right--
+ const sheet=reviewSheet('换人对比')
+ const labels=rows.map(a=>roundTitle(a.r)+'第'+a.num+'提'+(a.pending?'（当前）':''))
+ compareSelectors(sheet,labels,right?right-1:1,right,(x,y)=>{
+  const a=rows[x],b=rows[y],votes=voteChanges(a,b)
+  const members=row=>'<div class="crewMembers"><b>'+icon('crown')+row.l+'号</b><span>'+(row.team.join('、')||'待选')+'</span></div>'
+  const line=(title,ids,css)=>'<p class="moveRow '+css+'"><strong>'+title+'</strong>'+ (ids.length?ids.map(i=>'<span>'+seatFace(i)+esc(g.names[i-1])+'</span>').join(''):'无')+'</p>'
+  const change=a.team.length&&b.team.length?teamChange(a.team,b.team):'当前提案尚未选人'
+  return '<div class="twoCrews">'+members(a)+members(b)+'</div><h3>'+change+'</h3>'+
+   (votes?line('改投赞成',votes.yes,'towardYes')+line('改投反对',votes.no,'towardNo'):'<p>两次投票都确认后，可对比改票情况。</p>')+
+   '<p class="reviewHint">从左侧提案对比到右侧提案，可切换任意两次组队。</p>'
+ })
+}
+function compareSelectors(sheet,labels,left,right,content){
+ sheet.innerHTML='<div class="compareSelect">'+['左侧','右侧'].map((t,k)=>'<select aria-label="'+t+'对比对象">'+labels.map((name,j)=>'<option value="'+j+'" '+(j===(k?right:left)?'selected':'')+'>'+esc(name)+'</option>').join('')+'</select>').join('')+'</div><div class="comparison"></div>'
+ const picks=sheet.querySelectorAll('select')
+ function paint(){
+  sheet.lastElementChild.innerHTML=content(left,right)
+  sheet.scrollTop=0
+ }
+ picks[0].onchange=()=>{if(+picks[0].value===right)picks[1].value=right=left;left=+picks[0].value;paint()}
+ picks[1].onchange=()=>{if(+picks[1].value===left)picks[0].value=left=right;right=+picks[1].value;paint()}
+ paint()
 }
 function confirmRoster(){
  if(!['team','revise'].includes(g.stage)||g.team.length!==size())return
@@ -74,7 +176,7 @@ function bladeTable(){
 function seatFace(i){
  const p=db.registry.players.find(v=>v.player_id===g.player_ids?.[i-1])
  if(!p)return chip(i)
- return '<i class="seatFace" title="'+esc(i+'号 '+g.names[i-1])+'" style="'+Portraits.css(p)+'"><b>'+i+'</b></i>'
+ return '<i class="seatFace" data-face="'+i+'" title="'+esc(i+'号 '+g.names[i-1])+'" style="'+Portraits.css(p)+'"><b>'+i+'</b></i>'
 }
 
 function minuteButtons(seconds){
@@ -106,12 +208,66 @@ function changeTimer(){
  d.showModal()
 }
 
+function playerTrail(i){
+ const sheet=reviewSheet('个人轨迹')
+ const rows=journalRows(),logs=rows.filter(a=>Array.isArray(a.no)&&!a.unknown)
+ const count=fn=>logs.filter(fn).length
+ const no=a=>a.no.includes(i),aboard=a=>a.team.includes(i)
+ const byPlayer=a=>(a.remarks||[]).filter(x=>x.actor===i)
+ const votes=logs.length?Math.round(100*count(a=>!no(a))/logs.length)+'%':'—'
+ const entries=rows.map(a=>{
+  const known=logs.includes(a)
+  const result=a.pending?(phases[g.stage]||'进行中'):a.f===null?'否决':a.ok?'成功':'失败'
+  const check=a.f!=null&&g.checks?.find(c=>c.r===a.r&&(c.from===i||c.to===i))
+  const lake=check?'女神 '+check.from+' → '+check.to+' · '+(['待声明','称正义','称邪恶','拒绝声明'][check.claim]||'未声明'):''
+  const sword=a.f!=null&&a.holder&&(a.holder===i||a.target===i)?
+   '持剑 '+a.holder+(a.target?' → '+a.target+(a.claim?' · '+swordClaims[a.claim]:''):' · 未使用'):''
+  const notes=speechLines(byPlayer(a),g.names)+[sword,lake].filter(Boolean).map(text=>'<div class="speechLine">'+esc(text)+'</div>').join('')
+  return '<div class="trailRow"><span>'+a.r+' 轮 '+a.num+' 提'+(a.l===i?icon('crown'):'')+'</span>'+
+   '<span>'+(aboard(a)?'上车':'队外')+'</span><b class="'+(known?no(a)?'towardNo':'towardYes':'')+'">'+(known?no(a)?'× 反对':'✓ 赞成':a.pending?'待确认':'未记录')+'</b>'+
+   '<span class="'+(a.f!=null?a.ok?'towardYes':'towardNo':'')+'">'+result+'</span></div>'+notes
+ }).join('')
+ const targets=kind=>[...new Set(rows.flatMap(a=>byPlayer(a).filter(x=>x.kind===kind||kind===1&&x.kind===0).flatMap(x=>x.to||[])))]
+ const ties=[1,2,3].map(k=>targets(k).length?'<span>'+speechKinds[k]+'　'+targets(k).join('、')+' 号</span>':'').join('')
+ const stats=[['提案上车',rows.filter(aboard).length],['实际出征',rows.filter(a=>aboard(a)&&(a.f!=null||a.pending&&g.stage==='quest')).length],['带队',rows.filter(a=>a.l===i).length],['赞成率',votes]]
+ sheet.innerHTML='<div class="trailHead">'+seatFace(i)+'<strong>'+esc(g.names[i-1])+'</strong><button>高亮提案</button></div>'+
+  '<div class="trailStats">'+stats.map(([t,n])=>'<div><b>'+n+'</b>'+t+'</div>').join('')+'</div>'+
+  '<p class="reviewHint">已投 '+logs.length+' 次　上车投反对 '+count(a=>aboard(a)&&no(a))+' 次</p>'+
+  (ties?'<div class="trailTies">'+ties+'</div>':'')+
+  '<div class="trailRow trailLabels"><span>轮次</span><span>位置</span><span>投票</span><span>结果</span></div>'+
+  (entries||'<p>暂无提案</p>')
+ sheet.querySelector('button').onclick=()=>{
+  markJournal(i);sheet.closest('dialog').close()
+  document.querySelector('.journal')?.scrollIntoView({block:'nearest'})
+ }
+}
+let highlightedSeat=0,highlightGame=null
+function markJournal(i){
+ const journal=document.querySelector('#ui .journal')
+ if(!journal)return
+ if(highlightGame!==(g.game_id||g.date))highlightedSeat=0
+ highlightGame=g.game_id||g.date
+ if(i!==undefined)highlightedSeat=i
+ journal.classList.toggle('tracking',!!highlightedSeat)
+ for(const target of journal.querySelectorAll('[data-player]')){
+  const on=+target.dataset.player===highlightedSeat
+  target.classList.toggle('tracked',on)
+  target.setAttribute('aria-pressed',on)
+ }
+ const clear=journal.querySelector('.clearTrack')
+ clear.hidden=!highlightedSeat
+ if(highlightedSeat)clear.textContent=highlightedSeat+'号 ×'
+}
+function journalPlayer(i){
+ return 'data-player="'+i+'" role="button" tabindex="0" onclick="markJournal(highlightedSeat==='+i+'?0:'+i+')" onpointerdown="sweepSeats(event,g,'+i+',false)" oncontextmenu="return false" onkeydown="if(event.key===&quot;Enter&quot;||event.key===&quot; &quot;){event.preventDefault();this.click()}else if(event.key===&quot;t&quot;)playerTrail('+i+')"'
+}
 function roundLog(){
  if(!g.logs.length)return '<p class="empty">第一支队伍投票后，此处会显示每人的选择。</p>'
  return [...new Set(g.logs.map(a=>a.r))].reverse().map(r=>{
   const proposals=g.logs.filter(a=>a.r===r)
   const rows=proposals.map((a,k)=>{
-   const votes=seats().map(i=>'<span class="'+(a.no.includes(i)?'against':'agree')+(a.team.includes(i)?' aboard':'')+'" role="img" aria-label="'+i+'号'+(a.team.includes(i)?'上车，':'')+(a.no.includes(i)?'反对':'赞成')+'">'+i+'<svg aria-hidden="true" viewBox="0 0 16 16"><path d="'+(a.no.includes(i)?'M4 4l8 8M12 4l-8 8':'M2 8l4 4 8-9')+'"/></svg>'+'</span>').join('')
+   const votes=seats().map(i=>'<span class="'+(a.no.includes(i)?'against':'agree')+(a.team.includes(i)?' aboard':'')+'" '+journalPlayer(i)+' aria-label="'+i+'号 '+esc(g.names[i-1])+(a.team.includes(i)?'上车，':'')+(a.no.includes(i)?'反对':'赞成')+'">'+i+'<svg aria-hidden="true" viewBox="0 0 16 16"><path d="'+(a.no.includes(i)?'M4 4l8 8M12 4l-8 8':'M2 8l4 4 8-9')+'"/></svg>'+'</span>').join('')
+   const face=i=>'<span class="journalFace" '+journalPlayer(i)+' aria-label="'+i+'号 '+esc(g.names[i-1])+'">'+seatFace(i)+'</span>'
    const successes=a.team.length-a.f
    const seal=ok=>'<svg class="'+(ok?'blue':'red')+'" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 21 5V12Q20 18 12 22Q4 18 3 12V5Z"/><path d="'+(ok?'M7 12l3 3 7-7':'M9 9l6 6m0-6-6 6')+'"/></svg>'
    const blade=a.target>0?'<img class="usedSword" src="media/sword.webp" alt="已使用王者之剑">':''
@@ -120,10 +276,11 @@ function roundLog(){
    const yes=g.names.length-a.no.length,no=a.no.length
    const remarks=speechLines(a.remarks,g.names)
    return `<section class="proposal proposalCard">
-    <div class="compactLine"><strong>提案 ${k+1}</strong><div class="proposalTeam">${icon('crown')}${seatFace(a.l)} → ${a.team.map(seatFace).join('')}</div><b class="${a.f===null?'':a.ok?'blue':'red'}">${result}</b></div>
+    <div class="compactLine"><strong>提案 ${k+1}</strong><div class="proposalTeam">${icon('crown')}${face(a.l)} → ${a.team.map(face).join('')}</div><b class="${a.f===null?'':a.ok?'blue':'red'}">${result}</b></div>
     <div class="proposalVotes"><div class="votes">${votes}</div>
      <div class="proposalTally" aria-label="${yes} 赞成，${no} 反对"><b class="agree">${yes}<span> 赞成</span></b><b class="against">${no}<span> 反对</span></b></div>
     </div>
+    ${k?changeLine(proposals[k-1],a):''}
     ${sword?'<div class="proposalSword">'+sword+'</div>':''}
     ${remarks?'<div class="proposalWords">'+remarks+'</div>':''}
    </section>`
@@ -140,9 +297,13 @@ function council(tools,png){
  const actions='<footer><div class="matchActions">'+hunt+tools+'</div></footer>'
  const toolbar='<article class="toolPanel"><div class="tableTools">'+toolsUI.replaceAll('<details class=', '<details name="gameTool" class=')+png+'</div></article>'
  const pending=['award','reaward','team','speech','prepare','revise','adjust','vote','quest'].includes(g.stage)
- const current=pending?'<div class="running"><header>'+icon('crown')+g.l+' 号　'+roundTitle(g.r)+' · 提案 '+(1+g.logs.filter(a=>a.r===g.r).length)+'<small>'+({award:'授剑中',reaward:'重新授剑',vote:'投票中',quest:'出征中',speech:'发言中',revise:'调整中',adjust:'调整中'}[g.stage]||'组队中')+'</small></header><div class="pendingSeats">'+seats().map(i=>'<div class="'+(g.team.includes(i)?'aboard':'')+'">'+seatFace(i)+'<span>'+esc(g.names[i-1])+'</span>'+(g.stage==='vote'?(g.no.includes(i)?'<em class=reject>×</em>':'<em>✓</em>'):'')+'</div>').join('')+'</div></div>':''
+ const current=pending?'<div class="running"><header>'+icon('crown')+g.l+' 号　'+roundTitle(g.r)+' · 提案 '+(1+g.logs.filter(a=>a.r===g.r).length)+'<small>'+({award:'授剑中',reaward:'重新授剑',vote:'投票中',quest:'出征中',speech:'发言中',revise:'调整中',adjust:'调整中'}[g.stage]||'组队中')+'</small></header><div class="pendingSeats">'+seats().map(i=>'<div '+journalPlayer(i)+' class="'+(g.team.includes(i)?'aboard':'')+'">'+seatFace(i)+'<span>'+esc(g.names[i-1])+'</span>'+(g.stage==='vote'?(g.no.includes(i)?'<em class=reject>×</em>':'<em>✓</em>'):'')+'</div>').join('')+'</div></div>':''
 
- const journal='<article class="journal"><div class="journalCaption">'+icon('bookOpen')+'提案记录 <small>'+g.logs.length+' 次</small></div>'+current+(g.logs.length?roundLog():'')+'</article>'
+ const rows=journalRows(),prev=rows.at(-2),latest=rows.at(-1)
+ const changes=prev&&pending&&g.team.length===size()?changeLine(prev,latest):''
+ const compare=rows.length>1?'<button onclick="proposalCompare()">换人对比</button>':''
+ const journal='<article class="journal"><div class="journalCaption">'+icon('bookOpen')+'提案记录 <small>'+g.logs.length+' 次</small>'+
+  '<div class="journalActions"><button class="clearTrack" aria-label="取消高亮" onclick="markJournal(0)" hidden></button>'+compare+'</div></div>'+current+changes+(g.logs.length?roundLog():'')+'</article>'
  return scoreBand()+((manual(g)&&!g.roundEnd)?'<div class="quickShift">'+lanceUI()+'</div>':'')+
  '<div class="playColumn"><article class="controls '+(g.stage==='award'?'bladeStep':g.stage)+'">'+timer+decl+(active?proposed():['award','reaward'].includes(g.stage)?bladeTable():turn())+(g.stage==='speech'?'':speechBar())+actions+'</article>'+toolbar+'</div>'+
  '<div class="councilSide">'+journal+(g.stage==='kill'?'':'<div class="powers">'+lanceUI()+checks(g)+'</div>')+'</div>'
@@ -213,6 +374,54 @@ function commitRemark(){
 }
 function removeRemark(i){g.remarks.splice(i,1);save();paintRemark()}
 
+function tableMotionOn(){
+ return localStorage.tableMotion!=='0'&&!matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+function setTableMotion(enabled){
+ localStorage.tableMotion=enabled?'1':'0'
+ document.body.classList.toggle('quietTable',!enabled)
+}
+function goldTrace(seat){
+ seat.insertAdjacentHTML('beforeend','<svg class="pickRing" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" pathLength="1"/></svg>')
+ const ring=seat.lastElementChild
+ ring.addEventListener('animationend',()=>ring.remove(),{once:true})
+}
+function passCrown(){
+ if(!tableMotionOn())return
+ const previous=document.querySelector('[data-round-seat="'+g.logs.at(-1)?.l+'"]')
+ const tag=document.querySelector('.board .captain .leaderTag')
+ if(!previous||!tag||previous.contains(tag))return
+ const a=previous.getBoundingClientRect(),b=tag.parentElement.getBoundingClientRect()
+ const x=a.left-b.left,y=a.top-b.top
+ tag.animate([{translate:x+'px '+y+'px'},{translate:x*.46+'px '+(y*.46-15)+'px',scale:1.08},{translate:'0 0'}],{duration:460,easing:'ease-in-out'})
+}
+function passLake(from,to){
+ if(!tableMotionOn())return
+ const holder=document.querySelector('[data-round-seat="'+from+'"]')
+ const receiver=document.querySelector('[data-round-seat="'+to+'"]')
+ const a=holder?.getBoundingClientRect(),b=receiver?.getBoundingClientRect()
+ // When a draw follows the transfer the round table is off screen.
+ const onTable=a&&b&&Math.min(a.top,b.top)>0&&Math.max(a.bottom,b.bottom)<innerHeight
+ const x=onTable?b.left+b.width/2:innerWidth/2+55,y=onTable?b.top+b.height/2:52
+ const dx=onTable?a.left-b.left:-110,dy=onTable?a.top-b.top:0
+ const wave=document.createElement('div')
+ wave.className='lakeRipple'
+ wave.style.left=x+'px';wave.style.top=y+'px'
+ wave.setAttribute('aria-hidden','true')
+ wave.innerHTML='<img src="media/lake.webp" alt="">'+
+  '<svg width="1" height="1"><path pathLength="1" d="M'+dx+' '+dy+' Q'+dx/2+' '+(dy/2-32)+' 0 0"/></svg>'+
+  (onTable?'':'<div class="lakeRoute"><b>'+from+'</b><b>'+to+'</b></div>')
+ document.body.append(wave)
+ wave.firstChild.animate([{translate:dx+'px '+dy+'px'},{translate:dx/2+'px '+(dy/2-16)+'px'},{translate:'0 0'}],{duration:305,easing:'ease-out',fill:'forwards'})
+ wave.animate([{opacity:0},{opacity:1,offset:.15},{opacity:1,offset:.68},{opacity:0}],500).finished.then(()=>wave.remove(),()=>wave.remove())
+}
+function swordGleam(node){
+ if(!node||!tableMotionOn())return
+ const light=document.createElement('i')
+ light.className='swordGleam'
+ node.append(light)
+ light.addEventListener('animationend',()=>light.remove(),{once:true})
+}
 function teamCue(kind){
  try{
   if(localStorage.teamBuzz!=='0')navigator.vibrate?.(({full:[12,35,14],remove:6,add:10,blocked:15,confirm:18})[kind])
@@ -233,7 +442,7 @@ function teamTap(i){
   clearTimeout(board.resetHint)
   board.resetHint=setTimeout(()=>{label.textContent='队伍就绪';board.classList.remove('overLimit')},950)
  }
- if(matchMedia('(prefers-reduced-motion:reduce)').matches)return
+ if(!tableMotionOn())return
  if(blocked){
   seat.animate([0,-4,4,-3,3,0].map(x=>({translate:x+'px 0'})),240)
   return
@@ -242,16 +451,7 @@ function teamTap(i){
   seat.animate([{boxShadow:'0 0 0 8px #e6a34488'},{boxShadow:'0 0 0 0 transparent'}],200)
   return
  }
- const ray=document.createElement('i')
- ray.className='pickRay'
- const dx=parseFloat(seat.style.left)-50,dy=parseFloat(seat.style.top)-50
- ray.style.transform='rotate('+Math.atan2(dy,dx)+'rad)'
- board.append(ray)
- ray.animate([{opacity:0,clipPath:'inset(0 0 0 85%)'},{opacity:1,clipPath:'inset(0 15% 0 25%)'},{opacity:0,clipPath:'inset(0 95% 0 0)'}],350).onfinish=()=>ray.remove()
- seat.classList.add('glint')
  if(kind==='full'){
-  board.classList.add('completePulse')
-  g.team.forEach((n,k)=>board.querySelectorAll('.seat')[n-1].animate([{filter:'brightness(1)'},{filter:'brightness(1.38)'},{filter:'brightness(1)'}],{duration:215,delay:k*65}))
   board.closest('.controls').querySelector('big button:enabled')?.classList.add('teamShine')
  }
 }
@@ -342,10 +542,16 @@ function cue(kind,delay=0,preview=false,pitch=1){
 }
 
 // Keep capture on the document because a selection rebuilds the board.
-function sweepSeats(e,game,first){
+function sweepSeats(e,game,first,allowSweep=true){
+ if(!e.isPrimary||e.button!==0)return
  const stage=game.stage,vote=stage==='vote',field=vote?'no':'team'
  const add=!game[field].includes(first),seen=new Set()
- let active=false
+ let active=false,held=false
+ const hold=setTimeout(()=>{
+  if(!e.target.isConnected||g!==game||game.stage!==stage)return
+  held=true
+  playerTrail(first)
+ },365)
  const host=document.documentElement
  function mark(i){
   if(seen.has(i)||g!==game||game.stage!==stage)return
@@ -355,9 +561,11 @@ function sweepSeats(e,game,first){
   else if(!add||game.team.length<size())teamTap(i)
  }
  function move(p){
-  if(p.pointerId!==e.pointerId)return
+  if(p.pointerId!==e.pointerId||held)return
   if(!active){
    if(Math.hypot(e.clientX-p.clientX,e.clientY-p.clientY)<10)return
+   clearTimeout(hold)
+   if(!allowSweep)return
    active=true
    if(host.hasPointerCapture!==undefined&&host.isConnected)try{host.setPointerCapture(e.pointerId)}catch{}
    mark(first)
@@ -366,18 +574,21 @@ function sweepSeats(e,game,first){
   if(s)mark([...s.closest('.board').querySelectorAll('.seat')].indexOf(s)+1)
  }
  function stop(p){
-  if(p.pointerId!==e.pointerId)return
+  if(p.type!=='blur'&&p.pointerId!==e.pointerId)return
+  clearTimeout(hold)
+  window.removeEventListener('blur',stop)
   window.removeEventListener('pointermove',move)
   window.removeEventListener('pointerup',stop)
   window.removeEventListener('pointercancel',stop)
-  if(active){
-   const suppress=c=>{if(c.detail&&c.target.closest('.controls .board')){c.preventDefault();c.stopImmediatePropagation()}}
+  if(active||held){
+   const suppress=c=>{if(c.detail&&(held||c.target.closest('.controls .board'))){c.preventDefault();c.stopImmediatePropagation()}}
    const clear=()=>window.removeEventListener('click',suppress,true)
    window.addEventListener('click',suppress,true)
    window.addEventListener('pointerdown',clear,{once:true,capture:true})
    setTimeout(clear,400)
   }
  }
+ window.addEventListener('blur',stop)
  window.addEventListener('pointermove',move)
  window.addEventListener('pointerup',stop)
  window.addEventListener('pointercancel',stop)

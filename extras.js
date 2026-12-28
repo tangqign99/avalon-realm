@@ -40,11 +40,17 @@ function clockUI(){
  let s=g.speech,i=s.order[s.pos]
  return '<h2>'+(i?person(i):'全体')+' 发言</h2><p>'+s.order.filter(Boolean).map((v,k)=>'<span class="speaker '+(k<s.pos?'past':k===s.pos?'now':'')+'">'+chip(v)+(k<s.pos?'✓':'')+'</span>').join(' ')+'</p><div id="clock" style="--remain:'+(360*left()/s.seconds)+'deg">'+clockText(left())+'</div>'+timerBar(s)+speechBar()+cta(i?(s.pos<s.order.length-1?'下一位发言':'结束发言，调整队伍'):'提前进入投票',"clockChange('next')")+(i&&s.pos<s.order.length-1?'<p>计时结束后自动切换下一位</p>':'')
 }
+function tintClock(v){
+ const clock=el('clock')
+ if(!clock)return
+ clock.classList.toggle('urgent',v<=10&&v>0)
+ clock.style.setProperty('--warning',Math.max(0,Math.min(10,11-v))*10+'%')
+}
 function tick(){
  if(!watch&&g?.stage==='speech'&&g.speech.until)syncClockAudio()
  if(page!=='play'){if(!watch&&g?.stage==='speech'&&g.speech.until&&left()===0)clockChange('next');return}
  if(el('elapsed'))el('elapsed').textContent=clockText(Math.floor(((g.end||Date.now())-g.date)/1000))
- if(g?.stage==='speech'&&el('clock')){let v=left();el('clock').textContent=clockText(v);el('clock').style.setProperty('--remain',(360*v/g.speech.seconds)+'deg');el('clock').classList.toggle('urgent',v<=10&&v>0&&!!g.speech.until);if(!v&&g.speech.until)clockChange('next')}
+ if(g?.stage==='speech'&&el('clock')){let v=left();el('clock').textContent=clockText(v);el('clock').style.setProperty('--remain',(360*v/g.speech.seconds)+'deg');tintClock(v);if(!v&&g.speech.until)clockChange('next')}
  if(el('assassinTime'))el('assassinTime').textContent=clockText(Math.floor((Date.now()-(g.killStart||Date.now()))/1000))
 }
 function checks(h){return lakeLedger(h)+swordLedger(h)}
@@ -93,7 +99,7 @@ function refreshHunt(){
  for(const d of panel.querySelectorAll('details[data-seat]'))if(expanded.has(d.dataset.seat))d.open=true
 }
 function rankMerlin(names,logs,known,oberon=0,mordred=0,roles=[]){
- // Mordred is unseen by Merlin. Removing him as a target must not change anyone else's evidence.
+ // Mordred stays in the unseen voting baseline, but cannot be a candidate or a comparison peer.
  known=[...new Set([...known,oberon].filter(i=>i!==mordred&&Number.isInteger(i)&&i>=1&&i<=names.length))]
  const side=known.includes(oberon)?'可见反方（含奥伯伦）':'可见反方'
  const final=logs.filter(a=>a.f!=null&&a.ok).length>=3
@@ -112,6 +118,9 @@ function rankMerlin(names,logs,known,oberon=0,mordred=0,roles=[]){
   votes.push({a,num:counts[a.r],evil,knownYes:known.filter(i=>!a.no.includes(i)).length})
  }
  if(!known.length||candidates.length<2||!votes.length)return {final,rank:[],profile}
+ const sight=roles.length?merlinRoster(roles):null
+ const sightComplete=!!sight&&known.length===sight.known.length+Number(!!sight.oberon)&&(!sight.oberon||known.includes(oberon))
+ const splitVotes=sightComplete?votes.filter(({a})=>a.no.length>0&&a.no.length<names.length):[]
  const rank=candidates.map(i=>{
   const steps=votes.map(({a,num,evil,knownYes},j)=>{
    const risk=evil.length>0,against=a.no.length,agree=names.length-against
@@ -173,7 +182,8 @@ function rankMerlin(names,logs,known,oberon=0,mordred=0,roles=[]){
   const minority=steps.filter(t=>t.salient).length
   const behavior=steps.reduce((s,v)=>s+v.behavior,0)
   const avoided=steps.reduce((s,v)=>s+v.avoided,0)
-  return {i,steps,base,bonus,minority,behavior,avoided,score:base+bonus+behavior}
+  const contrast=sightComplete?merlinContrast(splitVotes,i,candidates):null
+  return {i,steps,base,bonus,minority,behavior,avoided,contrast,score:base+bonus+behavior+(contrast?.extra||0)}
  })
  const compare=(a,b)=>Math.abs(a.score-b.score)>=1e-7?b.score-a.score:
   b.minority-a.minority||(Math.abs(a.avoided-b.avoided)<1e-7?0:b.avoided-a.avoided)
@@ -184,6 +194,37 @@ function rankMerlin(names,logs,known,oberon=0,mordred=0,roles=[]){
   v.leadTie=rank.some(x=>Math.abs(x.score-v.score)<1e-7&&x.minority===v.minority&&Math.abs(x.avoided-v.avoided)>=1e-7)
  }
  return {final,rank,profile}
+}
+function merlinContrast(votes,i,candidates){
+ const risky=[],clean=[],own=[],peers=[]
+ const mean=values=>values.length?values.reduce((s,x)=>s+x,0)/values.length:null
+ for(const {a,evil} of votes){
+  if(!a.team.includes(i))continue
+  const no=Number(a.no.includes(i))
+  if(!evil.length){clean.push(no);continue}
+  risky.push(no)
+  const others=a.team.filter(j=>j!==i&&candidates.includes(j))
+  if(!others.length)continue
+  // Compare the same proposals and give each proposal equal weight, regardless of team size.
+  own.push(no)
+  peers.push(mean(others.map(j=>Number(a.no.includes(j)))))
+ }
+ const higher=(a,b)=>a.length&&b.length&&mean(a)>mean(b)+1e-7
+ const extra=higher(risky,clean)&&higher(own,peers) ? .5 : 0
+ return {extra,risky,clean,own,peerRate:mean(peers)}
+}
+function merlinContrastDetail(c){
+ if(!c)return ''
+ if(!c.risky.length&&!c.clean.length)return '<small>本人在队时暂无赞反都有的提案。</small>'
+ const pct=x=>Number((100*x).toFixed(1))+'%'
+ const rate=v=>{
+  if(!v.length)return '无样本'
+  const no=v.filter(Boolean).length
+  return pct(no/v.length)+'（'+no+'/'+v.length+'）'
+ }
+ const personal='<small>本人在队反对率 · 有可见反方 '+rate(c.risky)+' · 无可见反方 '+rate(c.clean)+'</small>'
+ if(!c.risky.length)return personal
+ return personal+'<small>'+(c.own.length?'同车对比（'+c.own.length+' 提） · 本人反对 '+rate(c.own)+' · 同车其他候选人平均反对 '+pct(c.peerRate):'有可见反方上车时，无其他同车候选人可比。')+'</small>'
 }
 function huntBody(){
  if(!g.good.includes('梅林'))return '本局未配置梅林'
@@ -212,19 +253,65 @@ function huntBody(){
   const note=x.bonus?'两条线索齐全，另加 1 分。留意派西维尔。':x.steps.some(t=>t.first||t.reduced)?'双线索只满足一项。':''
   return '<details class="huntRank" data-seat="'+x.i+'"><summary><small>'+x.place+'</small>'+seatFace(x.i)+'<span>'+esc(g.names[x.i-1])+'</span>'+
    (x.bonus?'<small class="huntCount">两项 +1</small>':x.minority?'<small class="huntCount">少数反对 '+x.minority+' 次</small>':'')+'<b>'+fmt(x.score)+'</b></summary>'+
-   '<div class="huntStep salient"><span>投票分 '+fmt(x.base)+' · 行为分 '+fmt(x.behavior)+(x.minority?' · <span style="white-space:nowrap">少数反对 '+x.minority+' 次</span>':'')+'<small>'+note+(x.tiebreak?'同分按少数反对次数排序。':'')+(x.leadTie?'再同分看带队避开人数 '+fmt(x.avoided)+'。':'')+'</small></span></div>'+
+   '<div class="huntStep salient"><span>投票分 '+fmt(x.base)+' · 行为分 '+fmt(x.behavior)+(x.contrast?' · 同车对比 '+fmt(x.contrast.extra):'')+(x.minority?' · <span style="white-space:nowrap">少数反对 '+x.minority+' 次</span>':'')+merlinContrastDetail(x.contrast)+'<small>'+note+(x.tiebreak?'同分按少数反对次数排序。':'')+(x.leadTie?'再同分看带队避开人数 '+fmt(x.avoided)+'。':'')+'</small></span></div>'+
    key.map(step).join('')+(key.length&&other.length?'<details data-seat="more-'+x.i+'"><summary>其余 '+other.length+' 次提案</summary>'+other.map(step).join('')+'</details>':other.map(step).join(''))+'</details>'
  }
- return controls+'<p><b>'+lead+'</b> · '+profile+' · '+rank[0].steps.length+' 次提案</p>'+
- (known.length!==limit?'<p>只按已选的反方座号判断。</p>':'')+
+ return controls+'<div class="duelPrompt"><p><b>'+lead+'</b> · '+profile+' · '+rank[0].steps.length+' 次提案</p><button type="button" onclick="liveMerlinDuel()">双人对决</button></div>'+
+ (!rank[0].contrast?'<p>可见反方尚未标全，暂不计同车对比奖励。</p>':'')+
  (selected<2?'<p>标记至少两名反方后，再判断首轮反方是否同票。</p>':'')+
  (top.length===1&&rank[0].leadTie?'<p>总分和少数反对次数相同，按带队避开人数排序。</p>':top.length===1&&rank[0].tiebreak?'<p>同分时，少数反对次数多的排在前面。</p>':top.length===1&&rank[0].score-rank[1].score<.1?'<p>前两名相差不足 0.1 分，谨慎判断。</p>':'')+
  rank.map(candidate).join('')+
  '<details><summary>推理依据 · '+rule+'</summary>'+
+ '<p>同车对比只看本人在队、赞反都有的提案。标全可见反方后，若有可见反方同车时的反对率高于没有时，且在可比较的提案中高于同车其他候选人，整局加 0.5 分。第二项只比较有可见反方和其他候选人同车的提案，每提等权。缺少任一对比或打平都不加分。</p>'+
  '<p>每条提案右侧为投票分与行为分之和，双线索奖励全局另计。标全可见反方后，7 人奥伯伦局首轮带队避开全部可见反方加 1 分，带入减 1 分。8 人双兰局首轮在没有可见反方的队中每次加 0.5 分。</p><p>这两种配置同轮连续提案中，若本人都在队或都在队外，可见反方增多改投反对、减少改投赞成，各加 0.5 分。以上单独计入行为分。</p><p>各配置同分且少数反对次数相同，再比较历次带队随机预计带入的可见反方人数减实际人数的总和。</p>'+
  (g.mode?'<p>建议标记开局看到的红兰。当前勾选用于整局复算，翻牌后不会自动更换座号。</p>':'')+
  '<p>'+explain+'</p><p>有可见反方上车，反对始终不扣分。若过半赞成，赞成不加分。总分相同，优先看这类提案中少数反对的次数。</p>'+
  '<p>首轮可见反方全赞成时本人反对，并且曾反对一支有可见反方的队伍，紧接着在同轮带队减少可见反方人数。两条都出现时全局加 1 分，不限先后，不重复加分。</p><p>按当前标记复算全部提案，含被否决的提案。分数只用于排序，不代表身份概率。</p></details>'
+}
+function liveMerlinDuel(){
+ const known=knownSeats()
+ const {rank}=rankMerlin(g.names,g.logs,known,specialSeat('奥伯伦',known),specialSeat('莫德雷德',known),g.bad)
+ const open=[...el('huntBody').querySelectorAll('.huntRank[open]')].map(row=>+row.dataset.seat)
+ openMerlinDuel(rank,open)
+}
+function openMerlinDuel(rank,open,index){
+ if(rank.length<2||watch)return
+ const h=index===undefined?g:db.history[index]
+ const names=rank.map(x=>x.i+'号 '+h.names[x.i-1])
+ const order=[...new Set([...open.map(i=>rank.findIndex(x=>x.i===i)).filter(n=>n>=0),...rank.keys()])]
+ const sheet=reviewSheet('梅林双人对决')
+ const fmt=x=>Math.abs(x)<.0005?'0':(x>0?'+':'')+x.toFixed(3)
+ const points=v=>v.delta+v.behavior
+ compareSelectors(sheet,names,order[0],order[1],(x,y)=>{
+  const a=rank[x],b=rank[y],gap=Math.abs(a.score-b.score)
+  const top=a.place<b.place?a:b
+  const lead=a.place===b.place?'同分并列':top.i+' 号'+(gap>=1e-7?' 领先 '+gap.toFixed(3):a.minority!==b.minority?' 同分，少数反对更多':' 同分，带队避开值更高')
+  const other=top===a?b:a
+  const sources=[['投票分',top.base-other.base],['行为分',top.behavior-other.behavior],['双线索奖励',top.bonus-other.bonus],['同车对比奖励',(top.contrast?.extra||0)-(other.contrast?.extra||0)]]
+  const breakdown=sources.filter(([,n])=>Math.abs(n)>=.0005).sort((a,b)=>b[1]-a[1]).map(([name,n])=>name+' '+fmt(n))
+  const reason=gap>=.0005?'<small>'+breakdown.join('　')+'</small>':''
+  const row=(name,fn,style='')=>'<div class="duelStat '+style+'"><b>'+fn(a)+'</b><span>'+name+'</span><b>'+fn(b)+'</b></div>'
+  const summary=row('综合评分',v=>fmt(v.score),'total')+row('投票分',v=>fmt(v.base))+
+   row('行为分',v=>fmt(v.behavior))+row('双线索',v=>fmt(v.bonus))+row('同车对比',v=>v.contrast?fmt(v.contrast.extra):'未标全')+
+   row('少数反对',v=>v.minority+' 次')+row('带队避开值',v=>fmt(v.avoided))
+  const different=[],same=[]
+  const cell=t=>'<div><b class="'+(t.yes?'towardYes':'towardNo')+'">'+(t.yes?'赞成':'反对')+'</b> '+fmt(points(t))+
+   (t.behavior?'<small>含行为 '+fmt(t.behavior)+'</small>':'')+'</div>'
+  a.steps.forEach((t,j)=>{
+   const u=b.steps[j],diff=t.yes!==u.yes||Math.abs(t.delta-u.delta)>1e-7||Math.abs(t.behavior-u.behavior)>1e-7||
+    t.first!==u.first||t.reduced!==u.reduced||gap<1e-7&&Math.abs(t.avoided-u.avoided)>1e-7
+   const notes=(step,i)=>step.clues.map(line=>'<small>'+i+' 号　'+esc(line)+'</small>').join('')
+   const driver=Math.abs(t.avoided-u.avoided)>1e-7?'<small>本提带队避开值　'+fmt(t.avoided)+' / '+fmt(u.avoided)+'</small>':''
+   const r='<details class="duelStep"><summary>'+cell(t)+'<span>'+t.r+' 轮 '+t.num+' 提</span>'+cell(u)+'</summary>'+
+    '<div>队伍 '+esc(t.team)+' 号'+[t,u].map((step,k)=>'<small>'+(k?b:a).i+' 号　'+esc(step.evidence)+' · '+esc(step.context)+' · '+esc(step.why)+'</small>'+notes(step,(k?b:a).i)).join('')+driver+'</div></details>'
+   ;(diff?different:same).push(r)
+  })
+  const bonus=a.contrast&&b.contrast?'<details class="duelExtra"><summary>同车反对率</summary>'+[a,b].map(v=>'<strong>'+v.i+' 号</strong>'+merlinContrastDetail(v.contrast)).join('')+'</details>':''
+  return '<h3>'+lead+reason+'</h3>'+summary+bonus+'<h4>投票或线索不同　'+different.length+' 次</h4>'+
+   (different.join('')||'<p class="reviewHint">两人的投票与逐提线索一致。</p>')+
+   (same.length?'<details class="duelExtra"><summary>其余 '+same.length+' 次提案</summary>'+same.join('')+'</details>':'')+
+   '<p class="reviewHint">点提案查看两人的票型和计分依据。双线索、同车对比按整局计分。</p>'
+ })
 }
 function moreTools(){
  return g.stage==='done'?'':'<details class="strike"><summary>'+icon('blades')+'拍刀</summary><div class="strikeActions">'+btn(icon('blades')+' 刺杀梅林','enterKill()')+'<details><summary>提前结束对局</summary>'+btn('正义方胜','forceEnd(true)')+btn('邪恶方胜','forceEnd(false)')+'</details></div></details>'
@@ -252,6 +339,11 @@ function paint(rewinding=false){
  const ui=el('ui')
  const scroll=typeof window.scrollY==='number'?window.scrollY:0
  draw();setTheme();if(!watch&&page==='play')Portraits.board(g)
+ if(!watch&&page==='play'){
+  document.body.classList.toggle('quietTable',localStorage.tableMotion==='0')
+  markJournal()
+  if(g?.stage==='speech')tintClock(left())
+ }
  if(document.body){
  const section=ui?.querySelector('section')||document.querySelector('section')
  document.body.dataset.phase=page==='play'?g.stage:page

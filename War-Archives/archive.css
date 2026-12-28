@@ -88,6 +88,10 @@ button.ending{margin-bottom:16px;width:100%}
 #matrix .spectatorVotes .no{background:#cf534431;color:var(--against)}
 .spectatorVotes .team{box-shadow:inset 0 0 0 2px #ffcf66,inset 0 0 0 3px #985c13}
 .paper .spectatorVotes .team{box-shadow:inset 0 0 0 2px #995309,inset 0 0 0 3px #efbd57}
+#matrix.tracking .spectatorVotes span:not(.tracked){opacity:.55}
+#matrix .spectatorVotes .tracked{background:#f6bf5e;color:#482300;font-weight:800;filter:drop-shadow(0 1px 2px #48260055)}
+#matrix .spectatorVotes .tracked.yes{background:#00745b;color:white}
+#matrix .spectatorVotes .tracked.no{background:#b02b30;color:white}
 #matrix .spectatorMission{display:flex;align-items:center;flex-wrap:wrap;gap:5px 8px;width:100%;padding:4px 8px;background:#285b7b10}
 .spectatorMission>strong{border-right:1px solid var(--line);padding-right:8px}
 .spectatorMission small{margin-left:auto;color:var(--muted)}
@@ -106,6 +110,7 @@ button.ending{margin-bottom:16px;width:100%}
 }
 .merlinReview{margin-bottom:16px;padding:0 16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;font-size:14px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 div.merlinReview{padding-block:12px}
+.merlinReview .reviewDuel{margin:5px 0 9px;padding:6px 14px;min-height:36px;border:1px solid var(--gold);border-radius:9px;color:var(--gold);background:#ce9d4a15;font-weight:600}
 .merlinReview summary{cursor:pointer;display:flex;list-style:none;align-items:center;gap:12px;min-height:46px;padding:6px 0}
 .merlinReview summary::-webkit-details-marker{display:none}
 .merlinReview summary:after{content:'＋';color:var(--gold)}

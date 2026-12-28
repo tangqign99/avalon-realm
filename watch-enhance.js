@@ -1,6 +1,6 @@
 // Compact spectator view. Private notes stay on this device.
 (() => {
- let tab='board',game,notes,saved=true;
+ let tab='board',game,notes,saved=true,tracked=0;
  const undo=[];
  const key = () => 'avalon-private-watch:' + (watch || 'local');
  function read(){
@@ -35,7 +35,7 @@
  #ui .watchScore b{font-size:21px}
  .spectatorTrack{display:flex;justify-content:space-between;flex:1;max-width:270px;background:linear-gradient(var(--wBorder),var(--wBorder)) center/100% 1px no-repeat}
  .spectatorTrack em{display:grid;place-items:center;width:24px;height:24px;border:1px solid var(--wBorder);color:var(--wMuted);border-radius:50%;background:var(--wb);font:600 13px system-ui}
- .spectatorTrack .double{outline:1px solid currentColor;outline-offset:-4px}
+ .spectatorTrack em.double{border-color:#d49f44;outline:1px solid #bf8639;outline-offset:2px}
  .spectatorTrack .current{color:var(--wGold);border-color:currentColor;background-color:#bf8c3426}
  .spectatorTrack .won,.spectatorCard{background:#285b7b;color:white}
  .watchShell .vYes{color:var(--yes)}.watchShell .vNo{color:var(--no)}
@@ -57,6 +57,11 @@
  .spectatorVotes span{border-radius:3px;text-align:center;font:600 13px/22px system-ui;background:#9992;color:var(--wMuted)}
  .spectatorVotes .yes{background:#48a68c35;color:var(--yes)} .spectatorVotes .no{background:#cf534431;color:var(--no)}
  .spectatorVotes .team{box-shadow:inset 0 0 0 2px #995309,inset 0 0 0 3px #efbd57}
+ .spectatorVotes [data-voter]{cursor:pointer;touch-action:manipulation}
+ .spectatorBoard.tracking [aria-pressed=false]{opacity:.55}
+ .spectatorVotes [aria-pressed=true]{background:#f6bf5e;color:#482300;font-weight:800;filter:drop-shadow(0 1px 2px #48260055)}
+ .spectatorVotes .yes[aria-pressed=true]{background:#00745b;color:white}
+ .spectatorVotes .no[aria-pressed=true]{background:#b02b30;color:white}
  body[data-theme=midnight] .spectatorVotes .team{box-shadow:inset 0 0 0 2px #ffcf66,inset 0 0 0 3px #985c13}
  .spectatorMission{display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:5px;background:#285b7b0e;font-size:13px}
  .spectatorMission>strong{border-right:1px solid var(--wBorder);padding-right:8px}
@@ -143,7 +148,7 @@
   const votes=h.names.map((name,j)=>{
    const id=j+1,aboard=team.includes(id),no=known&&a.no.includes(id);
    const label=id+' 号 '+safe(name)+(aboard?' · 上车':'')+(known?no?' · 反对':' · 赞成':'');
-   return '<span class="'+(known?no?'no':'yes':'')+(aboard?' team':'')+'" title="'+label+'" aria-label="'+label+'">'+id+'</span>';
+   return '<span class="'+(known?no?'no':'yes':'')+(aboard?' team':'')+'" title="'+label+'" aria-label="'+label+'" role="button" tabindex="0" data-voter="'+id+'" aria-pressed="'+(tracked===id)+'">'+id+'</span>';
   }).join('');
   return '<div class="spectatorProposal '+state+'"><div class="spectatorLine"><span title="'+safe(h.names[a.l-1])+'">'+safe(a.l)+'号队长 → '+(team.length?safe(team.join('·')):'待选')+'</span>'+
    '<small>第'+a.num+'次组队</small><b class="'+(a.pending?'':a.f===null?'vNo':'vYes')+'">'+tally+result+'</b></div>'+
@@ -340,6 +345,19 @@
    '<button type="button" aria-label="切换主题">◐</button><button type="button" aria-label="保存公开战报">保存战报</button></header>'+
    '<div class="watchScore"></div><div id="watchPane"></div><div class="spectatorTable"></div><div class="spectatorNav" role="tablist" aria-label="观战模式"></div></div>';
   const shell=ui.querySelector('.watchShell');
+  const board=shell.querySelector('#watchPane');
+  board.addEventListener('click',e=>{
+   const id=Number(e.target.dataset.voter);
+   if(!id)return;
+   tracked=tracked===id?0:id;
+   board.classList.toggle('tracking',!!tracked);
+   board.querySelectorAll('[data-voter]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.voter===tracked));
+  });
+  board.addEventListener('keydown',e=>{
+   if(e.target.dataset.voter&&['Enter',' '].includes(e.key)){
+    e.preventDefault();e.target.click();
+   }
+  });
   const [mode,share]=shell.querySelectorAll('header button');
   mode.onclick=theme;
   share.onclick=async()=>{
@@ -387,7 +405,7 @@
   fitScreen();
   if(!writing){
    const follow=pane.scrollHeight-pane.scrollTop-pane.clientHeight<10;
-   pane.className='spectatorBoard';
+   pane.className='spectatorBoard'+(tracked?' tracking':'');
    pane.innerHTML=boardContent(h,now);
    if(wasWriting&&boardScroll!==null)pane.scrollTop=boardScroll;
    else if(follow)pane.scrollTop=pane.scrollHeight;

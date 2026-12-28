@@ -186,3 +186,5 @@ body:not(.paper) .leagueTools>div:first-child button[aria-pressed=true]{backgrou
 .league .leagueSub{background:#568b9b18;border-radius:10px;padding:3px}
 .league .leagueSub button[aria-pressed=true]{background:#245768;color:#fff8e8;box-shadow:none;border-radius:8px}
 body:not(.paper) .league .leagueSub button[aria-pressed=true]{background:#a7d4df;color:#122839}
+ #archiveSync{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;color:var(--muted);font-size:12px;margin-top:6px}
+ #archiveSync button{background:none;border:0;padding:4px 0;font:inherit;color:var(--gold);text-decoration:underline;text-underline-offset:3px}

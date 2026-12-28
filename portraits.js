@@ -29,6 +29,7 @@ window.Portraits=(()=>{
    '<button type="button" class="resetAngle" onclick="Portraits.pref(\'reset\')">'+icon('undo')+'恢复默认朝向</button>'+
    '<div class="prefToggles"><label>锁定旋转<input type="checkbox" role="switch" '+(localStorage.angle_lock==='1'?'checked':'')+' onchange="Portraits.pref(&quot;lock&quot;,this.checked)"></label>'+
    (navigator.vibrate?'<label>选人震动<input type="checkbox" role="switch" '+(localStorage.teamBuzz==='0'?'':'checked')+' onchange="localStorage.teamBuzz=+this.checked"></label>':'')+
+   '<label>圆桌动效<input type="checkbox" role="switch" '+(localStorage.tableMotion==='0'?'':'checked')+' onchange="setTableMotion(this.checked)"></label>'+
    '</div></div></details>'+cueSettings()
  }
  function pref(k,on){
@@ -39,6 +40,11 @@ window.Portraits=(()=>{
  }
  let lastBoard
  function board(game){
+  const controls=document.querySelector('#ui .inGame .controls')
+  if(controls)controls.onpointerdown=e=>{
+   const face=e.target.closest('[data-face]')
+   if(face)sweepSeats(e,game,+face.dataset.face,false)
+  }
   const el=document.querySelector('.controls .board')
   if(!el)return
   const players=db.registry.players
@@ -59,7 +65,7 @@ window.Portraits=(()=>{
   }
   const prev=selecting&&lastBoard?.key===key&&lastBoard.stage===game.stage?lastBoard.team:null
   lastBoard={key,stage:game.stage,team:game.team.slice()}
-  const animate=prev&&!matchMedia('(prefers-reduced-motion:reduce)').matches
+  const animate=prev&&tableMotionOn()
   if(animate&&prev.length!==game.team.length){
    el.querySelector('.core b')?.animate([{transform:'scale(.85)'},{transform:'scale(1.12)'},{transform:'scale(1)'}],{duration:230})
   }
@@ -71,7 +77,7 @@ window.Portraits=(()=>{
    const voting=el.classList.contains('voting'),on=s.classList.contains('on')
    if(animate&&prev.includes(j+1)!==on){
     s.animate([{transform:'translate(-50%,-50%) scale('+(on ? .82:1.18)+')'},{transform:'translate(-50%,-50%) scale('+(on?1.06:.96)+')'},{transform:'translate(-50%,-50%) scale(1)'}],{duration:240,easing:'ease-out'})
-    if(on)pic.animate([{boxShadow:'0 0 0 3px #ffd772'},{boxShadow:'0 0 0 19px #ffd77200'}],{duration:390})
+    if(on)goldTrace(s)
    }
    if(voting)s.querySelector('.voteSign').textContent=on?'×':'✓'
    s.setAttribute('aria-pressed',voting?!on:on)
@@ -80,7 +86,11 @@ window.Portraits=(()=>{
     s.disabled=!canHold(j+1)
     s.title=s.disabled?'不可持剑':on?'已持剑':'选择持剑者'
    }
+   s.title+=' · 长按查看个人轨迹'
    s.setAttribute('aria-label',(j+1)+'号 '+game.names[j]+(game.l===j+1?' 队长':'')+' '+s.title)
+   s.dataset.roundSeat=j+1
+   s.oncontextmenu=e=>e.preventDefault()
+   s.onkeydown=e=>{if(e.key.toLowerCase()==='t'&&!e.repeat){e.preventDefault();playerTrail(j+1)}}
   })
   const place=(offset=0)=>seats.forEach((s,j)=>{
    const a=((j-bottom)*step+offset)*Math.PI/180
@@ -94,8 +104,8 @@ window.Portraits=(()=>{
   const angle=e=>Math.atan2(e.clientY-drag.y,e.clientX-drag.x)*180/Math.PI
   el.onpointerdown=e=>{
    const start=e.target.closest('button.seat')
-   if(start&&e.isPrimary&&e.button===0&&!watch&&(selecting||game.stage==='vote')){
-    sweepSeats(e,game,seats.indexOf(start)+1)
+   if(start&&e.isPrimary&&e.button===0&&!watch){
+    sweepSeats(e,game,seats.indexOf(start)+1,selecting||game.stage==='vote')
     return
    }
    if(locked||e.target.closest('button')||!e.isPrimary||e.button!==0)return

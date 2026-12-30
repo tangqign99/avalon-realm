@@ -1,5 +1,5 @@
 const root=document.querySelector('main'),store=localStorage,watch=new URLSearchParams(location.search).get('view')
-let db=JSON.parse(store.realm||'{"history":[],"undo":[]}'),g=db.game,page=g?'play':'portal',link='',queue=Promise.resolve()
+let db=JSON.parse(store.realm||'{"history":[],"undo":[]}'),g=db.game,page=g?'play':!watch&&/^#atlas(\?|$)/.test(location.hash)?'stats':'portal',link='',queue=Promise.resolve()
 db.history.forEach(normalizeSides);if(g)normalizeSides(g);installHistory()
 function correctRoster(){
  const fix=n=>n==='振宇'?'振宁':n
@@ -14,7 +14,7 @@ const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll
 const btn=(t,f,on=false)=>'<button class="'+(on?'on':'')+'" onclick="'+f+'">'+t+'</button>',go=p=> "show('"+p+"')",cta=(t,f)=>'<big>'+btn(t,f)+'</big>',opt=(items,n)=>items.map((t,i)=>'<option value="'+i+'" '+(n===i?'selected':'')+'>'+t+'</option>').join('')
 const seats=()=>g.names.map((_,i)=>i+1),seatName=i=>i+' '+esc(g.names[i-1]),size=()=>[[2,3,2,3,3],[2,3,4,3,4],[2,3,3,4,4],[3,4,4,5,5]][Math.min(g.names.length-5,3)][g.r-1]
 function save(){db.game=g;persistRealm(db)}
-function show(p){stop();page=p;render();if(p==='history'&&typeof cloudEnabled!=='undefined'&&cloudEnabled&&!g)syncArchive(true)}
+function show(p){if(page==='stats'&&p!=='stats'&&typeof RoundAtlas!=='undefined')RoundAtlas.leave();stop();page=p;render();if(p==='history'&&typeof cloudEnabled!=='undefined'&&cloudEnabled&&!g)syncArchive(true)}
 const read=id=>document.getElementById(id).value
 function startGame(){
  if(typeof document.getElementById('customTime')?.reportValidity==='function'&&!el('customTime').reportValidity())return

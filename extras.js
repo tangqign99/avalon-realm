@@ -92,11 +92,12 @@ function markKnown(i){
  sessionStorage.setItem(knownKey(),JSON.stringify(known))
  refreshHunt()
 }
-function refreshHunt(){
+function refreshHunt(excluding){
  const panel=el('huntBody')
  const expanded=new Set([...panel.querySelectorAll('details[open][data-seat]')].map(d=>d.dataset.seat))
- panel.innerHTML=huntBody()
+ panel.innerHTML=huntBody(excluding??!!panel.querySelector('.huntModes .excludeMode[aria-pressed=true]'))
  for(const d of panel.querySelectorAll('details[data-seat]'))if(expanded.has(d.dataset.seat))d.open=true
+ if(excluding!==undefined)panel.querySelector('.huntModes [aria-pressed=true]').focus({preventScroll:true})
 }
 function rankMerlin(names,logs,known,oberon=0,mordred=0,roles=[]){
  // Mordred stays in the unseen voting baseline, but cannot be a candidate or a comparison peer.
@@ -226,11 +227,24 @@ function merlinContrastDetail(c){
  if(!c.risky.length)return personal
  return personal+'<small>'+(c.own.length?'同车对比（'+c.own.length+' 提） · 本人反对 '+rate(c.own)+' · 同车其他候选人平均反对 '+pct(c.peerRate):'有可见反方上车时，无其他同车候选人可比。')+'</small>'
 }
-function huntBody(){
+function huntBody(excluding=false){
  if(!g.good.includes('梅林'))return '本局未配置梅林'
  const known=knownSeats(),limit=knownLimit(),oberon=specialSeat('奥伯伦',known),mordred=specialSeat('莫德雷德',known)
  const base=g.bad.filter(r=>r!=='奥伯伦'&&r!=='莫德雷德').map(r=>voiceRole(r)==='兰斯洛特(红)'?'初始红兰':r)
- let controls='<p><b>梅林可见的反方</b> · 仅本机</p><p>点选'+[...new Set(base)].map(esc).join('、')+'　'+known.length+' / '+limit+'</p><div class="suspects">'+seats().map(i=>'<button aria-pressed="'+known.includes(i)+'" '+(i===oberon||i===mordred?'class="guessed" disabled':!known.includes(i)&&known.length>=limit?'disabled':'')+' onclick="markKnown('+i+')">'+seatFace(i)+esc(g.names[i-1])+'</button>').join('')+'</div>'
+ const marked=merlinMarks(g)
+ const candidates=seats().filter(i=>!known.includes(i)&&i!==oberon&&i!==mordred)
+ const count=candidates.filter(i=>marked.has(i)).length
+ let controls='<div class="huntModes" role="group" aria-label="头像操作">'+
+  '<button type="button" aria-pressed="'+!excluding+'" onclick="refreshHunt(false)">梅林可见的反方 '+known.length+'/'+limit+'</button>'+
+  '<button type="button" class="excludeMode" aria-pressed="'+excluding+'" onclick="refreshHunt(true)">主观排除 <b>'+count+'</b></button></div>'+
+  '<div class="markHelp">'+(excluding?'点头像排除，再点恢复 · 不改评分'+merlinReset(count):'点选'+[...new Set(base)].map(esc).join('、')+' · 仅本机')+'</div>'+
+  '<div class="suspects" style="--seats:'+g.names.length+';--half:'+Math.ceil(g.names.length/2)+'">'+seats().map(i=>{
+   const candidate=candidates.includes(i),off=candidate&&marked.has(i)
+   if(excluding&&candidate)return merlinMarkAvatar(g,i,off)
+   const style=known.includes(i)?'known':!candidate?'guessed':off?'excluded':''
+   const disabled=excluding||(!known.includes(i)&&(!candidate||known.length>=limit))
+   return '<button type="button" class="'+style+'" aria-pressed="'+known.includes(i)+'" '+(disabled?'disabled':'onclick="markKnown('+i+')"')+'>'+seatFace(i)+'<span>'+esc(g.names[i-1])+'</span></button>'
+  }).join('')+'</div>'
  const pick=(role,id,label,current,other,help)=>!g.bad.includes(role)?'':'<div class="sightPick"><label for="'+id+'">'+label+'</label><select id="'+id+'" onchange="markSpecial(&quot;'+role+'&quot;,+this.value)"><option value="0">暂不标记</option>'+
   seats().filter(i=>!known.includes(i)&&i!==other).map(i=>'<option value="'+i+'"'+(i===current?' selected':'')+'>'+i+' 号 '+esc(g.names[i-1])+'</option>').join('')+'</select>'+
   (current?'<button onclick="markSpecial(&quot;'+role+'&quot;,0)">清除</button>':'')+'</div><p>'+help+'</p>'
@@ -241,7 +255,7 @@ function huntBody(){
  const {final,rank,profile}=rankMerlin(g.names,g.logs,known,oberon,mordred,g.bad)
  if(!rank.length)return controls+'<p>等待完整投票记录。</p>'
  const top=rank.filter(v=>v.place===1)
- const lead=top.length===rank.length?'全员同分，暂时无法区分':top.length>1?'并列第一 · '+top.map(v=>v.i+'号').join('、'):'首选 · '+top[0].i+'号 '+esc(g.names[top[0].i-1])
+ const lead=top.length===rank.length?'全员同分，暂时无法区分':top.length>1?'并列第一 · '+top.map(v=>v.i+'号').join('、'):'算法首选 · '+top[0].i+'号 '+esc(g.names[top[0].i-1])
  const fmt=x=>Math.abs(x)<.0005?'0':(x>0?'+':'')+x.toFixed(3)
  const rule=final?'三次任务成功后':'未满三次任务成功'
  const explain=final?'用其余未亮明席位的赞成率减去梅林可见反方的赞成率。本人赞成取原值，反对取相反数。</p><p>有可见反方上车时，平票按反对加 0.5、赞成减 0.5。多数反对时，未亮明席位中本人计 1 票、其他与本人同在队或同在队外的各 2 票，其余各 1 票。':'本人在队时该票记零。队外用本人票（赞成 1、反对 0）减全桌赞成率。有可见反方上车时取相反数。'
@@ -260,13 +274,91 @@ function huntBody(){
  (!rank[0].contrast?'<p>可见反方尚未标全，暂不计同车对比奖励。</p>':'')+
  (selected<2?'<p>标记至少两名反方后，再判断首轮反方是否同票。</p>':'')+
  (top.length===1&&rank[0].leadTie?'<p>总分和少数反对次数相同，按带队避开人数排序。</p>':top.length===1&&rank[0].tiebreak?'<p>同分时，少数反对次数多的排在前面。</p>':top.length===1&&rank[0].score-rank[1].score<.1?'<p>前两名相差不足 0.1 分，谨慎判断。</p>':'')+
- rank.map(candidate).join('')+
+ merlinCandidates(rank,candidate)+
  '<details><summary>推理依据 · '+rule+'</summary>'+
  '<p>同车对比只看本人在队、赞反都有的提案。标全可见反方后，若有可见反方同车时的反对率高于没有时，且在可比较的提案中高于同车其他候选人，整局加 0.5 分。第二项只比较有可见反方和其他候选人同车的提案，每提等权。缺少任一对比或打平都不加分。</p>'+
  '<p>每条提案右侧为投票分与行为分之和，双线索奖励全局另计。标全可见反方后，7 人奥伯伦局首轮带队避开全部可见反方加 1 分，带入减 1 分。8 人双兰局首轮在没有可见反方的队中每次加 0.5 分。</p><p>这两种配置同轮连续提案中，若本人都在队或都在队外，可见反方增多改投反对、减少改投赞成，各加 0.5 分。以上单独计入行为分。</p><p>各配置同分且少数反对次数相同，再比较历次带队随机预计带入的可见反方人数减实际人数的总和。</p>'+
  (g.mode?'<p>建议标记开局看到的红兰。当前勾选用于整局复算，翻牌后不会自动更换座号。</p>':'')+
  '<p>'+explain+'</p><p>有可见反方上车，反对始终不扣分。若过半赞成，赞成不加分。总分相同，优先看这类提案中少数反对的次数。</p>'+
  '<p>首轮可见反方全赞成时本人反对，并且曾反对一支有可见反方的队伍，紧接着在同轮带队减少可见反方人数。两条都出现时全局加 1 分，不限先后，不重复加分。</p><p>按当前标记复算全部提案，含被否决的提案。分数只用于排序，不代表身份概率。</p></details>'
+}
+// Subjective marks stay on this device, separate from game data and the scoring inputs.
+const temporaryMerlinMarks=new Map()
+function merlinMarkKey(h){
+ return 'merlinExcluded-'+(h.game_id||h.cloudId||h.date)
+}
+function merlinMarks(h){
+ const key=merlinMarkKey(h)
+ if(temporaryMerlinMarks.has(key))return new Set(temporaryMerlinMarks.get(key))
+ try{
+  const ids=JSON.parse(localStorage.getItem(key)||'[]')
+  return new Set(ids.filter(i=>Number.isInteger(i)&&i>0&&i<=h.names.length))
+ }catch{return new Set()}
+}
+function merlinReset(count,archive=false){
+ return '<button type="button" class="markReset" data-mark="0" '+(count?'':'hidden')+' onclick="'+(archive?'parent.toggleMerlinMark(this,game.index)':'toggleMerlinMark(this)')+'">全部恢复</button>'
+}
+function merlinMarkAvatar(h,i,off,archive=false){
+ const name=esc(h.names[i-1])
+ return '<button type="button" class="markAvatar'+(off?' excluded':'')+'" data-mark="'+i+'" aria-pressed="'+off+
+  '" aria-label="主观排除 '+i+' 号 '+name+'" onclick="'+(archive?'parent.toggleMerlinMark(this,game.index)':'toggleMerlinMark(this)')+'">'+
+  seatFace(i,h)+'<span>'+name+'</span></button>'
+}
+function archiveMerlinFaces(rank,index){
+ const h=db.history[index],marked=merlinMarks(h)
+ const ids=rank.map(x=>x.i).sort((a,b)=>a-b)
+ return '<div class="markHelp"><b>主观排除</b>点头像排除，再点恢复'+merlinReset(ids.some(i=>marked.has(i)),true)+'</div>'+
+  '<div class="mrFaces">'+ids.map(i=>merlinMarkAvatar(h,i,marked.has(i),true)).join('')+'</div>'
+}
+function toggleMerlinMark(button,index){
+ const h=index===undefined?g:db.history[index]
+ const key=merlinMarkKey(h),marked=merlinMarks(h),seat=+button.dataset.mark
+ if(!seat)marked.clear()
+ else if(marked.has(seat))marked.delete(seat)
+ else marked.add(seat)
+ try{
+  if(marked.size)localStorage.setItem(key,JSON.stringify([...marked]))
+  else localStorage.removeItem(key)
+  temporaryMerlinMarks.delete(key)
+ }catch{temporaryMerlinMarks.set(key,marked)}
+
+ // Update only the marks. Keep the open evidence, scroll position and original ranking.
+ const panel=button.closest('#huntBody,.merlinReview')
+ const faces=panel.querySelectorAll('.markAvatar')
+ let count=0
+ for(const face of faces){
+  const off=marked.has(+face.dataset.mark)
+  face.classList.toggle('excluded',off)
+  face.setAttribute('aria-pressed',String(off))
+  if(off)count++
+ }
+ panel.querySelector('.markReset').hidden=!count
+ if(!seat)faces[0]?.focus({preventScroll:true})
+ if(index===undefined)panel.querySelector('.excludeMode b').textContent=count
+ const list=panel.querySelector('.merlinCandidates')
+ if(!list)return
+ const remaining=[]
+ for(const pick of list.querySelectorAll('.merlinPick')){
+  const i=+pick.querySelector('details').dataset.seat,off=marked.has(i)
+  pick.classList.toggle('marked',off)
+  if(!off)remaining.push({i,place:+pick.dataset.place})
+ }
+ list.querySelector('[role=status]').textContent=merlinMarkHint(count,remaining)
+}
+function merlinMarkHint(count,remaining){
+ if(!count)return ''
+ if(!remaining.length)return '已排除全部候选，仍保留评分'
+ const first=remaining.filter(x=>x.place===remaining[0].place)
+ const next=first.length>1&&first.length===remaining.length?'其余同分':'排除后参考 '+first.map(x=>x.i+'号').join('、')
+ return '已排除 '+count+' 人 · '+next
+}
+function merlinCandidates(rank,entry,index){
+ const h=index===undefined?g:db.history[index]
+ const marked=merlinMarks(h),remaining=rank.filter(x=>!marked.has(x.i))
+ const count=rank.length-remaining.length
+ return '<div class="merlinCandidates"><div class="markHint" role="status">'+merlinMarkHint(count,remaining)+'</div>'+
+  rank.map(x=>'<div class="merlinPick'+(marked.has(x.i)?' marked':'')+'" data-place="'+x.place+'">'+entry(x)+
+   '<span class="markBadge">已排除</span></div>').join('')+'</div>'
 }
 function liveMerlinDuel(){
  const known=knownSeats()
@@ -277,8 +369,10 @@ function liveMerlinDuel(){
 function openMerlinDuel(rank,open,index){
  if(rank.length<2||watch)return
  const h=index===undefined?g:db.history[index]
- const names=rank.map(x=>x.i+'号 '+h.names[x.i-1])
- const order=[...new Set([...open.map(i=>rank.findIndex(x=>x.i===i)).filter(n=>n>=0),...rank.keys()])]
+ const marked=merlinMarks(h)
+ const names=rank.map(x=>x.i+'号 '+h.names[x.i-1]+(marked.has(x.i)?' · 已排除':''))
+ const available=rank.flatMap((x,n)=>marked.has(x.i)?[]:[n])
+ const order=[...new Set([...open.map(i=>rank.findIndex(x=>x.i===i)).filter(n=>n>=0),...available,...rank.keys()])]
  const sheet=reviewSheet('梅林双人对决')
  const fmt=x=>Math.abs(x)<.0005?'0':(x>0?'+':'')+x.toFixed(3)
  const points=v=>v.delta+v.behavior

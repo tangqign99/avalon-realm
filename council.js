@@ -173,10 +173,11 @@ function bladeTable(){
  grid(seats(),'holder',i=>'chooseBlade('+i+')')+
  (ready?cta('确认授剑 · '+(g.timing&&g.stage==='award'?'进入发言':'进入投票'),'confirmBlade()'):'<big><button disabled>请选择持剑者</button></big>')
 }
-function seatFace(i){
- const p=db.registry.players.find(v=>v.player_id===g.player_ids?.[i-1])
- if(!p)return chip(i)
- return '<i class="seatFace" data-face="'+i+'" title="'+esc(i+'号 '+g.names[i-1])+'" style="'+Portraits.css(p)+'"><b>'+i+'</b></i>'
+function seatFace(i,h=g){
+ const p=db.registry.players.find(v=>v.player_id===h.player_ids?.[i-1])
+ if(!p&&h===g)return chip(i)
+ const style=p?Portraits.css(p):Portraits.spectator(h.names[i-1],i)
+ return '<i class="seatFace" data-face="'+i+'" title="'+esc(i+'号 '+h.names[i-1])+'" style="'+style+'"><b>'+i+'</b></i>'
 }
 
 function minuteButtons(seconds){

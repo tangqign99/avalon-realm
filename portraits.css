@@ -234,10 +234,23 @@ body[data-theme=midnight] #ui .controls .teamClock{background:#132941;color:#ffe
 #ui .strikeActions>button{background:linear-gradient(120deg,#641d27,#9c3640);border:1px solid #dcad67;color:#ffefcf;display:flex;align-items:center;justify-content:center;gap:6px;width:100%;border-radius:10px}
 #ui .strikeActions summary{font-size:13px;margin-top:8px;opacity:.85}
 #ui .hunt p{font:13px/1.65 system-ui;text-align:left;opacity:.87}
-#ui .suspects{display:grid;grid-template-columns:repeat(auto-fit,minmax(58px,1fr));gap:5px}
-#ui .suspects button{display:grid;justify-items:center;padding:5px 0;font-size:13px;gap:4px;min-width:0}
-#ui .suspects button[aria-pressed=true]{background:#852837;color:white}
+#ui .huntModes{display:grid;grid-template-columns:1.4fr 1fr;gap:3px;border:1px solid var(--edge);padding:3px;border-radius:11px;background:var(--tint)}
+#ui .huntModes button,#ui .markReset{padding:4px;margin:0;min-height:34px;border:0;box-shadow:none;background:none;font:600 13px/1.4 system-ui;letter-spacing:0;color:var(--accent);white-space:nowrap}
+#ui .huntModes button[aria-pressed=true]{color:#fffbef;background:#874415;border-radius:8px;box-shadow:0 1px 4px #3b241e27}
+body[data-theme=midnight] #ui .huntModes button[aria-pressed=true]{color:#302011;background:#edc687}
+#ui .markHelp{display:flex;align-items:center;justify-content:space-between;min-height:36px;font:12px/1.4 system-ui;gap:4px}
+#ui .markReset{font-size:12px;text-decoration:underline;text-underline-offset:3px}
+#ui .markReset[hidden]{display:none}
+#ui .suspects{display:grid;grid-template-columns:repeat(var(--seats),minmax(0,1fr));gap:5px}
+@container actions (max-width:470px){
+ #ui .suspects{grid-template-columns:repeat(var(--half),minmax(0,1fr))}
+}
+#ui .suspects button{position:relative;display:grid;justify-items:center;padding:5px 0;font-size:13px;gap:4px;min-width:0;letter-spacing:0}
+#ui .suspects button span{overflow:hidden;text-overflow:ellipsis;max-width:100%;white-space:nowrap}
+#ui .suspects button.known{background:#852837;color:white}
 #ui .suspects button.guessed{border:1px dashed var(--accent);background:var(--tint);color:var(--accent);opacity:1}
+#ui .suspects button.excluded{border:1px solid var(--mark);background:#cf59401f;box-shadow:none;color:var(--mark);opacity:1}
+#ui .suspects .excluded:after{content:'×';position:absolute;top:3px;left:calc(50% - 23px);width:18px;height:18px;font:bold 16px/17px system-ui;border-radius:50%;color:white;background:#a33629;box-shadow:0 0 0 1px #faebd4}
 #ui .sightPick{display:flex;align-items:center;gap:8px;margin-top:10px;padding-top:8px;border-top:1px solid var(--edge)}
 #ui .sightPick label{font-size:14px;font-weight:650;color:var(--accent);white-space:nowrap}
 #ui .sightPick select,#ui .sightPick button{min-height:38px;margin:0;padding:4px 9px;border:1px solid var(--edge);border-radius:8px;background:var(--tint);color:inherit}
@@ -313,7 +326,22 @@ body[data-theme=midnight] #ui .controls .teamClock{background:#132941;color:#ffe
 #ui #huntBody p{margin:5px 0}
 #ui #huntBody details:not(.huntRank)>summary{padding:6px;min-height:32px;font-size:12px}
 #ui .huntRank summary small{min-width:18px;text-align:center}
-#ui .huntRank:first-of-type summary{background:#d29b3426}
+#ui #huntBody{--mark:#a33629}
+body[data-theme=midnight] #ui #huntBody{--mark:#ffa496}
+#ui .merlinCandidates{container:candidates / inline-size}
+#ui .merlinCandidates .markHint:not(:empty){padding:5px 0;color:var(--accent);font:600 13px/1.5 system-ui}
+#ui .merlinPick{position:relative}
+#ui .merlinPick .huntRank>summary{min-height:48px;padding:5px 6px;border-radius:6px}
+#ui .merlinPick .huntRank>summary:after{content:'';flex:none;width:6px;height:6px;border:solid var(--accent);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 3px 3px}
+#ui .merlinPick .huntRank[open]>summary:after{transform:rotate(225deg);margin-top:5px}
+#ui .markHint+.merlinPick .huntRank>summary{background:#d29b3426}
+#ui .merlinPick .markBadge{display:none}
+#ui .merlinPick.marked .huntRank>summary{background:#cf594020;box-shadow:inset 3px 0 var(--mark);padding-right:58px}
+#ui .merlinPick.marked .markBadge{display:block;position:absolute;pointer-events:none;right:7px;top:13px;color:var(--mark);font:700 13px/22px system-ui}
+@container candidates (max-width:370px){
+ #ui .merlinPick .huntRank>summary{gap:4px;font-size:13px}
+ #ui .merlinPick .huntCount{display:none}
+}
 #ui .drawPanel .expandDraw{font:500 14px/1.4 system-ui;display:inline-flex;align-items:center;gap:5px;width:auto;padding:7px 11px;vertical-align:middle;margin:0 0 0 8px;min-height:36px;border:1px solid #bf914d;border-radius:9px}
 #ui .drawPanel .expandDraw:before{content:'⛶';font-size:18px}
 body:has(.drawViewer[open]){overflow:hidden}

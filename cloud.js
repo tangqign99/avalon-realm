@@ -125,6 +125,7 @@ function syncArchive(quiet=false){
    if(typeof PlayerArchives!=='undefined'&&(added||enriched||!quiet))await PlayerArchives.sync()
    store.cloudStatus='新增 '+added+' 局 · 本机 '+db.history.length+' 局'+ (db.history.some(a=>a.awaitingSync)?' · 有待上传对局':'')+(skipped?' · '+skipped+' 条待检查':'')+revStatus
   }catch{store.cloudStatus='同步未完成 · 本机记录保留，联网后重试'}
+  if(page==='stats'&&(added||enriched)&&typeof RoundAtlas!=='undefined')RoundAtlas.loaded()
   if(!quiet)tablePrompt(store.cloudStatus)
  })().finally(()=>{syncing=null;if(syncAgain){syncAgain=false;return syncArchive(true)}})
  return syncing

@@ -47,7 +47,7 @@ dialog{padding:0;width:min(92%,480px);max-height:92dvh}dialog::backdrop{backgrou
 @keyframes unfold{from{transform:scale(.1);opacity:0}}
 @media(max-width:700px){.ability{grid-template-columns:1fr;gap:14px;padding:15px}.ability summary{font-size:13px}}
 
-body:has(main>section.hero:first-child){background-size:100% 900px;background-repeat:repeat-y}body.paper:has(main>section.hero:first-child){background:#f7ebd6}body:has(main>section.hero:first-child) main{padding-top:16px}
+body:has(main>section.hero:first-child){background-size:100% 900px;background-repeat:no-repeat}body.paper:has(main>section.hero:first-child){background:#f7ebd6}body:has(main>section.hero:first-child) main{padding-top:16px}
 
 .trophies{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px}
 .trophies>div{display:flex;align-items:center;gap:14px;padding:13px;border:1px solid #ac945435;border-radius:10px;background:#9692810c}
@@ -61,6 +61,7 @@ body:has(main>section.hero:first-child){background-size:100% 900px;background-re
 .rankMenu>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .rankMenu button{padding:6px 0;min-height:41px;font-size:14px;letter-spacing:0;border-radius:9px}
 .rankMenu button[aria-pressed=true],#nav button[aria-pressed=true]{background:#92501f;color:#fff7df;border-color:#ce9452}
+body:not(.paper) #nav button[aria-pressed=true]{background:linear-gradient(120deg,#f4d69a,#cf9e55);color:#231b14;border-color:#e4b568}
 .rankMenu.side{border:1px solid var(--line);padding:9px;border-radius:13px;background:var(--panel)}
 .rankMenu.side h4{margin:0 0 7px;font-size:12px}
 .rankMenu.side>div{grid-template-columns:repeat(3,minmax(0,1fr))}

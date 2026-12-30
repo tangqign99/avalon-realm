@@ -284,7 +284,7 @@ function friendlyName(p){
  return p.name+'（'+(matches.indexOf(p)+1)+'）'
 }
 
-const tabs=['玩家名册','综合排行','角色专精','荣誉墙','好友默契',null,'今日胜率']
+const tabs=['玩家名册','综合排行','角色专精','荣誉墙','玩家关系',null,'今日胜率']
 let tab=0,query='',archived=false,focusID,limit=10,order='rate',rankRole='梅林',rankSide='',left,right,seat=null
 const name=id=>esc(find(id)?.name||na)
 const avatar=p=>'<i class="avatar" style="'+parent.Portraits.css(p)+'"></i>'
@@ -294,7 +294,7 @@ const rate=s=>s.n?`${percent(s.rate)} <small>${s.w}/${s.n}</small>`:na
 const medals=id=>db.player_achievements.filter(a=>a.player_id===id)
 const icon=side=>`<i class="shield ${side===bad?'evil':''}"></i>`
 const metric=(label,value)=>`<div class="metric"><small>${label}</small><strong>${value}</strong></div>`
-function go(i){parent.scrollTo(0,0);tab=i;focusID=null;query='';seat=null;render()}
+function go(i){if(i!==4)parent.RoundAtlas?.leave();parent.scrollTo(0,0);tab=i;focusID=null;query='';seat=null;render()}
 function render(){
  showArchiveStatus()
  $('overview').innerHTML=`在册 <b>${active().length}</b> 人　 ·　 已完成 <b>${db.games.filter(g=>g.status==='completed').length}</b> 局　 ·　 归档 <b>${db.players.filter(p=>p.archived&&!p.merged_into).length}</b> 人`
@@ -331,7 +331,7 @@ function profile(id){
   <p>${esc(r.side||na)} · ${g.summary}</p>
   ${g.lines.map(([title,detail,label])=>'<p><b>'+esc(title)+'　'+label+'</b><br><small>'+detail+'</small></p>').join('')}</details>`
  }).join('')
- view.innerHTML=`<div class="toolbar"><button onclick="focusID=null;render()">‹ 返回</button><button onclick="edit('${id}')">编辑资料</button><button onclick="archivePlayer('${id}')">${p.archived?'恢复':'归档'}</button><button onclick="mergeDialog('${id}')">合并档案</button></div>
+ view.innerHTML=`<div class="toolbar"><button onclick="focusID=null;render()">‹ 返回</button><button onclick="edit('${id}')">编辑资料</button>${p.archived?'':'<button onclick="openRelations(\''+id+'\')">玩家关系</button>'}<button onclick="archivePlayer('${id}')">${p.archived?'恢复':'归档'}</button><button onclick="mergeDialog('${id}')">合并档案</button></div>
  <article class="profile">${avatar(p)}<div><h2>${name(id)}</h2><small>${esc(p.note||'暂无备注')}</small><details><summary>曾用名与合并记录</summary><p>${esc([...new Set([...a.map(r=>r.name_at_game),...(p.aliases||[])])].join('、')||na)}</p>${db.players.filter(x=>x.merged_into&&root(x.player_id)===id).map(x=>`<p>已合并　${esc(x.name)}　${esc(x.note)}</p>`).join('')}</details></div></article>
  <div class="metrics">${metric('总场次',a.length)}${metric('总胜率',rate(s))}${metric(icon(good)+'正义方',rate(side(good)))}${metric(icon(bad)+'邪恶方',rate(side(bad)))}</div>
  ${radar(id,review)}
@@ -413,8 +413,9 @@ function showArchiveStatus(){
 }
 function refreshPlayerArchives(){
  // Keep edit forms bound to their original object until they finish.
- if(modal.open){
-  modal.addEventListener('close',refreshPlayerArchives,{once:true})
+ const pending=modal.open?modal:parent.document.querySelector('.taDialog[open]')
+ if(pending){
+  pending.addEventListener('close',refreshPlayerArchives,{once:true})
   return
  }
  db=parent.registryData()
@@ -519,13 +520,20 @@ function ranking(){
  ${bySide?buttons('side',[['','总胜率'],[good,'正义方胜率'],[bad,'邪恶方胜率']],rankSide):''}<small>${today?'本机时间 · 当日 12:00 至次日 12:00 前结束的对局':(kind?kind[1]+' · ':'')+'仅在册玩家 · 至少 3 局有效样本'}</small></div>
  <h3 class="rankHeading">${today?'今日胜率':roleOnly?esc(rankRole)+' · 胜率':kind?kind[0]:rankSide?rankSide+'方胜率':'总胜率'}<small>${scores.length} 人</small></h3><div class="ranking">${scores.map((x,i)=>`<button class="rank" onclick="openProfile('${x.p.player_id}')"><strong>${i<3?'♛ ':''}${i+1}</strong>${avatar(x.p)}<b>${name(x.p.player_id)}</b><div class="bar"><i style="width:${percent(x.rate)}"></i></div><span>${x.w} ${kind?kind[2]:'胜'} / ${x.n} ${kind?kind[3]:'局'}</span><em>${percent(x.rate)}</em></button>`).join('')||na}</div>`
 }
+function openRelations(id){left=id;right=null;go(4)}
 function friends(){
- if(active().length<2){view.textContent=na;return}
- if(!active().some(p=>p.player_id===left))left=active()[0].player_id
- if(right===left||!active().some(p=>p.player_id===right))right=active().find(p=>p.player_id!==left).player_id
+ if(active().length<2){view.innerHTML='<div id="trustMap">至少需要两位在册玩家才能查阅关系</div>';return}
+ view.innerHTML='<div id="trustMap"></div><div id="friendStats"></div>'
+ parent.RoundAtlas.mount(left,right)
+}
+function relationControls(a,b){
+ left=a;right=b
+ const pick=(id,k,exclude)=>`<label>${avatar(find(id))}<select aria-label="${k===0?'中心玩家':'对照玩家'}" onchange="parent.RoundAtlas.select(${k},this.value)">${choices(id,exclude)}</select></label>`
+ return `<div class="taSelectors">${pick(a,0)}<button type="button" data-act="swap" aria-label="交换中心和对照玩家">⇄</button>${pick(b,1,a)}</div>`
+}
+function relationFacts(){
  const x=pair(left,right),journey=joint(left,right)
- view.innerHTML=`<article class="duo"><div>${avatar(find(left))}<select onchange="left=this.value;friends()">${choices(left)}</select></div><button onclick="[left,right]=[right,left];friends()" aria-label="交换视角">⇄</button><div>${avatar(find(right))}<select onchange="right=this.value;friends()">${choices(right,left)}</select></div></article>
- <div class="metrics">${metric('共同对局',x.count+' 局')}${metric('同阵营胜率',rate(x.same))}${metric('对阵胜率',rate(x.diff))}${metric('投票一致性',x.total?percent(x.agree/x.total)+' <small>'+x.agree+'/'+x.total+'</small>':na)}</div>
+ $('friendStats').innerHTML=`<h3>好友默契 · ${name(left)} 与 ${name(right)}</h3><div class="metrics">${metric('共同对局',x.count+' 局')}${metric('同阵营胜率',rate(x.same))}${metric('对阵胜率',rate(x.diff))}${metric('投票一致性',x.total?percent(x.agree/x.total)+' <small>'+x.agree+'/'+x.total+'</small>':na)}</div>
  <article>共同出征　${journey.rides} 次　 ·　 任务成功 ${journey.missions?journey.success+'/'+journey.missions:na}　 ·　 对阵胜场　${x.diff.n?x.diff.w+' : '+(x.diff.n-x.diff.w):na}</article>${connections(left)}<article>以 ${name(left)} 的视角统计。对阵胜率仅计双方阵营不同的对局。投票一致性按两人均有记录的提案计算，包括共同赞成与共同反对。</article>`
 }
 function wall(){
@@ -543,7 +551,7 @@ function wall(){
  }).join('')||na)+'</div>'
 }
 rebuild()
-tab=hasToday()?6:0
+tab=/^#atlas(\?|$)/.test(parent.location.hash)?4:hasToday()?6:0
 render()
 
 function joint(a,b){
@@ -572,8 +580,8 @@ function joint(a,b){
  return result
 }
 function comparePeer(id){
- right=id;friends()
- parent.scrollTo(0,frameElement.getBoundingClientRect().top+parent.scrollY+view.offsetTop-85)
+ parent.RoundAtlas.select(1,id)
+ $('trustMap').scrollIntoView({block:'start'})
 }
 function connections(id){
  const peers=active().filter(p=>p.player_id!==id).map(p=>({id:p.player_id,...pair(id,p.player_id),...joint(id,p.player_id)}))

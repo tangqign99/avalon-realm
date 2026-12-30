@@ -1,0 +1,300 @@
+#trustMap{
+ --font:'STSong','Songti SC','SimSun',serif;
+ --text:#352314;--dim:#765b41;--accent:#914314;--soft:#b0662420;--border:#9e6b3847;--tone:#d2aa6a;--tray:#96714e0f;
+ --bg:#fff6e6;--sheet:linear-gradient(129deg,#fffbf3f7,#f9ecd5ec),url(media/parchment-phone.webp) center/cover;
+ --evil:#a13629;--good:#195f81;--positive:#17644e;
+ --barA:#b75520;--barB:#316887;--inv:#fffbef;--stroke:#a16d36;
+ color:var(--text);font-size:15px;line-height:1.55;text-align:left;text-shadow:none;letter-spacing:0;scroll-margin-top:78px;isolation:isolate
+}
+body[data-theme=midnight] #trustMap,body:not(.paper):not([data-theme]) #trustMap{
+ color-scheme:dark;
+ --text:#fff0d4;--dim:#bfc9d1;--accent:#ecc17e;--soft:#f1c37c19;--border:#cbb98e3d;--tone:#bb9656;--tray:#0816285e;
+ --bg:#15253b;--sheet:linear-gradient(135deg,#1f334afa,#0a1627f5);--evil:#ff9e88;--good:#88d7fa;--positive:#8cdec2;
+ --barA:#e99a59;--barB:#76b9da;--inv:#21190e;--stroke:#d0a570
+}
+#trustMap :is(h1,h2,h3,h4,p,span,b,small,em,i){margin:0;padding:0;letter-spacing:normal;line-height:inherit;text-align:inherit;color:inherit;background:none;border:0;text-shadow:none;box-shadow:none}
+#trustMap button{font:inherit;font-size:14px;font-weight:600;color:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;line-height:1.35;min-width:0;min-height:36px;border:1px solid transparent;border-radius:8px;padding:5px 11px;margin:0;box-shadow:none;background:none;letter-spacing:normal;touch-action:manipulation;text-shadow:none;white-space:nowrap;transition:background .16s,color .16s,border-color .16s}
+#trustMap button:hover{background:var(--soft)}
+#trustMap button:disabled{opacity:.38;cursor:default}
+#trustMap button:focus-visible{outline:3px solid #dd9a41;outline-offset:1px}
+#trustMap .taIcon{color:inherit;width:1.25em;height:1.25em;flex:none}
+#trustMap :is(.taHead,.taTools,.taFilters,.taFileTop,.taMapHeader,.taFoot,.taPager,.taPair,.taPair>div,.taArrow,.taRead,.taTeam,.taKey,.taVerdict,.taProofTools,.taDate,.taRosterHead,.taDlgTitle,.taBottom,h3){display:flex;align-items:center;gap:10px}
+#trustMap :is(.taHead,.taMapHeader,.taFoot,.taPair,.taVerdict,.taDate,.taRosterHead,.taProofTools,.taDlgTitle){justify-content:space-between}
+#trustMap h3{font:bold 18px var(--font);letter-spacing:.04em}
+#trustMap small{color:var(--dim);font-size:13px;font-weight:400}
+#trustMap .taHead{margin:0 0 14px;padding:9px 14px;border-radius:11px;border:1px solid var(--border);background:var(--sheet);box-shadow:0 4px 22px #3517020c}
+#trustMap .taTools{gap:5px}
+#trustMap .taTools button{color:var(--accent)}
+#trustMap .taTools button[aria-pressed=true],#trustMap button.taShare{border:1px solid var(--accent);background:var(--accent);color:var(--inv);padding-inline:14px}
+#trustMap .taAlert,#trustMap .taFilters{background:var(--sheet);border-radius:8px;padding:5px 15px;color:var(--accent);margin-bottom:10px}
+#trustMap .taBook{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:stretch}
+#trustMap :is(.taLeft,.taPaper,.taRoster){min-width:0;border:1px solid var(--border);border-radius:16px;background:var(--sheet);box-shadow:0 12px 40px #1d140b27, inset 0 0 0 3px var(--soft)}
+#trustMap .taLeft{--dial:#eec684;--ray:#ffdb8b;--spoke:#93bfda;display:flex;flex-direction:column;padding:6px;background:linear-gradient(150deg,#304155,#102137 22%,#091323 63%,#293c4f);border-color:#bd925b;box-shadow:inset 0 0 0 3px #0b1425,inset 0 0 0 4px #dfb97744,0 12px 42px #07142736}
+#trustMap .taTabs{display:grid;grid-template-columns:repeat(4,1fr);margin:4px 8px 0;position:relative;z-index:1}
+#trustMap .taTabs button{min-height:45px;position:relative;letter-spacing:.04em;font:700 16px var(--font);color:#c2cdd7;border-radius:0;padding:5px}
+#trustMap .taTabs button[aria-pressed=true]{color:#ffdc94;background:linear-gradient(transparent,#ffc57520);border-bottom-color:#f4c577}
+#trustMap .taTabs button[aria-pressed=true]:after{content:"";position:absolute;width:7px;height:7px;transform:rotate(45deg);background:#ffda92;bottom:-4px;box-shadow:0 0 10px #ffcf73}
+#trustMap .taSkyPanel{--soft:#ffffff12;position:relative;flex:auto;display:flex;flex-direction:column;isolation:isolate;justify-content:space-between;overflow:hidden;color:#ebdcbf;border-top:1px solid #b8915b52;border-radius:0 0 12px 12px;background:radial-gradient(ellipse at 50% 48%,#193c58a6,#0b223eae 55%,#09172be0 100%),linear-gradient(0deg,#0d1e32a1,#0c1e34b8),url(media/castle.webp) 38% 47% / cover}
+#trustMap .taSkyPanel:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 75% 30%,#66abcd22,transparent 54%),radial-gradient(ellipse at 25% 76%,#568d9d1a,transparent 55%);z-index:-1}
+#trustMap .taSky{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+#trustMap .taMapHeader,#trustMap .taFoot{padding:12px 15px 7px;position:relative;z-index:1}
+#trustMap .taToggle{border:1px solid #eed39b4a;padding:2px;border-radius:25px;display:flex;background:#08172a75}
+#trustMap .taToggle button,#trustMap .taPick{border-radius:20px;padding:4px 11px;min-height:31px;font-size:13px;color:#d8dfed}
+#trustMap .taToggle button[aria-pressed=true]{background:#f4d599;color:#3d2b19}
+#trustMap .taPick{color:#ffde9f;padding-right:1px}
+#trustMap .taPick .taIcon:last-child{width:12px}
+#trustMap .taMap{position:relative;isolation:isolate;width:min(100%,510px);margin:-6px auto;aspect-ratio:1;container-type:inline-size}
+#trustMap .taCompass{width:100%;height:100%;display:block;overflow:visible;filter:drop-shadow(0 1px 2px #05090ebd)}
+#trustMap .taRay{filter:drop-shadow(0 0 4px #e6ab4b)}
+#trustMap .taFace{display:inline-block;flex:none;width:42px;aspect-ratio:1;border-radius:50%;border:1px solid var(--tone);box-shadow:0 1px 3px #130d0440;background-color:#344453;background-repeat:no-repeat}
+#trustMap :is(.taNode,.taCore){position:absolute;transform:translate(-50%,-50%);width:23cqw;gap:0;flex-direction:column;padding:0;z-index:1;background:none;border:0;color:#fff4df;text-shadow:0 1px 3px #091426}
+#trustMap .taCore{top:50%;left:50%;aspect-ratio:1;width:28cqw;background:radial-gradient(circle,#334758 0,#142b41 65%,#0d1b2d 100%);border-radius:50%;border:1px solid #f0c075;box-shadow:0 0 0 4px #081a2e,0 0 0 5px #bf915c,0 0 30px #feda8e32}
+#trustMap .taCore:after,#trustMap .taCore:before{content:"✦";position:absolute;color:#ffdc92;font-size:4cqw;top:50%;left:-5px;transform:translateY(-50%)}
+#trustMap .taCore:after{right:-5px;left:auto}
+#trustMap .taCore .taFace{width:15cqw;margin:0 0 1.5cqw;box-shadow:0 0 0 2px #0a1626,0 0 0 3px #cb9e57,0 0 14px #dfb16c77}
+#trustMap .taCore b{font-size:clamp(13px,3.65cqw,20px);color:#ffe1a5;max-width:88%;overflow:hidden;text-overflow:ellipsis;text-align:center}
+#trustMap .taCore .taIcon{height:.78em;width:.78em}
+#trustMap .taNode .taFace{width:11.7cqw;border:2px solid #d6c399;box-shadow:0 0 0 2px #0d1b2d,0 0 0 3px #d6b67580,0 4px 13px #0008;transition:box-shadow .2s}
+#trustMap .taNode span{font-size:clamp(12px,3cqw,16px);margin-top:.9cqw;border-radius:8px;padding:0 .9cqw;max-width:91%;overflow:hidden;text-overflow:ellipsis;background:#0e2139e8;line-height:1.4}
+#trustMap .taNode b{font-size:clamp(11px,2.65cqw,15px);color:#f7d399;line-height:1.15;font-variant-numeric:tabular-nums;padding:1px 4px;background:#0e2239c9;border-radius:7px}
+#trustMap .taNode small{color:#becbd9;font-size:.82em;margin-left:.35em}
+#trustMap .taNode:is(:hover,[aria-pressed=true]) .taFace{border-color:#ffe8ad;box-shadow:0 0 0 2px #7b4416,0 0 0 4px #ffcf70,0 0 18px 5px #ffc7667a}
+#trustMap .taNode[aria-pressed=true] span{color:#30220f;background:#ffe0a2;text-shadow:none;padding-inline:1.7cqw}
+#trustMap .taFoot{gap:3px;padding:6px 15px 10px;font-size:13px;color:#ead0a1}
+#trustMap .taPager{font-size:13px;gap:6px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#trustMap .taPager button{border:1px solid currentColor;min-width:32px;min-height:32px;opacity:.9;padding:4px}
+#trustMap .taPager button:disabled{opacity:.3}
+#trustMap .taPager .taIcon{width:15px}
+#trustMap .taPager span{min-width:39px;text-align:center}
+
+/* The map lives in the player frame, which mirrors the app theme on body. */
+.paper #trustMap .taLeft{
+ --dial:#965318;--ray:#a23e0d;--spoke:#865527;
+ background:linear-gradient(140deg,#fffbf3,#f6e7cc 62%,#faeed7);
+ border-color:var(--line);box-shadow:inset 0 0 0 3px #fff9eee0,inset 0 0 0 4px #ab732d45,0 12px 40px #3517021c
+}
+.paper #trustMap .taTabs button{color:#654424}
+.paper #trustMap .taTabs button[aria-pressed=true]{color:#8e3b0b;background:linear-gradient(transparent,#bf712525);border-bottom-color:#a45219}
+.paper #trustMap .taTabs button[aria-pressed=true]:after{background:#a45219;box-shadow:0 0 7px #bd793d4a}
+.paper #trustMap .taSkyPanel{
+ --soft:#ae62201a;color:var(--ink);border-color:#b486515e;
+ background:linear-gradient(180deg,#fffaeecc,transparent 23%,transparent 79%,#fff6e4b8),
+  radial-gradient(ellipse at 50% 47%,#fff8e5ee 0%,#fff6e1b0 54%,#fff0d643 95%),
+  #f7ebd6 url(media/parchment-phone.webp) center/cover
+}
+.paper #trustMap .taSkyPanel:before{background:radial-gradient(ellipse at center,transparent 57%,#ac6a2412)}
+.paper #trustMap .taSky{opacity:.5}
+.paper #trustMap .taSky circle{display:none}
+.paper #trustMap .taSky path{fill:#a56e28}
+.paper #trustMap .taToggle{border-color:var(--line);background:#fff9edc7}
+.paper #trustMap .taToggle button,.paper #trustMap .taPick,.paper #trustMap .taFoot{color:#673a14}
+.paper #trustMap .taToggle button[aria-pressed=true]{background:var(--accent);color:#fff7e7}
+.paper #trustMap .taCompass{filter:none}
+.paper #trustMap .taRay{filter:drop-shadow(0 0 3px #ffa534)}
+.paper #trustMap :is(.taNode,.taCore){color:#41230d;text-shadow:none}
+.paper #trustMap .taCore{background:radial-gradient(circle,#fffdf5,#f9e7c4 75%,#e5b66a);border-color:#af6a1f;box-shadow:0 0 0 3px #fff4d9,0 0 0 4px #a4621e,0 4px 14px #743d1738}
+.paper #trustMap .taCore:after,.paper #trustMap .taCore:before,.paper #trustMap .taCore b{color:#864213}
+.paper #trustMap .taCore .taFace,.paper #trustMap .taNode .taFace{
+ border-color:#fff6de;box-shadow:0 0 0 1px #a46d33,0 0 0 3px #fff4daaa,0 4px 10px #5e351441
+}
+.paper #trustMap .taNode:is(:hover,[aria-pressed=true]) .taFace{
+ border-color:#fff4cd;box-shadow:0 0 0 3px #ae490e,0 0 0 5px #ffd588,0 3px 14px #93470d69
+}
+.paper #trustMap .taNode span,.paper #trustMap .taNode b{background:#fff6e4ed}
+.paper #trustMap .taNode b{color:#893c0b}
+.paper #trustMap .taNode small{color:var(--muted)}
+.paper #trustMap .taNode[aria-pressed=true] span{color:#fff9e9;background:#994312}
+
+#taDossier{scroll-margin-top:10px;min-width:0}
+#trustMap .taPaper{height:100%;padding:clamp(14px,1.75vw,24px);display:flex;flex-direction:column;gap:9px}
+#trustMap .taPair{border-bottom:1px solid var(--border);padding:0 0 12px;gap:6px}
+#trustMap .taPair>div{gap:12px;min-width:0}
+#trustMap .taWho{font:700 clamp(16px,1.6vw,21px) var(--font);gap:9px;padding:0}
+#trustMap .taWho b,#trustMap .taName span,#trustMap .taBar>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#trustMap .taArrow{color:var(--accent);font-size:21px}
+#trustMap .taFlat{background:transparent;color:var(--accent);padding:4px 0}
+#trustMap .taRead{gap:19px;margin:4px 0}
+#trustMap .taAmount{font:600 clamp(44px,4.2vw,60px)/1 Georgia,serif;color:var(--accent);letter-spacing:-.06em;white-space:nowrap}
+#trustMap .taRead p{margin:4px 0 0;font-size:15px}
+#trustMap .taBar{display:grid;grid-template-columns:83px minmax(24px,1fr) 48px 49px;gap:10px;align-items:center;font-size:14px}
+#trustMap .taBar i{display:block;background:var(--tray);height:8px;border-radius:9px;overflow:hidden}
+#trustMap .taBar b{display:block;border-radius:inherit;height:100%;background:var(--barA)}
+#trustMap .taBar.taAlt b{background:var(--barB)}
+#trustMap .taBar strong,#trustMap .taBar small{text-align:right;font-variant-numeric:tabular-nums}
+#trustMap .taHint{display:flex;align-items:center;gap:6px;justify-content:space-between;font-size:12px;color:var(--dim)}
+#trustMap .taHint button{flex:none;font-size:13px;min-height:28px;padding:2px 4px;color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+#trustMap .taLesson{background:var(--soft);border:1px solid var(--border);border-radius:9px;padding:10px 12px;display:flex;font-size:14px;align-items:flex-start;gap:8px}
+#trustMap .taLesson .taIcon,#trustMap h3 .taIcon{color:var(--accent);margin-top:1px}
+#trustMap .taFile{margin-top:auto}
+#trustMap .taFileTop{margin:6px auto 10px;color:var(--accent)}
+#trustMap .taFileTop h3{color:var(--text);margin-right:auto;gap:6px}
+#trustMap .taFilter{font-size:13px;border:1px solid var(--border);padding:4px 10px;min-height:32px;border-radius:20px}
+#trustMap .taFilter[aria-pressed=true]{color:var(--inv);background:var(--accent)}
+#trustMap .taProof{border-radius:12px;padding:8px 14px 12px;background:var(--tray);border:1px solid var(--border)}
+#trustMap .taDate{gap:3px}
+#trustMap .taDate button{font-size:15px;min-height:32px}
+#trustMap .taDate small{font-size:12px}
+#trustMap .taTeam{gap:5px;font-size:14px;font-weight:600;margin:1px 0 10px;flex-wrap:wrap}
+#trustMap .taTeam .ico{width:19px;height:19px;margin:0;color:var(--accent)}
+#trustMap .taTeam span{font-weight:400;color:var(--dim)}
+#trustMap .taTeam em{margin-left:auto;border-radius:5px;background:var(--soft);color:var(--accent);padding:2px 7px;font-size:12px;font-style:normal}
+#trustMap .taVotes{display:grid;grid-template-columns:repeat(var(--count),minmax(0,1fr));gap:3px;text-align:center}
+#trustMap .taVote{min-width:0;font-size:13px}
+#trustMap .taVote>span{display:block;font-weight:bold;letter-spacing:.03em;line-height:28px;border-radius:5px}
+#trustMap .taVote .taYes{color:var(--positive);background:#308b6f2e}
+#trustMap .taVote .taNo{color:var(--evil);background:#cf483326}
+#trustMap .taVote .taIn{box-shadow:inset 0 0 0 2px var(--stroke)}
+#trustMap .taVote b{display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;font-size:12px;padding:4px 0 2px}
+#trustMap .taVoter b{box-shadow:0 2px var(--accent)}
+#trustMap .taEvil{color:var(--evil)}
+#trustMap .taGood{color:var(--good)}
+#trustMap .taSupport{color:var(--positive)}
+#trustMap .taKey{gap:10px;flex-wrap:wrap;font-size:11px;color:var(--dim);margin:7px 0 10px}
+#trustMap .taVerdict{background:var(--bg);border-radius:6px;padding:8px 10px;font-size:13px;gap:5px;flex-wrap:wrap}
+#trustMap .taVerdict span{color:var(--dim)}
+#trustMap .taSim{box-shadow:inset 0 0 0 1px var(--accent);color:var(--accent)}
+#trustMap .taProofTools{margin:10px 0 0}
+#trustMap .taTest{color:var(--inv);background:var(--accent);padding:8px 16px}
+#trustMap .taTest[aria-pressed=true]{background:var(--good)}
+#trustMap .taTest .taIcon{width:15px}
+#trustMap .taSwapLine{font-size:13px;color:var(--dim);margin:6px 1px}
+#trustMap .taRoster{margin-top:16px;padding:18px 20px}
+#trustMap .taRosterHead{margin-bottom:12px}
+#trustMap .taRow{display:grid;grid-template-columns:1.16fr repeat(4,minmax(0,1fr));border-top:1px solid var(--border);align-items:center;text-align:center;color:var(--dim)}
+#trustMap .taRow.taChosen{background:var(--tray)}
+#trustMap .taRow button{border-radius:0;min-height:47px;font-size:15px;gap:9px;color:var(--text)}
+#trustMap .taRow button[aria-pressed=true]{color:var(--accent);background:var(--soft)}
+#trustMap .taRow .taName{justify-content:flex-start}
+#trustMap .taName .taFace{width:32px}
+#trustMap .taLabels button{font-size:14px;color:var(--dim)}
+#trustMap .taLabels>span{text-align:left;padding-left:11px}
+#trustMap .taEmpty{padding:28px;align-items:center;justify-content:center;text-align:center;gap:20px}
+#trustMap .taEmpty>.taIcon{font-size:40px;color:var(--accent)}
+#trustMap .taEmpty button{border-color:var(--border)}
+#trustMap .taDialog{position:fixed;inset:0;background:var(--sheet);color:var(--text);border-radius:16px;padding:18px 22px;box-shadow:0 20px 75px #05132669;border:1px solid var(--border);max-height:82dvh;max-width:min(94vw,536px);width:100%;margin:auto;text-align:left;overscroll-behavior:contain;line-height:1.55}
+#trustMap .taDialog::backdrop{background:#040e1fb5;backdrop-filter:blur(4px)}
+#trustMap .taDlgTitle{margin:0 0 12px;padding-bottom:8px;color:var(--accent);border-bottom:1px solid var(--border)}
+#trustMap .taDialog fieldset{border:none;padding:0;margin:14px 0}
+#trustMap .taDialog legend{font-weight:700;margin-bottom:5px}
+#trustMap .taDialog button{border-color:var(--border);padding:7px 10px}
+#trustMap .taDialog fieldset button{margin:3px}
+#trustMap .taDialog button[aria-pressed=true]{background:var(--soft);border-color:var(--accent);color:var(--accent)}
+#trustMap .taDialog input{color:var(--text);background:var(--tray);border:1px solid var(--border);width:100%;font-size:16px}
+#trustMap .taBottom{margin:15px 0 0;justify-content:flex-end}
+#trustMap .taDialog p{font-size:14px;margin:12px 0}
+#trustMap .taDialog h4{color:var(--accent);margin-top:18px}
+#trustMap .taChoices{display:grid;gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#trustMap .taChoices button{justify-content:flex-start}
+#trustMap .taChoices .taFace{width:34px}
+#trustMap .taChoices span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#trustMap .taChoices small{margin-left:auto}
+#trustMap .taPeople>div{display:grid;grid-template-columns:18px 36px 1fr 1fr auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere;font-size:14px}
+#trustMap .taPeople .taFace{width:36px}
+#trustMap :is(.taPeople,.taCaseList) small{display:block;font-size:12px}
+#trustMap .taCaseList{display:grid;gap:6px}
+#trustMap .taCaseList button{width:100%;text-align:left;justify-content:space-between;min-height:54px;white-space:normal}
+@media(max-width:1030px){
+ #trustMap .taBook{gap:10px;grid-template-columns:minmax(0,.94fr) minmax(0,1.06fr)}
+ #trustMap .taPaper{padding:14px;gap:7px}
+ #trustMap .taMap{margin:auto 0}
+ #trustMap .taBar{grid-template-columns:74px minmax(24px,1fr) 41px 46px}
+ #trustMap .taProof{padding:8px 10px}
+ #trustMap .taLesson{font-size:13px}
+ #trustMap .taFoot,#trustMap .taMapHeader{padding-inline:10px}
+}
+@media(max-width:840px){
+ #trustMap .taBook{grid-template-columns:minmax(0,1fr)}
+ #trustMap .taMap{margin:-8px auto}
+ #trustMap .taRoster{padding:12px}
+ #trustMap .taRow button:not(.taName){flex-direction:column;gap:1px;font-size:13px}
+ #trustMap .taRow button.taName{padding:2px;font-size:13px}
+ #trustMap .taRow small{font-size:11px}
+ #trustMap .taName .taFace{width:26px}
+}
+@media(max-width:600px){
+ #trustMap .taHead{margin-bottom:8px;gap:3px;padding:5px 8px}
+ #trustMap .taTools{gap:4px}
+ #trustMap .taTools button{padding:4px 6px;font-size:13px;gap:3px}
+ #trustMap .taTools button:not(.taShare) .taIcon{display:none}
+ #trustMap .taMap{margin:-3px auto}
+ #trustMap .taTabs button{min-height:38px;font-size:14px}
+ #trustMap .taMapHeader,#trustMap .taFoot{padding:7px 6px 5px}
+ #trustMap .taFoot{font-size:12px}
+ #trustMap .taToggle button,#trustMap .taPick{font-size:12px;min-height:28px;padding:3px 8px}
+ #trustMap .taNode small{font-size:10px;margin-left:3px}
+ #trustMap .taPaper{padding:12px}
+ #trustMap .taPair>div{gap:5px}
+ #trustMap .taWho{gap:5px}
+ #trustMap .taWho .taFace{width:34px}
+ #trustMap .taRead{gap:13px}
+ #trustMap .taRead p{font-size:14px}
+ #trustMap .taTeam{font-size:13px}
+ #trustMap .taFileTop,#trustMap .taPager{gap:5px}
+ #trustMap .taFileTop h3{font-size:16px}
+ #trustMap .taFileTop .taIcon:not(button *){display:none}
+ #trustMap .taFilter{font-size:12px;padding:4px 7px}
+ #trustMap .taVote{font-size:11px}
+ #trustMap .taVotes{gap:2px}
+ #trustMap .taVote b{font-size:11px}
+ #trustMap .taKey{gap:6px;font-size:10px}
+ #trustMap .taProofTools button{font-size:13px}
+ #trustMap .taProofTools button.taTest{padding:6px 9px}
+ #trustMap .taRosterHead{gap:5px}
+ #trustMap .taRoster h3{font-size:15px;gap:3px}
+ #trustMap .taRosterHead small{font-size:10px}
+ #trustMap .taRow .taName{flex-direction:column;gap:2px;min-height:56px}
+ #trustMap .taName span{width:100%}
+ #trustMap .taLabels button:not(.taName){font-size:11px;padding:3px 0;white-space:normal}
+ #trustMap .taDialog{padding:12px}
+ #trustMap .taChoices button{padding:5px}
+ #trustMap .taChoices small{font-size:11px}
+ #trustMap .taRoster{margin-top:10px;padding-inline:7px}
+}
+@media(max-width:360px){
+ #trustMap .taTools .taShare .taIcon,#trustMap .taRoster h3 .taIcon{display:none}
+ #trustMap .taTeam{font-size:12px}
+ #trustMap .taBar{gap:6px}
+ #trustMap .taFoot{font-size:10px}
+ #trustMap .taFileTop h3{font-size:14px}
+ #trustMap .taVerdict{font-size:11px}
+ #trustMap .taVote>span{letter-spacing:-.05em}
+}
+
+
+#trustMap .taSelectors,#trustMap .taSelectors label{display:flex;align-items:center;gap:8px;min-width:0}
+#trustMap .taSelectors{flex:0 1 475px}
+#trustMap .taSelectors label{flex:1;margin:0;color:inherit;letter-spacing:0}
+#trustMap .taSelectors select{min-width:0;flex:1;border-color:var(--border);background:var(--bg);color:var(--text);padding:7px 9px;font:600 16px system-ui;max-width:100%}
+#trustMap .taSelectors button{font-size:21px;line-height:24px;color:var(--accent);padding:4px 8px}
+#trustMap .taSelectors .avatar{width:40px;height:40px;flex:none}
+#trustMap .taAll{background:var(--sheet);border:1px solid var(--border);border-radius:12px;margin-top:12px;padding:0 15px}
+#trustMap .taAll summary{color:var(--accent);font-weight:bold;cursor:pointer;padding:14px 0}
+#trustMap .taAll summary small{margin-left:10px;font-weight:400}
+#trustMap .taRoster{box-shadow:none;background:none;border:none;padding:0;margin:0 0 10px}
+#friendStats{margin-top:24px}
+#friendStats .metrics{margin-top:8px}
+#trustMap .taSkyPanel .taNode,#trustMap .taSkyPanel .taCore{box-sizing:border-box}
+#trustMap .taDate button{letter-spacing:0}
+#trustMap :is(.taTabs,.taSelectors,.taTools,.taToggle) button{font-family:inherit}
+#trustMap .taTeam .ico{vertical-align:middle}
+#trustMap .taNode:hover{filter:brightness(1.12)}
+@media(max-width:760px){
+ #trustMap .taSelectors .avatar{display:none}
+ #trustMap .taSelectors{gap:3px}
+ #trustMap .taSelectors button{padding-inline:3px}
+ #trustMap .taTools button{padding-inline:6px;font-size:13px}
+ #trustMap .taTools{gap:2px}
+}
+@media(max-width:600px){
+ #trustMap .taHead{padding:5px;flex-wrap:wrap;background:var(--panel);row-gap:3px}
+ #trustMap .taSelectors{flex-basis:100%}
+ #trustMap .taSelectors select{padding:6px;font-size:14px}
+ #trustMap .taSelectors .avatar{display:block;width:32px;height:32px}
+ #trustMap .taSelectors label{gap:4px}
+ #trustMap .taTools{width:100%;justify-content:space-evenly;border-top:1px solid var(--border);padding-top:4px}
+ #trustMap .taTools button,#trustMap .taTools button.taShare{flex:1;min-height:31px;padding:3px 5px;font-size:13px}
+ #trustMap .taTools button:not(.taShare) .taIcon{display:block;width:14px}
+ #trustMap .taAll{padding:0 6px}
+ #trustMap .taAll summary{font-size:14px}
+ #trustMap .taAll summary small{font-size:11px}
+}

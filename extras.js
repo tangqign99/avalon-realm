@@ -56,7 +56,7 @@ function tick(){
 function checks(h){return lakeLedger(h)+swordLedger(h)}
 function privatePanel(){
  if(watch)return ""
- return '<details class="hunt"><summary>'+icon('privateEye')+'梅林推理</summary><div id="huntBody">'+huntBody()+'</div></details>'
+ return '<details class="hunt"><summary>'+icon('privateEye')+'梅林推理</summary>'+SpeechReads.summaryButton()+'<div id="huntBody">'+huntBody()+'</div></details>'
 }
 // Use the night host's actual show-of-thumbs list. Never infer seats from final sides.
 function merlinRoster(roles){

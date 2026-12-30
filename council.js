@@ -348,7 +348,8 @@ function speechBarBody(){
   body='<div class="rmPick"><div class="remarkHead">'+prompt+done+'</div><div class="remarkSeats">'+buttons+'</div></div>'
  }
  const recent=notes.length&&!p?'<details class="rmLog"><summary>'+speechLines(notes.slice(-1),g.names)+'<span>'+notes.length+' 条 ⌄</span></summary>'+notes.map((x,i)=>'<div class="rmEntry">'+speechLines([x],g.names)+btn('撤销','removeRemark('+i+')')+'</div>').reverse().join('')+'</details>':''
- return '<div class="rmTitle">圆桌言行<i></i><small>'+roundTitle(g.r)+' · 提案 '+(g.logs.filter(a=>a.r===g.r).length+1)+'</small>'+close+'</div><div class="remarkActions">'+actions+'</div>'+body+recent
+ return '<div class="rmTitle">圆桌言行<i></i><small>'+roundTitle(g.r)+' · 提案 '+(g.logs.filter(a=>a.r===g.r).length+1)+'</small>'+
+  (watch?'':'<button type="button" class="listenOpen" onclick="SpeechReads.edit()">听感标记</button>')+close+'</div><div class="remarkActions">'+actions+'</div>'+body+recent
 }
 function paintRemark(){el('speechBar').innerHTML=speechBarBody()}
 function pickRemark(kind){
@@ -374,6 +375,159 @@ function commitRemark(){
  speechPick=null;save();paintRemark()
 }
 function removeRemark(i){g.remarks.splice(i,1);save();paintRemark()}
+
+// Recorder-only guesses. Never put them in the public remarks, game object or inference inputs.
+window.SpeechReads=(()=>{
+ const notMerlin='不像梅林'
+ const loose=['偏正义','偏邪恶','存疑',notMerlin]
+ const short=role=>({[notMerlin]:'非梅林','正义兰斯洛特':'蓝兰','邪恶兰斯洛特':'红兰','派西维尔':'派西','莫德雷德':'莫德','莫甘娜':'莫甘','奥伯伦':'奥伯'}[role]||role)
+ const sideOf=role=>['偏正义','梅林','派西维尔','忠臣','正义兰斯洛特'].includes(role)?1:
+  ['偏邪恶','莫甘娜','刺客','莫德雷德','奥伯伦','爪牙','邪恶兰斯洛特'].includes(role)?-1:0
+ const tone=role=>role===notMerlin?'readNotMerlin':sideOf(role)>0?'readGood':sideOf(role)<0?'readEvil':'readUnsure'
+ const key=h=>'realmSpeechReads:'+(h.game_id||h.cloudId||h.date)
+ const proposal=(h,r)=>1+h.logs.filter(a=>a.r===r).length
+ function rows(h){
+  if(!h||watch)return []
+  try{
+   const values=JSON.parse(localStorage.getItem(key(h))||'[]')
+   return values.filter(x=>x&&Number.isInteger(x.r)&&x.r>=1&&x.r<=h.r&&Number.isInteger(x.p)&&x.p>=1&&
+    x.p<=proposal(h,x.r)-(x.r<h.r?1:0)&&Number.isInteger(x.i)&&x.i>=1&&x.i<=h.names.length&&
+    (loose.includes(x.role)||allRoles.includes(x.role))&&typeof x.note==='string')
+    .sort((a,b)=>a.r-b.r||a.p-b.p||a.i-b.i)
+  }catch{return []}
+ }
+ function summaryButton(index){
+  const live=index===undefined,h=live?g:db.history[index],n=rows(h).length
+  if(!n&&!live)return ''
+  return '<button type="button" class="readReport" '+(!n?'hidden':'')+' onclick="'+(live?'SpeechReads.summary()':'parent.SpeechReads.summary(game.index)')+'">听感汇总 · '+n+' 条<span>仅本机　›</span></button>'
+ }
+ function edit(){
+  if(watch||!g||!['speech','revise','vote'].includes(g.stage))return
+  // Pin the proposal and player even when the countdown advances during input.
+  const h=g,r=h.r,p=proposal(h,r),speaker=h.speech?.order[h.speech.pos]||0
+  let i=speaker
+  const quick=loose.filter(role=>role!==notMerlin||h.good.includes('梅林'))
+  const cast=[...new Set([...h.good,...h.bad,...(h.neutral||[])])]
+  const options=[...quick,...cast]
+  const choice=role=>'<button type="button" data-choice="'+options.indexOf(role)+'" class="'+tone(role)+'">'+role+'</button>'
+  const sheet=reviewSheet('听感标记')
+  sheet.classList.add('listening')
+  const label=roundTitle(r)+' · 提案 '+p
+  const match=(x,n=i)=>x.r===r&&x.p===p&&x.i===n
+  const current=()=>rows(h).find(x=>match(x))
+  function write(role,note){
+   const data=rows(h).filter(x=>!match(x))
+   if(role)data.push({r,p,i,role,note})
+   try{
+    if(data.length)localStorage.setItem(key(h),JSON.stringify(data))
+    else localStorage.removeItem(key(h))
+   }catch{
+    sheet.querySelector('.readSave').textContent='本机保存失败，请检查存储空间'
+    return false
+   }
+   sheet.querySelector('.readSave').textContent=role?'已存本机':'已清除本次标记'
+   for(const button of document.querySelectorAll('#ui .readReport')){
+    button.hidden=!data.length
+    button.firstChild.textContent='听感汇总 · '+data.length+' 条'
+   }
+   return true
+  }
+  sheet.innerHTML='<div class="readContext"><b>'+label+'</b><span class="readSave" role="status">仅本机 · 自动保存</span></div>'+
+   '<div class="readPeople">'+h.names.map((n,k)=>'<button type="button" data-person="'+(k+1)+'">'+seatFace(k+1,h)+'<span>'+esc(n)+'</span><small></small></button>').join('')+'</div>'+
+   '<div class="readTarget"></div><div class="readChoices readQuick">'+quick.map(choice).join('')+'</div>'+
+   '<div class="readChoices">'+cast.map(choice).join('')+'</div>'+
+   '<input class="readNote" aria-label="听感依据" placeholder="补一句依据（选填）" maxlength="100" autocomplete="off">'+
+   '<div class="readContext"><button type="button" data-clear>清除本次</button><button type="button" data-summary>听感汇总 ›</button><button type="button" class="reviewConfirm">完成</button></div>'
+  const note=sheet.querySelector('.readNote'),status=sheet.querySelector('.readSave')
+  function paint(){
+   const data=rows(h),selected=data.find(x=>match(x))
+   for(const b of sheet.querySelectorAll('[data-person]')){
+    const n=+b.dataset.person,role=data.find(x=>match(x,n))?.role
+    b.setAttribute('aria-pressed',String(n===i))
+    const tag=b.querySelector('small')
+    tag.textContent=role?short(role):'—'
+    tag.className=tone(role)
+   }
+   sheet.querySelector('.readTarget').textContent=i?i+'号 '+h.names[i-1]+(selected?.role===notMerlin?' · 不像梅林，仅记听感':' · 你判断的开局身份'):'先点头像，再选身份或阵营'
+   for(const b of sheet.querySelectorAll('[data-choice]')){
+    b.disabled=!i
+    b.setAttribute('aria-pressed',String(selected?.role===options[+b.dataset.choice]))
+   }
+   note.disabled=!selected
+   note.value=selected?.note||''
+   sheet.querySelector('[data-clear]').disabled=!selected
+   sheet.querySelector('[data-summary]').disabled=!data.length
+  }
+  sheet.onclick=e=>{
+   const b=e.target.closest('button')
+   if(!b)return
+   if(b.hasAttribute('data-person')){
+    i=+b.dataset.person
+    status.textContent='仅本机 · 自动保存'
+   }else if(b.hasAttribute('data-choice')){
+    if(!write(options[+b.dataset.choice],note.value))return
+   }else if(b.hasAttribute('data-clear')){
+    if(!write('',''))return
+   }else if(b.hasAttribute('data-summary'))return summary()
+   else return sheet.closest('dialog').close()
+   paint()
+  }
+  note.oninput=()=>{const item=current();if(item)write(item.role,note.value)}
+  paint()
+ }
+ function summary(index){
+  const h=index===undefined?g:db.history[index],data=rows(h)
+  if(!data.length)return
+  const reveal=index!==undefined||h.stage==='done'&&h.names.every((_,i)=>!!h.roles[i])
+  const truth=i=>reveal?h.roles?.[i-1]:''
+  const rounds=Array.from({length:Math.max(...data.map(x=>x.r))},(_,k)=>k+1)
+  const ids=h.names.map((_,k)=>k+1).filter(i=>data.some(x=>x.i===i))
+  const last=(i,r)=>data.findLast(x=>x.i===i&&x.r===r)
+  const sheet=reviewSheet('听感汇总')
+  sheet.classList.add('listening','readAnalysis')
+  const badge=role=>'<span class="'+tone(role)+'" title="'+esc(role)+'">'+esc(short(role))+'</span>'
+  const people=ids.map(i=>{
+   const actual=truth(i)
+   const entries=data.filter(x=>x.i===i).map(x=>'<div class="readEntry"><small>'+roundTitle(x.r)+' · 提案 '+x.p+'</small><b class="'+tone(x.role)+'">'+x.role+'</b>'+
+    (x.note?'<span>'+esc(x.note)+'</span>':'')+'</div>').join('')
+   return '<details><summary class="readGrid"><b>'+i+' '+esc(h.names[i-1])+'</b>'+
+    rounds.map(r=>{const guess=last(i,r);return guess?badge(guess.role):'<span>—</span>'}).join('')+
+    (reveal?badge(actual||'未知'):'')+'</summary>'+entries+'</details>'
+  }).join('')
+  const analysis=rounds.map(r=>{
+   const picks=ids.map(i=>last(i,r)).filter(Boolean)
+   if(!picks.length)return ''
+   const total=s=>picks.filter(x=>sideOf(x.role)===s).length
+   const changes=[],merlins=picks.filter(x=>x.role==='梅林').map(x=>x.i+'号')
+   const unlikely=picks.filter(x=>x.role===notMerlin)
+   const checked=unlikely.filter(x=>truth(x.i))
+   const missed=checked.find(x=>truth(x.i)==='梅林')
+   const checkText=checked.length?'排除正确 '+(checked.length-Number(!!missed))+'/'+checked.length+(missed?'，误排 '+missed.i+' 号梅林':''):''
+   for(const {i} of picks){
+    const prev=data.findLast(x=>x.i===i&&x.r<r)
+    const series=[prev,...data.filter(x=>x.i===i&&x.r===r)].filter(Boolean).map(x=>x.role).filter((v,k,a)=>v!==a[k-1])
+    if(series.length>1)changes.push(i+'号 '+series.map(badge).join(' → '))
+   }
+   const roles=picks.filter(x=>truth(x.i)&&!loose.includes(x.role))
+   const camps=picks.filter(x=>sideOf(truth(x.i))&&sideOf(x.role))
+   const hits=[]
+   if(roles.length)hits.push('角色命中 '+roles.filter(x=>x.role===truth(x.i)).length+'/'+roles.length)
+   if(camps.length)hits.push('阵营命中 '+camps.filter(x=>sideOf(x.role)===sideOf(truth(x.i))).length+'/'+camps.length)
+   return '<section class="readRound"><div class="readContext"><b>'+roundTitle(r)+' · '+picks.length+' 人</b><span>正义 '+total(1)+'　邪恶 '+total(-1)+'　未定阵营 '+total(0)+'</span></div>'+
+    (merlins.length?'<div>判断为梅林　'+merlins.join('、')+'</div>':'')+
+    (unlikely.length?'<div class="readNotMerlin">不像梅林　'+unlikely.map(x=>x.i+'号').join('、')+(checkText?'　<b>'+checkText+'</b>':'')+'</div>':'')+
+    (changes.length?'<div>改判　'+changes.join('　')+'</div>':'')+
+    (hits.length?'<strong>'+hits.join('　')+'</strong>':'')+'</section>'
+  }).reverse().join('')
+  sheet.style.setProperty('--readCols',rounds.length+Number(reveal))
+  sheet.innerHTML='<div class="readContext"><b>'+ids.length+' 人 · '+data.length+' 条听感</b><span>仅本机 · 不参与评分</span></div>'+
+   '<p>每轮显示最后一次判断。点玩家查看各次提案和依据。</p>'+
+   '<div class="readGrid"><b>玩家</b>'+rounds.map(r=>'<span>'+r+'轮</span>').join('')+(reveal?'<span>开局</span>':'')+'</div>'+people+
+   '<h4>逐轮分析</h4>'+analysis+
+   (reveal?'<p>按开局身份核对。角色命中只统计具体角色，阵营命中只统计有明确阵营的判断。「不像梅林」单独核对。</p>':'')
+ }
+ return {edit,summary,summaryButton}
+})()
 
 function tableMotionOn(){
  return localStorage.tableMotion!=='0'&&!matchMedia('(prefers-reduced-motion: reduce)').matches

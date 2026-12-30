@@ -12,6 +12,7 @@ function replay(g){
  <article class="roster"><div id="identities"></div></article>
  ${g.kill?verdict(killer,g.kill,hit):''}
  <div id="reviewSlot"></div>
+ ${parent.SpeechReads?.summaryButton(g.index)||''}
  <div class="grid"><article class="map"><div class="row"><h3>圆桌战术图</h3><small>◆ 出征　·　点座位看表现</small></div><nav id="rounds"></nav><div id="arena"></div><div id="relics"></div><div id="personal"></div></article>
  <div class="stack"><article><div class="row"><h3>战役时间轴</h3><b id="index"></b></div><div id="now" aria-live="polite"></div>
  <input aria-label="回放进度" type="range" min="0" max="${events.length-1}" id="seek" oninput="jump(+this.value)">

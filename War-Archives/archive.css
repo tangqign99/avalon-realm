@@ -110,6 +110,8 @@ button.ending{margin-bottom:16px;width:100%}
 }
 .merlinReview{margin-bottom:16px;padding:0 16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;font-size:14px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 div.merlinReview{padding-block:12px}
+#detail .readReport{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin-bottom:16px;padding:10px 16px;color:var(--gold);background:var(--panel);border-radius:12px;font-weight:600}
+#detail .readReport span{font-size:13px;color:var(--muted)}
 .merlinReview .reviewDuel{margin:5px 0 9px;padding:6px 14px;min-height:36px;border:1px solid var(--gold);border-radius:9px;color:var(--gold);background:#ce9d4a15;font-weight:600}
 .merlinReview summary{cursor:pointer;display:flex;list-style:none;align-items:center;gap:12px;min-height:46px;padding:6px 0}
 .merlinReview summary::-webkit-details-marker{display:none}

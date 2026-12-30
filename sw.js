@@ -1,7 +1,7 @@
-const VERSION='avalon-realm-1.1.9'
+const VERSION='avalon-realm-1.1.10'
 const CORE=['portraits.js','portraits.css','./','atlas-data.js','atlas.js','atlas.css','media/parchment-phone.webp','media/castle.webp','watch.html','watch-enhance.js','guest.js','sounds.js','legacy-codec.js','cloud.js','pack.js','assets.json','realm.css','settings.js','council.js','realm.js','extras.js','record-editor.js','revisions.js','ledger.js','print.js','night337.js','release.js','table.js','rounds.js','Player-Intelligence/archives.js','Player-Intelligence/bridge.js','Player-Intelligence/live.js','Player-Intelligence/ui.css','festival.js','app.js','qrcode.js','app.webmanifest','media/icon-192.png','media/shift.webp','media/cups.webp','media/deck-hd.webp','media/deck-back.webp','media/deck-swap.webp','media/lake.webp','media/sword.webp','media/herald.webp','media/heraldry.webp','media/classic-clean.webp']
 
-let progress={version:VERSION.slice('avalon-realm-'.length),percent:0,notes:'梅林推理可点头像排除，未刺杀对局也能推测。玩家关系新增圆桌图谱。'}
+let progress={version:VERSION.slice('avalon-realm-'.length),percent:0,notes:'新增私人听感标记，逐轮看改判，复盘时核对身份和排除结果。'}
 self.addEventListener('message',e=>{if(e.data==='status')e.source?.postMessage({realmUpdate:progress})})
 async function announce(percent){
  progress={...progress,percent}

@@ -125,7 +125,7 @@ function identityGrid(){
  }).join('')+'</div>')+'</section>'
 }
 function reveal(){
- return Array.from({length:score()===3?g.r-1:g.r},(_,i)=>declarations(i+1)).join('')+identityGrid()+followUI()+'<p>点选每张失败牌的提交者，归档后公开。</p>'+g.logs.map((a,i)=>a.f?failChips(a,i):'').join('')+cta('保存战报 · 结束本局','archive()')
+ return Array.from({length:score()===3?g.r-1:g.r},(_,i)=>declarations(i+1)).join('')+identityGrid()+followUI()+SpeechReads.summaryButton()+'<p>点选每张失败牌的提交者，归档后公开。</p>'+g.logs.map((a,i)=>a.f?failChips(a,i):'').join('')+cta('保存战报 · 结束本局','archive()')
 }
 function assign(i,v){const role=roleChoices(i)[v];if(role===undefined)return;g.roles[i]=role;refresh()}
 function archive(){

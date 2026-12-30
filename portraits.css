@@ -708,6 +708,72 @@ body[data-theme=paper] #ui .journalActions .clearTrack{color:#fff7dd}
  #ui .journalActions button{font-size:12px;padding:3px 6px}
 }
 
+/* 录入人的私人听感 */
+#ui #speechBar .rmTitle .listenOpen{
+ min-height:32px;padding:4px 10px;white-space:nowrap;font:600 13px/1.4 system-ui;
+ color:var(--accent);background:var(--deep);border:1px solid var(--edge);border-radius:16px
+}
+@container (max-width:320px){
+ #ui #speechBar .rmTitle{gap:4px;letter-spacing:0;font-size:13px}
+ #ui #speechBar .rmTitle .listenOpen{padding:3px 6px;font-size:12px}
+ #ui #speechBar .rmTitle:has(.rmClose) small{display:none}
+}
+#ui .controls .readReport{
+ display:flex;justify-content:space-between;width:100%;min-height:38px;align-items:center;
+ margin:9px 0 2px;padding:5px 11px;background:var(--tint);border:1px solid var(--edge);border-radius:9px;
+ color:var(--accent);box-shadow:none;font:600 14px/1.4 system-ui;letter-spacing:0
+}
+#ui .controls .readReport[hidden]{display:none}
+#ui .readReport span{font-size:12px;font-weight:400}
+.tableReview .listening{--good:#95d6fe;--evil:#ffaea1;--blueTint:#72baff18;--redTint:#fc826a19;font:14px/1.5 system-ui}
+[data-theme=paper] .tableReview .listening{--good:#14577a;--evil:#962f22;--blueTint:#4887ad14;--redTint:#bb543412}
+.listening .readContext{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.listening .readContext b,.listening .readTarget{color:var(--gold);font-weight:650}
+.listening .readContext>span,.listening p{font:12px/1.55 system-ui;opacity:.86}
+.listening .readGood{color:var(--good)}
+.listening .readEvil{color:var(--evil)}
+.listening .readPeople,.listening .readChoices{display:grid;gap:5px;grid-template-columns:repeat(5,minmax(0,1fr));margin:10px 0}
+.listening .readPeople:has(button:nth-child(7)):not(:has(button:nth-child(9))){grid-template-columns:repeat(4,minmax(0,1fr))}
+.listening .readPeople:has(button:nth-child(6):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
+body dialog.tableReview .readPeople button{display:grid;justify-items:center;gap:2px;padding:6px 1px 4px;font-size:13px}
+.readPeople .seatFace{margin-bottom:4px}
+.readPeople button>span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.readPeople button>small{font-size:12px;line-height:1.25;font-weight:600}
+.listening .readPeople button[aria-pressed=true]>small{color:inherit}
+.listening .readTarget{text-align:center;border-top:1px solid var(--rule);padding-top:8px}
+.listening .readChoices{grid-template-columns:repeat(3,minmax(0,1fr))}
+.listening .readQuick{border-bottom:1px solid var(--rule);padding-bottom:9px}
+.listening .readQuick:has(button:nth-child(4)){grid-template-columns:repeat(4,minmax(0,1fr))}
+.listening .readNotMerlin,body dialog.tableReview .readChoices .readNotMerlin{color:#dcc6ff}
+[data-theme=paper] .listening .readNotMerlin,body[data-theme=paper] dialog.tableReview .readChoices .readNotMerlin{color:#70417d}
+.readGrid .readNotMerlin,body dialog.tableReview .readChoices .readNotMerlin{background:#a385cc23;border-radius:5px;padding:4px 0;font-weight:600}
+body dialog.tableReview .readChoices button{font:600 14px/1.35 system-ui;padding:5px 1px;border-radius:8px}
+body dialog.tableReview .readChoices .readGood{color:var(--good);background:var(--blueTint)}
+body dialog.tableReview .readChoices .readEvil{color:var(--evil);background:var(--redTint)}
+body dialog.tableReview .readChoices button[aria-pressed=true]{background:#8a4b18;color:white}
+body dialog.tableReview .readChoices .readGood[aria-pressed=true]{background:#175a7b}
+body dialog.tableReview .readChoices .readEvil[aria-pressed=true]{background:#963729}
+body dialog.tableReview .readChoices .readNotMerlin[aria-pressed=true]{color:white;background:#70417d}
+.listening .readNote{width:100%;font:16px system-ui;padding:6px 10px;color:inherit;border:1px solid var(--rule);background:var(--wash);margin:0 0 10px}
+.listening .readNote::placeholder{color:inherit;opacity:.68}
+body dialog.tableReview .listening .readContext button{padding:6px;min-width:0;margin:0;font-size:13px;white-space:nowrap}
+body dialog.tableReview .listening .reviewConfirm{width:28%}
+.tableReview .listening .readGrid{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(var(--readCols),minmax(0,1fr));gap:2px;align-items:center;text-align:center;font-size:13px}
+.listening div.readGrid{color:var(--gold);padding:6px 0;background:var(--wash);border-radius:6px}
+.listening .readGrid b{text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.listening .readGrid:after{display:none}
+.listening .readGrid .readGood,.listening .readGrid .readEvil{background:var(--blueTint);padding:4px 0;border-radius:5px;font-weight:600}
+.listening .readGrid .readEvil{background:var(--redTint)}
+.listening .readEntry{display:flex;gap:4px 9px;align-items:center;flex-wrap:wrap;margin:4px 0 8px;font-size:13px;padding:5px 8px;background:var(--wash);border-radius:7px}
+.listening .readEntry span{overflow-wrap:anywhere}
+.listening .readRound{padding:9px 2px;border-top:1px solid var(--rule);font-size:13px;line-height:1.9}
+.listening .readRound strong{color:var(--gold)}
+@media(max-width:430px){
+ .tableReview .reviewBody.listening{padding:10px}
+ body dialog.tableReview .readChoices button{font-size:12px}
+ .tableReview .listening .readGrid{font-size:12px}
+ .readAnalysis .readGrid span{letter-spacing:-.03em}
+}
 /* 实时与复盘共用的对照面板 */
 body dialog.tableReview{
  --wash:#d7a85912;--rule:#ce9c554d;

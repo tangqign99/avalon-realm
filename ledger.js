@@ -49,7 +49,7 @@ function ranking(role=false,history=games()){
  a.total++
  let f=side(h,i),win=f===h.w
  if(f){a.known++;a.wins+=+win;if(f==='正义'){a.good++;a.gw+=+win}else{a.evil++;a.ew+=+win}}
- for(let row of h.logs){if(!row.unknown){a.votes++;a.yes+=+!row.no.includes(i+1)}if(row.f!==null&&row.team.includes(i+1))a.rides++}
+ for(let row of h.logs){if(!row.unknown&&!row.abstain?.includes(i+1)){a.votes++;a.yes+=+!row.no.includes(i+1)}if(row.f!==null&&row.team.includes(i+1))a.rides++}
  let label=role?n:h.roles[i]||'未揭晓',r=a.roles.get(label)||[0,0];r[0]+=+!!f;r[1]+=+win;a.roles.set(label,r)
  a.list.push(shortDate(h)+'　'+h.names.length+'人　'+(i+1)+'号 · '+label+' · '+(f?(win?'胜':'负'):'未知'))
  map.set(key,a)
@@ -84,7 +84,8 @@ function validate(h){
  const num=n=>Number.isInteger(n)&&n>=1&&n<=10
  if(!Array.isArray(h.names)||!num(h.names.length)||!h.names.every(n=>typeof n==='string')||!Array.isArray(h.roles)||!Number.isFinite(h.date)||!['正义','邪恶'].includes(h.w)||!num(h.r)||h.r>5||!Array.isArray(h.logs))throw Error()
  if(!h.factions){if(!Array.isArray(h.good)||!Array.isArray(h.deck))throw Error()}
- for(let a of h.logs){if(!num(a.r)||!(num(a.l)||a.l==='?')||!a.team.every(num)||!a.no.every(num)||![a.target,a.holder,a.f].every(v=>v==null||v===0||num(v)))throw Error()}
+ for(let a of h.logs){if(!num(a.r)||!(num(a.l)||a.l==='?')||!a.team.every(num)||!a.no.every(num)||a.abstain!=null&&(!Array.isArray(a.abstain)||!a.abstain.every(num))||![a.target,a.holder,a.f].every(v=>v==null||v===0||num(v)))throw Error()}
+ if(h.lakeSkips&&(!Array.isArray(h.lakeSkips)||!h.lakeSkips.every(c=>num(c.r)&&num(c.from))))throw Error()
  for(let key of ['roles','good','factions'])if(h[key]?.some(n=>n&&typeof n!=='string'))throw Error()
  for(let v of [h.why,h.roles,h.checks?.map(c=>[c.r,c.from,c.to,c.claim]),h.lady,h.mode,h.factions,h.deck,h.good,h.logs,h.follow])if(/[<>&]/.test(JSON.stringify(v)))throw Error()
  return h
@@ -131,7 +132,7 @@ function replayPanel(h,i){
 }
 function frameHTML(h,n){
  let a=h.logs[n-1]
- return '<article>'+roundTitle(a.r)+'　♛ '+a.l+' → '+a.team.join(' · ')+'<p>'+(a.unknown?'原版未收录逐人票型':h.names.map((x,i)=>'<span class="'+(a.no.includes(i+1)?'red':'blue')+'">'+esc(x)+(a.no.includes(i+1)?' ×':' ✓')+'</span>').join('　'))+'</p>'+(a.f===null?'否决':a.ok?'成功':'失败')+missionSummary(a)+'</article>'
+ return '<article>'+roundTitle(a.r)+'　♛ '+a.l+' → '+a.team.join(' · ')+'<p>'+(a.unknown?'原版未收录逐人票型':h.names.map((x,i)=>'<span class="'+(a.no.includes(i+1)?'red':'blue')+'">'+esc(x)+(a.abstain?.includes(i+1)?' 弃权':a.no.includes(i+1)?' ×':' ✓')+'</span>').join('　'))+'</p>'+(a.f===null?'否决':a.ok?'成功':'失败')+missionSummary(a)+'</article>'
 }
 function frame(i,n){el('frame'+i).innerHTML=frameHTML(db.history[i],+n)}
 function removeMatch(i){
@@ -167,7 +168,7 @@ function metrics(a,history){
  if(row.l===seat)count(5,row.f!==null)
  if(row.f===null)continue
  if(row.r===1)count(6,row.team.includes(seat))
- if(f&&row.r>=3&&!row.unknown)count(4,!row.no.includes(seat)===(f==='正义'?!!row.ok:!row.ok))
+ if(f&&row.r>=3&&!row.unknown&&!row.abstain?.includes(seat))count(4,!row.no.includes(seat)===(f==='正义'?!!row.ok:!row.ok))
  }}
  const scores=[a.total,a.known?a.wins/a.known:-1,...pairs.map(([w,n],i)=>n>=(i===2?4:i===3?2:1)?w/n:-1)]
  return {...a,current,max,pairs,scores}

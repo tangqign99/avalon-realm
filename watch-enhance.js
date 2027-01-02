@@ -142,13 +142,13 @@
  }
  function proposalRow(a,h){
   const known=Array.isArray(a.no)&&!a.unknown,team=a.team||[];
-  const tally=known?(h.names.length-a.no.length)+'∶'+a.no.length+' → ':'';
+  const tally=known?(h.names.length-a.no.length-(a.abstain?.length||0))+'∶'+a.no.length+(a.abstain?.length?' · '+a.abstain.length+'弃':'')+' → ':'';
   const state=a.pending?'pending':a.f===null?'rejected':'passed';
   const result=a.pending?(phases[h.stage]||'组队中'):a.f===null?'否决组队':'通过组队';
   const votes=h.names.map((name,j)=>{
    const id=j+1,aboard=team.includes(id),no=known&&a.no.includes(id);
-   const label=id+' 号 '+safe(name)+(aboard?' · 上车':'')+(known?no?' · 反对':' · 赞成':'');
-   return '<span class="'+(known?no?'no':'yes':'')+(aboard?' team':'')+'" title="'+label+'" aria-label="'+label+'" role="button" tabindex="0" data-voter="'+id+'" aria-pressed="'+(tracked===id)+'">'+id+'</span>';
+   const label=id+' 号 '+safe(name)+(aboard?' · 上车':'')+(a.abstain?.includes(id)?' · 弃权':known?no?' · 反对':' · 赞成':'');
+   return '<span class="'+(a.abstain?.includes(id)?'abstain':known?no?'no':'yes':'')+(aboard?' team':'')+'" title="'+label+'" aria-label="'+label+'" role="button" tabindex="0" data-voter="'+id+'" aria-pressed="'+(tracked===id)+'">'+id+'</span>';
   }).join('');
   return '<div class="spectatorProposal '+state+'"><div class="spectatorLine"><span title="'+safe(h.names[a.l-1])+'">'+safe(a.l)+'号队长 → '+(team.length?safe(team.join('·')):'待选')+'</span>'+
    '<small>第'+a.num+'次组队</small><b class="'+(a.pending?'':a.f===null?'vNo':'vYes')+'">'+tally+result+'</b></div>'+
@@ -320,7 +320,7 @@
   const sizes=missionSizes(h.names.length),counts={};
   const columns=h.logs.map(a=>({...a,num:counts[a.r]=(counts[a.r]||0)+1}));
   if(!h.w&&['team','revise','speech','prepare','adjust','vote','quest','award','reaward'].includes(h.stage)){
-   columns.push({r:h.r,l:h.l,team:h.team||[],num:(counts[h.r]||0)+1,no:h.stage==='quest'?h.no:null,pending:true});
+   columns.push({r:h.r,l:h.l,team:h.team||[],num:(counts[h.r]||0)+1,abstain:h.abstain,no:h.stage==='quest'?h.no:null,pending:true});
   }
   const rounds=sizes.map((size,i)=>{
    const r=i+1,logs=columns.filter(a=>a.r===r);

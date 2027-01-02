@@ -25,7 +25,7 @@ function registerName(n,reg=db.registry,hidden=false){
  reg.players.push(p);return p
 }
 function bindSeats(h,reg=db.registry){
- if(!h?.names)return
+ if(!h?.names||h.openRoster&&h.stage==='lobby')return
  h.game_id ||= registryId()
  const used=new Set()
  h.player_ids=h.names.map((n,i)=>{
@@ -64,7 +64,7 @@ function seatIDs(names,create=false){
 function registryData(){
  const data={...db.registry,games:[],game_players:[],game_events:[],player_achievements:[],accounts:[]}
  for(const h of [...db.history,g]){
-  if(!h)continue
+  if(!h||h.openRoster&&h.stage==='lobby')continue
   const game_id=h.game_id,done=h!==g&&h.stage==='done',id=n=>h.player_ids[n-1]
   data.games.push({game_id,status:done?'completed':'in_progress',ended_at:new Date(h.end||h.date).toISOString(),kill:h.kill,swaps:h.mode?h.deck.slice(0,h.r).filter(Boolean).length:0,winner:h.w,simulation:false})
   h.names.forEach((n,k)=>data.game_players.push({game_id,seat:k+1,player_id:id(k+1),name_at_game:n,role:done?h.roles?.[k]:null,side:done?side(h,k):null}))
@@ -92,7 +92,7 @@ function registryData(){
    }))
   }
   for(const a of h.logs){
-   add('proposal',{round:a.r,swordRule:!!h.sword,swordOwner:id(a.holder),sides:teamSides(a.r),leader:id(a.l),team:a.team.map(id),accepted:a.f!==null,votes:a.unknown?null:Object.fromEntries(h.player_ids.map((p,k)=>[p,!a.no.includes(k+1)]))})
+   add('proposal',{round:a.r,swordRule:!!h.sword,swordOwner:id(a.holder),sides:teamSides(a.r),leader:id(a.l),team:a.team.map(id),accepted:a.f!==null,votes:a.unknown?null:Object.fromEntries(h.player_ids.map((p,k)=>[p,a.abstain?.includes(k+1)?null:!a.no.includes(k+1)]))})
    if(a.f!==null)add('mission',{round:a.r,sides:teamSides(a.r),success:a.ok,fail_submitters:a.by?a.by.split(/[ ,，]+/).map(id):a.f?null:[],holder:id(a.holder),target:id(a.target)})
   }
   if(h.kill)add('assassination',{target:id(h.kill)})
@@ -107,7 +107,7 @@ function persistRegistry(data){
  // A history download may have added players while the profile editor was open.
  for(const p of db.registry.players)if(!reg.players.some(x=>x.player_id===p.player_id))reg.players.push(p)
  if(typeof PlayerArchives!=='undefined')PlayerArchives.apply(reg)
- for(const h of [...db.history,g])if(h&&new Set(h.player_ids.map(i=>rootPlayer(i,reg))).size!==h.names.length)throw Error('同局玩家不能合并')
+ for(const h of [...db.history,g])if(h&&!(h.openRoster&&h.stage==='lobby')&&new Set(h.player_ids.map(i=>rootPlayer(i,reg))).size!==h.names.length)throw Error('同局玩家不能合并')
  store.realm=JSON.stringify({...db,registry:reg})
  db.registry=reg
  if(db.lastSeats){db.lastSeats=[...new Set(db.lastSeats.map(id=>rootPlayer(id)).filter(id=>!registered(id).archived))];db.names=db.lastSeats.map(id=>regLabel(registered(id))).join(" ")}

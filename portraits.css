@@ -645,7 +645,7 @@ body[data-theme=paper] #ui .toolPanel{background:linear-gradient(115deg,#fff9e9d
 @container tools (max-width:375px){
  #ui .tableTools>details>summary .ico{display:none}
 }
-#ui .matchActions .hunt>summary,#ui .gameTools button:first-child,#ui .night .captainActions button.captainChoice,body dialog.captainPicker button:not([aria-pressed=true]),body[data-theme=paper] dialog.captainPicker{background:linear-gradient(#fffdf6,#f6e9cf);color:#583418;border:1px solid #c19f71;border-radius:11px;box-shadow:0 2px 4px #46260714,inset 0 1px white}
+#ui .matchActions .hunt>summary,#ui .gameTools button:first-child,#ui :is(.night,.deskSeats) .captainActions button.captainChoice,body dialog.captainPicker button:not([aria-pressed=true]),body[data-theme=paper] dialog.captainPicker{background:linear-gradient(#fffdf6,#f6e9cf);color:#583418;border:1px solid #c19f71;border-radius:11px;box-shadow:0 2px 4px #46260714,inset 0 1px white}
 body .captainPicker .seatFace b{padding:0;box-shadow:none}
 #ui .nightRoster{display:flex;justify-content:center;align-items:flex-start;flex-wrap:wrap;gap:10px 16px;margin:14px auto}
 #ui .nightRoster>div{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;max-width:100%}

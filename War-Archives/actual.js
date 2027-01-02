@@ -21,7 +21,7 @@ function replay(g){
  <article><div class="row"><h3>战役分析</h3><small>全局统计</small></div><div id="metrics"></div><p id="turning"></p><div id="public"></div></article>
 `
  $('matrix').innerHTML=proposalHistory(g)
- const known=g.logs.filter(a=>a.no),agree=known.filter(a=>!a.no.length||a.no.length===seats.length).length
+ const known=g.logs.filter(a=>a.no),agree=known.filter(a=>!a.abstain?.length&&!a.no.length||a.no.length===seats.length).length
  $('metrics').innerHTML=[['组队通过率',pct(g.done.length,g.logs.length)],['全票一致率',pct(agree,known.length)],['提案否决',g.logs.length-g.done.length+' 次'],['失败牌',g.done.reduce((n,a)=>n+a.f,0)+' 张']].map(([k,v])=>'<div>'+k+'<strong>'+v+'</strong></div>').join('')
  const last=g.done.at(-1),four=g.done.find(a=>a.r===4)
  $('turning').textContent=(known.length<g.logs.length?'逐人投票缺失的提案不计入一致率和赞成率。 ':'')+'关键转折　'+(last?(four?.f===1&&four.ok?'第四轮一张失败牌，任务仍成功。':'')+title(last.r)+'，'+(names[last.l-1]||missing)+' 带队，任务'+(last.ok?'成功':'失败')+'。':missing)+(g.ending||g.why)
@@ -42,11 +42,11 @@ function proposalHistory(g){
  return g.logs.map((a,i)=>{
   const n=counts[a.r]=(counts[a.r]||0)+1,passed=a.f!==null,known=Array.isArray(a.no)
   const heading=n===1?'<h4>第'+a.r+'轮任务 · 需要'+a.team.length+'名队员</h4>':''
-  const tally=known?(seats.length-a.no.length)+'∶'+a.no.length+' → ':'票型缺失 · '
+  const tally=known?(seats.length-a.no.length-(a.abstain?.length||0))+'∶'+a.no.length+(a.abstain?.length?' · '+a.abstain.length+'弃':'')+' → ':'票型缺失 · '
   const votes=seats.map(s=>{
    const on=a.team.includes(s),no=known&&a.no.includes(s)
-   const label=s+'号 '+names[s-1]+(on?' · 上车':'')+(known?no?' · 反对':' · 赞成':' · 票型缺失')
-   return '<span data-voter="'+s+'" title="'+label+'" aria-label="'+label+'" class="'+(known?no?'no':'yes':'')+(on?' team':'')+'">'+s+'</span>'
+   const label=s+'号 '+names[s-1]+(on?' · 上车':'')+(a.abstain?.includes(s)?' · 弃权':known?no?' · 反对':' · 赞成':' · 票型缺失')
+   return '<span data-voter="'+s+'" title="'+label+'" aria-label="'+label+'" class="'+(a.abstain?.includes(s)?'abstain':known?no?'no':'yes':'')+(on?' team':'')+'">'+s+'</span>'
   }).join('')
   const row='<button class="spectatorProposal '+(passed?'passed':'rejected')+'" data-log="'+i+'" onclick="voteAt('+i+',event)">'+
    '<span class="spectatorLine"><strong title="'+names[a.l-1]+'">'+a.l+'号队长 → '+a.team.join('·')+'</strong><small>第'+n+'次组队</small>'+
@@ -102,12 +102,12 @@ function draw(){
  const oldScore=$('arena').querySelector('strong')?.textContent
  const killing=phase==='刺杀'
  $('arena').innerHTML='<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="38"/><circle cx="50" cy="50" r="30" stroke-dasharray=".3 1.1" stroke-width="2"/><circle cx="50" cy="50" r="26"/>'+a.team.filter(n=>!killing&&n!==a.l&&pts[n-1]&&pts[a.l-1]).map(n=>'<path d="M'+pt(a.l)+' Q50 50 '+pt(n)+'"/>').join('')+'</svg><div class="score"><label>'+title(a.r)+'</label><strong>'+j+' : '+(completed.length-j)+'</strong>'+phase+'</div>'+seats.map((n,k)=>'<button aria-pressed="'+(n===s)+'" style="left:'+pts[k][0]+'%;top:'+pts[k][1]+'%" class="node '+(n===a.l&&!killing?'leader ':'')+(!game.sides[n-1]?'':evil(n)?'no':'yes')+(!killing&&a.team.includes(n)?' deployed':'')+'" onclick="choose('+n+')">' +(killing?(n===g.kill?'<em>目标</em>':g.roles[n-1]==='刺客'?'<em>刺客</em>':''):badge(n))+'<b>'+n+' '+names[k]+'</b><small>'+g.roles[k]+(!killing&&a.team.includes(n)?' ◆':'')+'</small></button>').join('')
- const votes=g.logs.filter(t=>t.no)
+ const votes=g.logs.filter(t=>t.no&&!t.abstain?.includes(s))
  const score=$('arena').querySelector('strong')
  if(oldScore&&oldScore!==score.textContent&&!document.body.classList.contains('still')&&!matchMedia('(prefers-reduced-motion: reduce)').matches)score.animate([{opacity:.3,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:350})
  $('personal').innerHTML='<b>'+s+' '+names[s-1]+(s===g.me?' · 我':'')+'　'+(game.sides[s-1]?game.sides[s-1]+'方':missing)+'</b>　出征 '+g.done.filter(t=>t.team.includes(s)).length+' 次　赞成率 '+pct(votes.filter(t=>!t.no.includes(s)).length,votes.length)+'　带队 '+g.logs.filter(t=>t.l===s).length+' 次'
  $('index').textContent=(pos+1)+' / '+events.length;$('seek').value=pos;$('prev').disabled=!pos;$('next').disabled=pos===events.length-1
- $('now').innerHTML='<b>'+title(a.r)+' · 提案 '+g.logs.slice(0,i+1).filter(t=>t.r===a.r).length+' · '+phase+'</b>　'+(phase==='言行'?events[pos].line:killing?g.ending:phase==='抽牌'?(g.shifts[a.r-1]?'兰斯洛特 · 阵营互换':'兰斯洛特 · 阵营不变'):['验人','声明'].includes(phase)?check:phase==='授剑'?blade:phase==='任务'?(a.ok?'成功':'失败')+'　'+failNames(a):phase==='表决'?(a.no?(seats.length-a.no.length)+' 赞成 / '+a.no.length+' 反对':'暂无记录')+'　'+(a.f===null?'否决':'通过'):'♛ '+names[a.l-1]+'　队伍 '+a.team.join(' · '))
+ $('now').innerHTML='<b>'+title(a.r)+' · 提案 '+g.logs.slice(0,i+1).filter(t=>t.r===a.r).length+' · '+phase+'</b>　'+(phase==='言行'?events[pos].line:killing?g.ending:phase==='抽牌'?(g.shifts[a.r-1]?'兰斯洛特 · 阵营互换':'兰斯洛特 · 阵营不变'):['验人','声明'].includes(phase)?check:phase==='授剑'?blade:phase==='任务'?(a.ok?'成功':'失败')+'　'+failNames(a):phase==='表决'?(a.no?(seats.length-a.no.length-(a.abstain?.length||0))+' 赞成 / '+a.no.length+' 反对':'暂无记录')+'　'+(a.f===null?'否决':'通过'):'♛ '+names[a.l-1]+'　队伍 '+a.team.join(' · '))
  $('proposalDetail').innerHTML=proposalDetail(g,a,i,phase)
  $('matrix').querySelector('[aria-current]')?.removeAttribute('aria-current')
  $('matrix').querySelector('[data-log="'+i+'"]')?.setAttribute('aria-current','step')
@@ -251,7 +251,7 @@ function highlights(g){
   const group=g.logs.filter(a=>a.r===r)
   if(group.length===5&&group[4].f!==null)put('孤注一掷',title(r)+' · 四次否决后第五次发车')
   group.forEach((a,i)=>{
-   if(!a.no)return
+   if(!a.no||a.abstain?.length)return
    const y=n-a.no.length,tag=title(r)+' · 提案 '+(i+1)
    if(!a.no.length)put('全票赞成',tag)
    if(Math.abs(y-a.no.length)===1)put('一票之差',tag+'　'+y+' : '+a.no.length)

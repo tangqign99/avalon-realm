@@ -144,10 +144,10 @@ async function paintReport(h,reveal){
  for(let j=1;j<=n;j++){
  const x=294+dx*(j-.5),no=a.no.includes(j)
  if(a.team.includes(j))box(x-dx/2+1,y+3,dx-2,52,'#ebc87370')
- label(a.unknown?'–':no?'×':'✓',x,yy,no?38:31,no?'#c34235':'#007d71',dx-2,'center','Segoe UI Symbol')
+ label(a.unknown||a.abstain?.includes(j)?'–':no?'×':'✓',x,yy,no?38:31,no?'#c34235':'#007d71',dx-2,'center','Segoe UI Symbol')
  }
  box(678,y+6,174,46,a.f===null?'#f5d9cc':'#d9e8d5')
- label((a.unknown?'未知':(n-a.no.length)+'–'+a.no.length)+'  '+(a.f===null?'否决':'发车'),765,yy,24,a.f===null?wine:'#185747',166)
+ label((a.unknown?'未知':(n-a.no.length-(a.abstain?.length||0))+'–'+a.no.length+(a.abstain?.length?' '+a.abstain.length+'弃':''))+'  '+(a.f===null?'否决':'发车'),765,yy,24,a.f===null?wine:'#185747',166)
  if(showSword(a)){
  p.save();p.beginPath();p.arc(63,y+78,20,0,2*Math.PI);p.clip();p.drawImage(sheets[4],42,y+57,42,42);p.restore()
  label('王者之剑　'+a.holder+(a.target?' → '+a.target:a.target===0?' · 未使用':' · 待录入')+(a.claim?'　'+swordClaims[a.claim]:''),105,y+78,21,'#704712',700,'left')

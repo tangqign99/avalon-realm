@@ -3,6 +3,7 @@ function remapSeats(s,a,b){
  for(const k of ['names','roles','player_ids','factions'])if(s[k])[s[k][a-1],s[k][b-1]]=[s[k][b-1],s[k][a-1]]
  for(const row of s.logs){
   for(const k of ['l','holder','target'])if(row[k])row[k]=move(row[k])
+  if(row.abstain)row.abstain=row.abstain.map(move)
   row.team=row.team.map(move);row.no=row.no.map(move).sort((a,b)=>a-b)
   if(row.by)row.by=String(row.by).split(/[ ,，]+/).filter(Boolean).map(Number).map(move).join(' ')
  }
@@ -61,6 +62,7 @@ function editRecord(index){
    return '<section><h3>第 '+(++count)+' 次提案</h3>'+select('所属轮次',a.r,[1,2,3,4,5].map(r=>[r,roundTitle(r)]),v=>{a.r=v;s.logs.sort((a,b)=>a.r-b.r);round=v;paint()})+select('队长',a.l,[['?','未知'],...choices()],v=>a.l=v)+input('出征座号',display(a.team),v=>a.team=nums(v))+
     select('投票记录',!!a.unknown,[[false,'已记录'],[true,'暂无记录']],v=>{a.unknown=v;paint()})+
     (a.unknown?'':input('反对座号',display(a.no),v=>a.no=nums(v)))+
+    (a.unknown?'':input('弃权座号',display(a.abstain||[]),v=>a.abstain=nums(v)))+
     select('提案结果',a.f===null?'reject':a.ok?'ok':'fail',[['reject','否决'],['ok','发车 · 任务成功'],['fail','发车 · 任务失败']],v=>{a.ok=v==='ok';a.f=v==='reject'?null:a.ok?0:round===4&&s.names.length>=7?2:1;a.by='';paint()})+
     (a.f===null?'':input('失败票数',a.f,v=>a.f=+v,'type="number" min="0" max="4"')+input('出败座号',a.by,v=>a.by=nums(v).join(' ')))+
     select('持剑人',a.holder||0,people(),v=>{a.holder=v||undefined;if(!v){delete a.target;delete a.claim}else s.sword=true;paint()})+
@@ -155,7 +157,8 @@ function validateEdit(s,old){
    check(a.team.length>0,m+'请填写出征成员')
    const expected=[[2,3,2,3,3],[2,3,4,3,4],[2,3,3,4,4],[3,4,4,5,5]][Math.min(n-5,3)][a.r-1]
    if(old?.names.length!==n||!sameValue(old.logs[i]?.team,a.team)||a.r!==old.logs[i]?.r)check(a.team.length===expected,m+'出征人数应为 '+expected+' 人')
-   check(a.unknown||(a.no.length*2>=n)===(a.f===null),m+'反对票数与提案结果不符')
+   check(valid(a.abstain||[])&&!a.no.some(i=>a.abstain?.includes(i)),m+'弃权座号有误或与反对票重复')
+   check(a.unknown||((a.no.length+(a.abstain?.length||0))*2>=n)===(a.f===null),m+'赞成票数与提案结果不符')
    if(a.f!=null){
     check(a.f<=(n===10?4:n>=7?3:2),m+'失败票数超过邪恶方人数')
     check(a.ok===(a.f<(n>=7&&a.r===4?2:1)),m+'任务结果与失败票数不符')

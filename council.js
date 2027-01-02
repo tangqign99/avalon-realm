@@ -107,7 +107,7 @@ function teamChange(before,after){
 }
 function voteChanges(a,b){
  if(!a||!b||a.unknown||b.unknown||!Array.isArray(a.no)||!Array.isArray(b.no))return null
- return {yes:a.no.filter(i=>!b.no.includes(i)),no:b.no.filter(i=>!a.no.includes(i))}
+ return {yes:a.no.filter(i=>!b.no.includes(i)&&!b.abstain?.includes(i)),no:b.no.filter(i=>!a.no.includes(i)&&!a.abstain?.includes(i))}
 }
 function changeLine(a,b){
  const diff=voteChanges(a,b)
@@ -211,7 +211,7 @@ function changeTimer(){
 
 function playerTrail(i){
  const sheet=reviewSheet('个人轨迹')
- const rows=journalRows(),logs=rows.filter(a=>Array.isArray(a.no)&&!a.unknown)
+ const rows=journalRows(),logs=rows.filter(a=>Array.isArray(a.no)&&!a.unknown&&!a.abstain?.includes(i))
  const count=fn=>logs.filter(fn).length
  const no=a=>a.no.includes(i),aboard=a=>a.team.includes(i)
  const byPlayer=a=>(a.remarks||[]).filter(x=>x.actor===i)
@@ -225,7 +225,7 @@ function playerTrail(i){
    '持剑 '+a.holder+(a.target?' → '+a.target+(a.claim?' · '+swordClaims[a.claim]:''):' · 未使用'):''
   const notes=speechLines(byPlayer(a),g.names)+[sword,lake].filter(Boolean).map(text=>'<div class="speechLine">'+esc(text)+'</div>').join('')
   return '<div class="trailRow"><span>'+a.r+' 轮 '+a.num+' 提'+(a.l===i?icon('crown'):'')+'</span>'+
-   '<span>'+(aboard(a)?'上车':'队外')+'</span><b class="'+(known?no(a)?'towardNo':'towardYes':'')+'">'+(known?no(a)?'× 反对':'✓ 赞成':a.pending?'待确认':'未记录')+'</b>'+
+   '<span>'+(aboard(a)?'上车':'队外')+'</span><b class="'+(known?no(a)?'towardNo':'towardYes':'')+'">'+(a.abstain?.includes(i)?'— 弃权':known?no(a)?'× 反对':'✓ 赞成':a.pending?'待确认':'未记录')+'</b>'+
    '<span class="'+(a.f!=null?a.ok?'towardYes':'towardNo':'')+'">'+result+'</span></div>'+notes
  }).join('')
  const targets=kind=>[...new Set(rows.flatMap(a=>byPlayer(a).filter(x=>x.kind===kind||kind===1&&x.kind===0).flatMap(x=>x.to||[])))]
@@ -267,19 +267,20 @@ function roundLog(){
  return [...new Set(g.logs.map(a=>a.r))].reverse().map(r=>{
   const proposals=g.logs.filter(a=>a.r===r)
   const rows=proposals.map((a,k)=>{
-   const votes=seats().map(i=>'<span class="'+(a.no.includes(i)?'against':'agree')+(a.team.includes(i)?' aboard':'')+'" '+journalPlayer(i)+' aria-label="'+i+'号 '+esc(g.names[i-1])+(a.team.includes(i)?'上车，':'')+(a.no.includes(i)?'反对':'赞成')+'">'+i+'<svg aria-hidden="true" viewBox="0 0 16 16"><path d="'+(a.no.includes(i)?'M4 4l8 8M12 4l-8 8':'M2 8l4 4 8-9')+'"/></svg>'+'</span>').join('')
+   const idle=a.abstain||[]
+   const votes=seats().map(i=>'<span class="'+(idle.includes(i)?'abstain':a.no.includes(i)?'against':'agree')+(a.team.includes(i)?' aboard':'')+'" '+journalPlayer(i)+' aria-label="'+i+'号 '+esc(g.names[i-1])+(a.team.includes(i)?'上车，':'')+(idle.includes(i)?'弃权':a.no.includes(i)?'反对':'赞成')+'">'+i+'<svg aria-hidden="true" viewBox="0 0 16 16"><path d="'+(idle.includes(i)?'M2 8h12':a.no.includes(i)?'M4 4l8 8M12 4l-8 8':'M2 8l4 4 8-9')+'"/></svg>'+'</span>').join('')
    const face=i=>'<span class="journalFace" '+journalPlayer(i)+' aria-label="'+i+'号 '+esc(g.names[i-1])+'">'+seatFace(i)+'</span>'
    const successes=a.team.length-a.f
    const seal=ok=>'<svg class="'+(ok?'blue':'red')+'" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 21 5V12Q20 18 12 22Q4 18 3 12V5Z"/><path d="'+(ok?'M7 12l3 3 7-7':'M9 9l6 6m0-6-6 6')+'"/></svg>'
    const blade=a.target>0?'<img class="usedSword" src="media/sword.webp" alt="已使用王者之剑">':''
    const result=a.f===null?'否决':blade+'<span class="questSeal" role="img" aria-label="任务'+(a.ok?'成功':'失败')+'，成功牌'+successes+'张，失败牌'+a.f+'张">'+a.team.map((_,i)=>seal(i<successes)).join('')+'</span>'
    const sword=a.f!==null&&a.holder&&a.target>0?'剑 '+a.holder+' → '+a.target+(a.claim?' · '+swordClaims[a.claim]:''):''
-   const yes=g.names.length-a.no.length,no=a.no.length
+   const yes=g.names.length-a.no.length-idle.length,no=a.no.length
    const remarks=speechLines(a.remarks,g.names)
    return `<section class="proposal proposalCard">
     <div class="compactLine"><strong>提案 ${k+1}</strong><div class="proposalTeam">${icon('crown')}${face(a.l)} → ${a.team.map(face).join('')}</div><b class="${a.f===null?'':a.ok?'blue':'red'}">${result}</b></div>
     <div class="proposalVotes"><div class="votes">${votes}</div>
-     <div class="proposalTally" aria-label="${yes} 赞成，${no} 反对"><b class="agree">${yes}<span> 赞成</span></b><b class="against">${no}<span> 反对</span></b></div>
+     <div class="proposalTally" aria-label="${yes} 赞成，${no} 反对"><b class="agree">${yes}<span> 赞成</span></b><b class="against">${no}<span> 反对</span></b>${idle.length?`<b>${idle.length}弃</b>`:""}</div>
     </div>
     ${k?changeLine(proposals[k-1],a):''}
     ${sword?'<div class="proposalSword">'+sword+'</div>':''}
@@ -698,6 +699,7 @@ function cue(kind,delay=0,preview=false,pitch=1){
 
 // Keep capture on the document because a selection rebuilds the board.
 function sweepSeats(e,game,first,allowSweep=true){
+ if(game?.handId&&game.playMode)allowSweep=false
  if(!e.isPrimary||e.button!==0)return
  const stage=game.stage,vote=stage==='vote',field=vote?'no':'team'
  const add=!game[field].includes(first),seen=new Set()

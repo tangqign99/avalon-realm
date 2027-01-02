@@ -1,7 +1,8 @@
-const VERSION='avalon-realm-1.1.10'
+const VERSION='avalon-realm-1.1.11'
 const CORE=['portraits.js','portraits.css','./','atlas-data.js','atlas.js','atlas.css','media/parchment-phone.webp','media/castle.webp','watch.html','watch-enhance.js','guest.js','sounds.js','legacy-codec.js','cloud.js','pack.js','assets.json','realm.css','settings.js','council.js','realm.js','extras.js','record-editor.js','revisions.js','ledger.js','print.js','night337.js','release.js','table.js','rounds.js','Player-Intelligence/archives.js','Player-Intelligence/bridge.js','Player-Intelligence/live.js','Player-Intelligence/ui.css','festival.js','app.js','qrcode.js','app.webmanifest','media/icon-192.png','media/shift.webp','media/cups.webp','media/deck-hd.webp','media/deck-back.webp','media/deck-swap.webp','media/lake.webp','media/sword.webp','media/herald.webp','media/heraldry.webp','media/classic-clean.webp']
 
-let progress={version:VERSION.slice('avalon-realm-'.length),percent:0,notes:'新增私人听感标记，逐轮看改判，复盘时核对身份和排除结果。'}
+CORE.push('hand.html','hands.css','hand-link.js','hand-desk.js','voice.js','phone.js')
+let progress={version:VERSION.slice('avalon-realm-'.length),percent:0,notes:'新增线下同桌和线上房间。队长用手机组队，玩家各自表决，圆桌自动推进。'}
 self.addEventListener('message',e=>{if(e.data==='status')e.source?.postMessage({realmUpdate:progress})})
 async function announce(percent){
  progress={...progress,percent}
@@ -52,7 +53,7 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{
 self.addEventListener('fetch',event=>{
  const req=event.request,url=new URL(req.url),scope=self.registration.scope
  if(req.method!=='GET'||!req.url.startsWith(scope)||/\/(room\/|tables$)/.test(url.pathname))return
- const key=req.mode==='navigate'?url.pathname.endsWith('/watch.html')?scope+'watch.html':scope:req.url
+ const key=req.mode==='navigate'?url.pathname.endsWith('/hand.html')?scope+'hand.html':url.pathname.endsWith('/watch.html')?scope+'watch.html':scope:req.url
  event.respondWith((async()=>{
   const c=await caches.open(VERSION),hit=await c.match(key)
   if(hit&&req.headers.has('range')){

@@ -28,6 +28,7 @@ function draw(){
  const home=page==='home',play=page==='play'
  const nav=watch?'':[['home',g?'对局':'开局'],['history','历史'],['stats','玩家']].map(([k,t])=>btn(icon(k)+t,go(k==='home'&&g?'play':k),page===k||k==='home'&&play)).join('')
  if(!root.querySelector('.world'))root.innerHTML=scene()+'<div id="ui"></div>'
+ if(play&&!watch&&g?.handId)return HandDesk.draw()
  if(watch){
   const ui=document.getElementById('ui')
   if(g)watchBoard(ui,g)
@@ -81,7 +82,7 @@ function watchBoard(ui,h,focus=false){
  const counts={}
  watchColumns=h.logs.map(a=>({...a,num:counts[a.r]=(counts[a.r]||0)+1}))
  if(!h.w&&['team','revise','speech','prepare','adjust','vote','quest'].includes(h.stage)){
-  watchColumns.push({r:h.r,num:(counts[h.r]||0)+1,l:h.l,team:h.team||[],holder:h.holder,no:h.stage==='quest'?h.no:null,pending:true})
+  watchColumns.push({r:h.r,num:(counts[h.r]||0)+1,l:h.l,team:h.team||[],holder:h.holder,abstain:h.abstain,no:h.stage==='quest'?h.no:null,pending:true})
  }
  if(watchPick!==null&&(!watchColumns[watchPick]||watchPick>=watchColumns.length))watchPick=null
  const pos=watchPick??watchColumns.length-1,a=watchColumns[pos],r=a?.r||now
@@ -108,10 +109,10 @@ function watchBoard(ui,h,focus=false){
  }).join('')
  const names=h.names.map((v,i)=>'<div title="'+esc(v)+'" onclick="tablePrompt(this.title)"><b>'+(i+1)+'</b><span>'+esc(v)+'</span></div>').join('')
  const cols=watchColumns.map((x,i)=>{
-  const known=Array.isArray(x.no)&&!x.unknown,yes=known?n-x.no.length:0
+  const known=Array.isArray(x.no)&&!x.unknown,yes=known?n-x.no.length-(x.abstain?.length||0):0
   const cells=h.names.map((name,k)=>{
    const id=k+1,aboard=x.team.includes(id),no=known&&x.no.includes(id)
-   return '<span class="'+(aboard?'aboard ':'')+(known?no?'neg':'pos':'waiting')+'" title="'+esc(name)+(aboard?' · 出征提名':'')+'">'+(known?no?'×':'✓':aboard?'◆':'·')+'</span>'
+   return '<span class="'+(aboard?'aboard ':'')+(x.abstain?.includes(id)?'waiting':known?no?'neg':'pos':'waiting')+'" title="'+esc(name)+(aboard?' · 出征提名':'')+'">'+(x.abstain?.includes(id)?'弃':known?no?'×':'✓':aboard?'◆':'·')+'</span>'
   }).join('')
   const outcome=x.pending?(x.no?'执行':'待投'):x.f===null?'否决':x.ok?'成功':'失败'
   return '<button aria-pressed="'+(i===pos)+'" aria-label="'+roundTitle(x.r)+'第'+x.num+'次提案，队长'+esc(x.l)+'号，'+outcome+'" onclick="watchSelect('+i+')" class="watchCol '+(x.num===1?'start':'')+'"><b>'+esc(x.r)+'·'+x.num+'</b><em>'+icon('crown')+esc(x.l||'—')+'</em>'+cells+'<strong>'+(known?yes+':'+x.no.length:'—')+'</strong><small class="'+(x.pending?'':x.f===null?'vReject':x.ok?'vYes':'vNo')+'">'+outcome+'</small></button>'

@@ -176,14 +176,36 @@ function timerControls(){
  const {timing:t,per,total}=setupState
  return '<div class="seg">'+['关闭计时','全体发言','轮流发言'].map((n,i)=>btn(n+(i!==0&&t===i?(setupState.showTimingOptions?' ⌃':' ⌄'):''),'chooseTiming('+i+')',t===i)).join('')+'</div>'+(!t||!setupState.showTimingOptions?'':'<div class="times compactTime">'+(t===1?[180,240,300]:[45,60,75,90]).map(n=>btn(t===1?n/60+'分钟':n+'秒','chooseTiming('+t+','+n+')',n===(t===1?total:per))).join('')+'<label>自定义秒数<input id="customTime" type="number" inputmode="numeric" min="5" max="3600" value="'+(t===1?total:per)+'" oninput="if(this.value&&this.validity.valid){setupState[setupState.timing===1?&quot;total&quot;:&quot;per&quot;]=+this.value;this.closest(&quot;.times&quot;).querySelectorAll(&quot;button&quot;).forEach(b=>b.classList.remove(&quot;on&quot;))}" onchange="if(!this.value||!this.validity.valid)this.value=setupState.timing===1?setupState.total:setupState.per"></label></div>')
 }
+const playModes=[
+ ['实体卡牌','现场发牌 · 手动记录','blades'],
+ ['线下无牌','平板开桌 · 手机扫码领牌','compassRose'],
+ ['线上房间','链接邀请 · 实时语音','link']
+]
+let setupMode=0
+function chooseMode(mode){
+ initSettings()
+ const online=mode===2
+ if(online!==!!setupState.onlineLobby){
+  setupState=online?{...setupState,onlineLobby:true,fixed:setupState,roles:setupState.roles.slice(),people:setupState.people.slice()}:setupState.fixed
+ }
+ setupMode=mode;swapFrom=-1
+ if(page==='home')refreshLobby()
+ else show('home')
+}
 function formHTML(){
  const s=setupState,n=s.people.length,pool=poolList()
- return '<div class="roster">'+presetBar()+'<div class="countRow"><h3>'+icon('stats')+'玩家人数</h3><div class="seg">'+[6,7,8,9,10].map(k=>btn(k,'changeCount('+k+')',k===n)).join('')+'</div></div><div class="seatHead"><h3>玩家名称</h3></div><div class="seatList" title="长按号码或头像拖动排序" onpointerdown="startSeatDrag(event)">'+s.people.map((x,i)=>{
+ const mode='<div class="countRow"><div class="seg rosterModes">'+playModes.map(([name],i)=>btn(name,'chooseMode('+i+')',i===(s.onlineLobby?2:setupMode===1?1:0))).join('')+'</div></div>'
+ return '<div class="roster">'+mode+(s.onlineLobby?'':presetBar())+'<div class="countRow"><h3>'+icon('stats')+'玩家人数</h3><div class="seg">'+[6,7,8,9,10].map(k=>btn(k,'changeCount('+k+')',k===n)).join('')+'</div></div>'+(s.onlineLobby?
+ '<div class="roomIntro"><h3>'+icon('link')+' 邀请入座</h3><p>创建 '+n+' 人房间后分享邀请链接。房主和朋友各自选择玩家档案，新朋友可自行创建。</p><p>按加入顺序分配座号，满员后自动发牌。</p></div>':
+ '<div class="seatHead"><h3>玩家名称</h3></div><div class="seatList" title="长按号码或头像拖动排序" onpointerdown="startSeatDrag(event)">'+s.people.map((x,i)=>{
  const names=[x,...pool.filter(v=>!s.people.includes(v))]
  return '<div><span class="seatHandle">'+btn(String(i+1),'swapSeat('+i+')',swapFrom===i)+Portraits.lobby(x)+'</span><select aria-label="'+(i+1)+'号玩家" onchange="setSeat('+i+',this.value)">'+names.map(v=>'<option>'+esc(v)+'</option>').join('')+'</select><button title="交换座位" aria-label="交换'+(i+1)+'号座位" class="'+(swapFrom===i?'on':'')+'" onclick="swapSeat('+i+')">⇄</button></div>'
- }).join('')+'</div>'+btn('加入对局','joinTable()')+'</div>'+
+ }).join('')+'</div>'+btn('加入对局','joinTable()'))+'</div>'+
  '<div class="rules"><h3>'+icon('crown')+'本局角色</h3>'+roleRows()+
- '<h3>可选规则</h3><div class="toggles">'+['lady','sword'].map((k,i)=>'<label class="switch">'+['湖中女神','王者之剑'][i]+'<input type=checkbox '+(s[k]?'checked':'')+' onchange="setupState.'+k+'=this.checked"></label>').join('')+'</div><h3>计时模式</h3>'+timerControls()+cta(icon('moon')+' 进入夜间行动语音播报　→','startGame()')+'</div>'
+ '<h3>可选规则</h3><div class="toggles">'+['lady','sword'].map((k,i)=>'<label class="switch">'+['湖中女神','王者之剑'][i]+'<input type=checkbox '+(s[k]?'checked':'')+' onchange="setupState.'+k+'=this.checked"></label>').join('')+'</div><h3>计时模式</h3>'+timerControls()+(s.onlineLobby?
+ '<div class="handModes"><button class="handStart" data-play="online" onclick="startGame(&quot;online&quot;)"><b>'+icon('link')+' 创建线上房间</b><small>链接邀请 · 实时语音</small></button></div>':
+ setupMode!==1?cta(icon('moon')+' 进入夜间行动语音播报　→','startGame()'):
+ '<div class="handModes"><button type="button" class="handStart" data-play="table" onclick="startGame(true)"><b>'+icon('link')+' 创建线下圆桌</b><small>排好座号和姓名 · 扫码认领</small></button></div>')+'</div>'
 }
 function lobby(){
  initSettings()

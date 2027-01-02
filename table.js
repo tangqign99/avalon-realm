@@ -84,7 +84,7 @@ function ledgerLine(r,from,to,text,tone='',action=''){
  return '<div class="relicLine" '+action+'><small>'+roundTitle(r)+'</small><span>'+chip(from)+(to?' → '+chip(to):'')+'</span><b class="'+tone+'">'+text+'</b></div>'
 }
 function claimEntry(h,row,sword){
- if(watch||h!==g||page!=='play'||(sword&&row.target===0))return ''
+ if(h.handId||watch||h!==g||page!=='play'||(sword&&row.target===0))return ''
  if(row.r>=g.r&&g.stage!=='done')return ''
  if(row.r===g.r-1&&['team','award','prepare','lady','draw'].includes(g.stage)&&!row.confirmed)return ''
  return 'role="button" tabindex="0" title="长按'+(row.confirmed||row.claim?'修改':'补录')+'声明" '+ledgerEditEvents('editClaim('+sword+','+row.r+')')
@@ -142,19 +142,19 @@ function editClaim(sword,r){
 
 function lakeLedger(h){
  if(!h.lady)return ''
- return relicSection('lake','湖中女神',chip(h.lady)+'持有',(h.checks||[]).map(c=>ledgerLine(c.r,c.from,c.to,['待声明','称正义','称邪恶','拒绝声明'][c.claim]||'未声明',['','blue','red'][c.claim]||'',claimEntry(h,c,false))+(c.note?'<small>'+esc(c.note)+'</small>':'')).join(''))
+ return relicSection('lake','湖中女神',chip(h.lady)+'持有',[...(h.checks||[]),...(h.lakeSkips||[])].sort((a,b)=>a.r-b.r).map(c=>!c.to?ledgerLine(c.r,c.from,0,'未使用','',''):ledgerLine(c.r,c.from,c.to,['待声明','称正义','称邪恶',c.silent?'未声明':'拒绝声明'][c.claim]||'未声明',['','blue','red'][c.claim]||'',claimEntry(h,c,false))+(c.note?'<small>'+esc(c.note)+'</small>':'')).join(''))
 }
 function swordLedger(h){
  const rows=h.logs.filter(a=>a.holder&&a.f!==null)
  if(!rows.length&&!h.holder)return h.sword&&h===g&&page==='play'?relicSection('sword','王者之剑','待授剑',''):''
- return relicSection('sword','王者之剑',h.holder?chip(h.holder)+'持剑':rows.length+' 轮',rows.map(a=>ledgerLine(a.r,a.holder,a.target,a.target===0?'未使用':a.claim?swordClaims[a.claim]:a.target?'已翻转':'待录入','',claimEntry(h,a,true))).join(''))
+ return relicSection('sword','王者之剑',h.holder?chip(h.holder)+'持剑':rows.length+' 轮',rows.map(a=>ledgerLine(a.r,a.holder,a.target,a.target===0?'未使用':a.silent?'未声明':a.claim?swordClaims[a.claim]:a.target?(h.speechClaims?(['kill','done'].includes(h.stage)?'未声明':'待声明'):'已翻转'):'待录入','',claimEntry(h,a,true))).join(''))
 }
 function allegiancePanel(){
  const n=g.deck.filter(v=>typeof v==='boolean').length,offset=typeof g.deck[0]==='boolean'?0:1
  const tiles=Array.from({length:4-offset},(_,k)=>{
  const i=k+offset
  const v=g.deck[i],known=typeof v==='boolean'
- const editable=known&&g.stage!=='kill'&&g.stage!=='done'
+ const editable=known&&!g.handId&&g.stage!=='kill'&&g.stage!=='done'
  const label=roundTitle(i+1)+' · '+(!known?'未抽牌':v?'互换':'不变')+(editable?' · 长按修改':'')
  return '<button title="'+label+'" aria-label="'+label+'" '+(editable?ledgerEditEvents('editDraw('+i+')'):'disabled')+'><small>'+roundTitle(i+1)+'</small><span class="cardArt '+(!known?'back':v?'swap':'empty')+'"></span></button>'
  }).join('')

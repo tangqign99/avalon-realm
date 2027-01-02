@@ -116,7 +116,7 @@ function rankMerlin(names,logs,known,oberon=0,mordred=0,roles=[]){
   if(a.unknown||!Array.isArray(a.no)||!Array.isArray(a.team)||!a.team.length)continue
   if([a.no,a.team].some(ids=>new Set(ids).size!==ids.length||ids.some(j=>!Number.isInteger(j)||j<1||j>names.length)))continue
   const evil=a.team.filter(i=>known.includes(i))
-  votes.push({a,num:counts[a.r],evil,knownYes:known.filter(i=>!a.no.includes(i)).length})
+  votes.push({a,num:counts[a.r],evil,knownYes:known.filter(i=>!a.abstain?.includes(i)&&!a.no.includes(i)).length})
  }
  if(!known.length||candidates.length<2||!votes.length)return {final,rank:[],profile}
  const sight=roles.length?merlinRoster(roles):null
@@ -124,28 +124,31 @@ function rankMerlin(names,logs,known,oberon=0,mordred=0,roles=[]){
  const splitVotes=sightComplete?votes.filter(({a})=>a.no.length>0&&a.no.length<names.length):[]
  const rank=candidates.map(i=>{
   const steps=votes.map(({a,num,evil,knownYes},j)=>{
-   const risk=evil.length>0,against=a.no.length,agree=names.length-against
+   const idle=a.abstain||[],active=names.length-idle.length
+   const voters=unseen.filter(j=>!idle.includes(j)),visible=known.filter(j=>!idle.includes(j))
+   if(idle.includes(i))return {r:a.r,num,why:'未参与表决',delta:0,evidence:'弃权',context:'弃权不计票型分',team:a.team.join('、'),clues:[],behavior:0,avoided:0}
+   const risk=evil.length>0,against=a.no.length,agree=active-against
    const yes=+!a.no.includes(i),on=a.team.includes(i)
-   const other=unseen.filter(j=>j!==i&&!a.no.includes(j)).length
+   const other=voters.filter(j=>j!==i&&!a.no.includes(j)).length
    let raw,why
    if(!final){
-    raw=on?0:(risk?-1:1)*(yes-agree/names.length)
-    why=on?'本人在队，该票记零':(risk?'队外反向计分':'队外正向计分')+' · 全桌赞成 '+agree+'/'+names.length
+    raw=on?0:(risk?-1:1)*(yes-agree/active)
+    why=on?'本人在队，该票记零':(risk?'队外反向计分':'队外正向计分')+' · 有效票赞成 '+agree+'/'+active
    }else if(risk&&agree===against){
     raw=yes?-.5:.5
     why='有可见反方上车，平票时反对加 0.5，赞成减 0.5'
    }else{
-    let support=other,total=unseen.length-1
+    let support=other,total=voters.length-1
     let label='其余未亮明席位赞成 '
     if(risk&&agree<against){
      // Give other candidates in the same team position a second vote.
-     const peers=unseen.filter(j=>a.team.includes(j)===on)
+     const peers=voters.filter(j=>a.team.includes(j)===on)
      support+=peers.filter(j=>!a.no.includes(j)).length
      total+=peers.length
      label=(on?'在队':'队外')+'同位置加权后赞成 '
     }
-    raw=(support/total-knownYes/known.length)*(2*yes-1)
-    why=label+support+'/'+total+' · '+side+'赞成 '+knownYes+'/'+known.length
+    raw=total&&visible.length?(support/total-knownYes/visible.length)*(2*yes-1):0
+    why=label+support+'/'+total+' · '+side+'赞成 '+knownYes+'/'+visible.length
    }
    const delta=risk&&!yes?Math.max(0,raw):risk&&agree>against?Math.min(0,raw):raw
    // Only use consecutive proposals. Never bridge a missing ballot or a new round.
@@ -163,7 +166,7 @@ function rankMerlin(names,logs,known,oberon=0,mordred=0,roles=[]){
     behavior+=.5
     clues.push('首轮在没有可见反方的队伍中，行为分 +0.5')
    }
-   if((seven||eight)&&prev&&prev.a.r===a.r&&prev.num+1===num&&prev.a.team.includes(i)===on&&
+   if((seven||eight)&&prev&&prev.a.r===a.r&&prev.num+1===num&&!prev.a.abstain?.includes(i)&&prev.a.team.includes(i)===on&&
     prev.a.no.includes(i)!==a.no.includes(i)&&(yes?prev.evil.length>evil.length:prev.evil.length<evil.length)){
     behavior+=.5
     clues.push('与上提同在'+(on?'队内':'队外')+'，可见反方 '+prev.evil.length+' → '+evil.length+' 人，改投'+(yes?'赞成':'反对')+'，行为分 +0.5')
@@ -200,11 +203,11 @@ function merlinContrast(votes,i,candidates){
  const risky=[],clean=[],own=[],peers=[]
  const mean=values=>values.length?values.reduce((s,x)=>s+x,0)/values.length:null
  for(const {a,evil} of votes){
-  if(!a.team.includes(i))continue
+  if(a.abstain?.includes(i)||!a.team.includes(i))continue
   const no=Number(a.no.includes(i))
   if(!evil.length){clean.push(no);continue}
   risky.push(no)
-  const others=a.team.filter(j=>j!==i&&candidates.includes(j))
+  const others=a.team.filter(j=>j!==i&&!a.abstain?.includes(j)&&candidates.includes(j))
   if(!others.length)continue
   // Compare the same proposals and give each proposal equal weight, regardless of team size.
   own.push(no)
@@ -389,7 +392,7 @@ function openMerlinDuel(rank,open,index){
    row('行为分',v=>fmt(v.behavior))+row('双线索',v=>fmt(v.bonus))+row('同车对比',v=>v.contrast?fmt(v.contrast.extra):'未标全')+
    row('少数反对',v=>v.minority+' 次')+row('带队避开值',v=>fmt(v.avoided))
   const different=[],same=[]
-  const cell=t=>'<div><b class="'+(t.yes?'towardYes':'towardNo')+'">'+(t.yes?'赞成':'反对')+'</b> '+fmt(points(t))+
+  const cell=t=>'<div><b class="'+(t.yes==null?'':t.yes?'towardYes':'towardNo')+'">'+(t.yes==null?'弃权':t.yes?'赞成':'反对')+'</b> '+fmt(points(t))+
    (t.behavior?'<small>含行为 '+fmt(t.behavior)+'</small>':'')+'</div>'
   a.steps.forEach((t,j)=>{
    const u=b.steps[j],diff=t.yes!==u.yes||Math.abs(t.delta-u.delta)>1e-7||Math.abs(t.behavior-u.behavior)>1e-7||
@@ -504,6 +507,7 @@ function randomIndex(n,source=crypto){
  return byte[0]%n
 }
 function captain(i){
+ if(g?.handId&&g.stage==='lobby')return HandDesk.captain(i)
  if(g?.stage!=='night'||document.querySelector('.dieStage'))return
  stopSample()
  const random=!i,n=g.names.length,winner=i||rollSeat(n)
@@ -585,6 +589,7 @@ function drawCaptainDie(ctx,faces,result,motion){
 }
 function throwCaptainDie(game,winner){
  const trigger=document.querySelector('.castDie'),origin=trigger.querySelector('.rollDie').getBoundingClientRect()
+ const lobby=game.stage==='lobby'&&game.handId
  const layer=document.createElement('div'),reduced=matchMedia('(prefers-reduced-motion:reduce)').matches
  layer.className='dieStage';layer.innerHTML='<div class="dieShadow"></div><canvas width="480" height="480" aria-hidden="true"></canvas><div role="status"></div>'
  document.body.append(layer)
@@ -593,7 +598,9 @@ function throwCaptainDie(game,winner){
  const faces=dieFaces(game.names.length,winner),start=performance.now()
  if(!reduced){cue('dice');reelCaptain()}
  function frame(now){
-  if(game!==g||g.stage!=='night'||!trigger.isConnected){layer.remove();return}
+  // Other guests joining replace the lobby DOM and the public game object.
+  const active=lobby?g?.handId===lobby&&g.stage==='lobby'&&g.l===winner:game===g&&g.stage==='night'&&trigger.isConnected
+  if(!active){layer.remove();return}
   const t=reduced?1:Math.min(1,(now-start)/1320),u=Math.min(1,t/.68),bounce=Math.max(0,(t-.68)/.32)
   const height=4*u*(1-u)*Math.min(innerHeight*.23,165)+Math.abs(Math.sin(bounce*2*Math.PI))*42*(1-bounce)
   canvas.style.transform='translate('+dx*(1-u)**2+'px,'+(dy*(1-u)**2-height)+'px) scale('+(1-.86*(1-u)**3)+')'
@@ -644,8 +651,8 @@ function roundView(b,r){
  const checks=(h.checks||[]).filter(c=>c.r===r).map(c=>line('lake',c.from,c.to,['待声明','称正义','称邪恶','拒绝声明'][c.claim]||'未声明')+(c.note?'<p>'+esc(c.note)+'</p>':'')).join('')
  const swap=h.mode&&typeof h.deck?.[r-1]==='boolean'?'<div class="roundRelic">'+emblem('shift')+'<span>兰斯洛特</span><b>'+(h.deck[r-1]?'阵营互换':'不变')+'</b></div>':''
  d.innerHTML='<div class="roundTop"><h2>'+roundTitle(r)+'</h2>'+outcome+'<button aria-label="关闭">×</button></div>'+
- rows.map((a,j)=>'<div class="roundAttempt"><div class="roundHeading"><small>#'+(j+1)+'</small><span>'+icon('crown')+chip(a.l)+' → '+a.team.map(chip).join('')+'</span><b>'+(a.unknown?'':(h.names.length-a.no.length)+' : '+a.no.length+'　')+(a.f===null?'否决':'发车')+'</b></div>'+
- (a.unknown?'<p>票型未收录</p>':'<div class="roundVotes">'+h.names.map((n,k)=>'<span class="'+(a.no.includes(k+1)?'nay':'aye')+'" title="'+esc(n)+'">' +chip(k+1)+' '+(a.no.includes(k+1)?'×':'✓')+'</span>').join('')+'</div>')+
+ rows.map((a,j)=>'<div class="roundAttempt"><div class="roundHeading"><small>#'+(j+1)+'</small><span>'+icon('crown')+chip(a.l)+' → '+a.team.map(chip).join('')+'</span><b>'+(a.unknown?'':(h.names.length-a.no.length-(a.abstain?.length||0))+' : '+a.no.length+'　')+(a.f===null?'否决':'发车')+'</b></div>'+
+ (a.unknown?'<p>票型未收录</p>':'<div class="roundVotes">'+h.names.map((n,k)=>'<span class="'+(a.abstain?.includes(k+1)?'abstain':a.no.includes(k+1)?'nay':'aye')+'" title="'+esc(n)+'">' +chip(k+1)+' '+(a.abstain?.includes(k+1)?'弃':a.no.includes(k+1)?'×':'✓')+'</span>').join('')+'</div>')+
  (a.holder?line('sword',a.holder,a.target,a.f===null?'否决':a.target===0?'未使用':a.claim?swordClaims[a.claim]:a.target?'已翻转':'待录入'):'')+'</div>').join('')+missionSummary(last)+checks+swap+
  (book&&last.by?'<p>出败座号　'+esc(last.by)+'</p>':'')
  d.onclose=()=>d.remove();d.querySelector('button').onclick=()=>d.close();document.body.append(d);d.showModal()

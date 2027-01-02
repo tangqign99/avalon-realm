@@ -16,15 +16,17 @@ const seats=()=>g.names.map((_,i)=>i+1),seatName=i=>i+' '+esc(g.names[i-1]),size
 function save(){db.game=g;persistRealm(db)}
 function show(p){if(page==='stats'&&p!=='stats'&&typeof RoundAtlas!=='undefined')RoundAtlas.leave();stop();page=p;render();if(p==='history'&&typeof cloudEnabled!=='undefined'&&cloudEnabled&&!g)syncArchive(true)}
 const read=id=>document.getElementById(id).value
-function startGame(){
+function startGame(cardless=false){
  if(typeof document.getElementById('customTime')?.reportValidity==='function'&&!el('customTime').reportValidity())return
- const names=setupState.people.slice(),l=setupState.first,mode=setupState.mode,good=[],bad=[]
+ const online=cardless==='online'
+ const names=online?setupState.people.map((_,i)=>'玩家'+(i+1)):setupState.people.slice(),l=online?1:setupState.first,mode=setupState.mode,good=[],bad=[]
  if(new Set(names).size!==names.length)return tablePrompt('昵称不能重复')
  const config=configure(names,l,mode,good,bad);if(!config)return
  let deck=[true,true,false,false,false,false,false]
  for(let i=deck.length-1;i;i--){let j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}
  const roundEnd=!!mode&&good.includes('正义兰斯洛特')&&bad.includes('邪恶兰斯洛特')
- const player_ids=seatIDs(names,true);if(new Set(player_ids).size!==names.length)return tablePrompt("玩家重复")
+ const player_ids=online?[]:seatIDs(names,true);if(!online&&new Set(player_ids).size!==names.length)return tablePrompt("玩家重复")
+ if(cardless===true||cardless==='online')return HandDesk.create({...config,names,good,bad,first:l,sword:setupState.sword,playMode:cardless==='online'?'online':'table'},player_ids)
  db.lastSeats=player_ids.slice();db.registry.draft=[]
  g={...config,party:gathering()?.end?undefined:gathering()?.id,game_id:registryId(),player_ids,names,l,mode,roundEnd,manual:mode===1,deck:roundEnd?[]:mode===1?Array(5).fill(null):deck.slice(0,5),good,bad,sword:setupState.sword,r:1,stage:'night',team:[],no:[],logs:[],date:Date.now(),roles:[]}
  db.undo=[];db.names=names.join(" ");link='';save();show('play');cue('start');connectTable()
@@ -50,7 +52,7 @@ function finish(f){
  delete g.remarks;speechPick=null
  g.l=g.l%g.names.length+1;g.team=[];g.no=[];delete g.target;delete g.holder;delete g.firstSpeaker;g.stage='team'
  if(f!==null){if(score()===3&&(!g.good.includes('梅林')||!g.bad.includes('刺客')))end('正义','三次任务成功');else if(score()===3){g.stage='kill';g.killStart=Date.now()}else if(completed().length-score()===3)end('邪恶','三次任务失败');else {g.r++}}
- else if(g.logs.filter(a=>a.r===g.r).length===5)end('邪恶','连续五次否决')
+ else if(g.logs.filter(a=>a.r===g.r&&a.f===null).length>=(g.timing===2?3:5))end('邪恶',g.timing===2?'连续三次否决':'连续五次否决')
  if(f!==null&&score()<3)roundBoundary()
  if(g.stage==='team')cue('crown',f===null?.32:.58)
  refresh()
@@ -140,6 +142,7 @@ function archive(){
  for(let a of g.logs)if(a.f){let ids=(a.by||'').trim().split(/[ ,，]+/).map(Number);if(ids.length!==a.f||new Set(ids).size!==ids.length||ids.some(i=>!a.team.includes(i)))return tablePrompt('请检查'+roundTitle(a.r)+'失败票归属')}
  const lastSetup={...defaults(g.names.length),count:g.names.length,roles:[...new Set([...g.good,...g.bad,...(g.neutral||[])].map(x=>allRoles.indexOf(x)).filter(i=>i>=0))],ids:g.player_ids.slice(),mode:g.mode,sword:g.sword,lady:!!g.lady,timing:g.timing,total:g.timing===1?g.seconds:240,per:g.timing===2?g.seconds:60}
  const archived={...g}
+ for(const field of ['handId','joined','seat','sent','received','step','talkClock','deadline','auto','speaker','paused','nightCover','seatRequests'])delete archived[field]
  delete archived.key
  delete archived.room
  if(typeof cloudEnabled!=='undefined'&&cloudEnabled)archived.awaitingSync=true
@@ -154,19 +157,19 @@ function report(h,full=false){
  const done=h.logs.filter(a=>a.f!==null),wins=done.filter(a=>a.ok).length
  let html='<article><strong>'+dateLabel(h)+' · '+h.names.length+'人 '+(h.end?Math.round((h.end-h.date)/60000)+' 分钟':'')+'</strong><h2 class="pastScore">'+scoreCrest(true)+'<span class=blue>正义 '+wins+'</span>　·　<span class=red>'+ (done.length-wins)+' 邪恶</span>'+scoreCrest(false)+'</h2>'+(h.w?h.w+'方胜利 · '+h.why:roundTitle(h.afterRound?.r||h.r)+' · '+({prepare:'准备发言',speech:'发言',adjust:'调整',revise:'调整',draw:'兰斯洛特抽牌',lady:'湖中女神',team:'组队',vote:'投票',quest:'执行',kill:'刺杀',night:'夜间'})[h.stage])+(full?'':'<p>'+h.names.map((n,i)=>' '+(i+1)+' '+esc(n)+(full&&h.roles[i]?'〔'+h.roles[i]+' · '+side(h,i)+'〕':'')).join('　')+'</p>')
  if(h.mode&&h.stage!=='night')html+='<strong>兰斯洛特 · '+h.deck.map((v,i)=>i>=h.r&&h.mode!==3?'—':v?'阵营互换':v===false?'不变':h.roundEnd?'—':'待记').join(' / ')+'</strong><p>'+(h.roundEnd?'第二至第四轮验人后抽牌，否决不抽牌。':'每轮开始生效，否决不重抽。')+''+(h.mode===3?'当前属于邪恶方的兰斯洛特必须出失败。':'')+'</p>'
- if(h.team?.length&&['vote','quest','prepare','speech','adjust'].includes(h.stage))html+='♛ '+h.l+' → '+h.team.join(' ') +(h.holder?' ⚔ '+h.holder:'')+(h.stage==='quest'?' · '+(h.names.length-h.no.length)+' 赞成，反对 '+(h.no.join(' ')||'无'):'')
+ if(h.team?.length&&['vote','quest','prepare','speech','adjust'].includes(h.stage))html+='♛ '+h.l+' → '+h.team.join(' ') +(h.holder?' ⚔ '+h.holder:'')+(h.stage==='quest'?' · '+(h.names.length-h.no.length-(h.abstain?.length||0))+' 赞成，反对 '+(h.no.join(' ')||'无'):'')
  html+=(h.events||[]).map(e=>'<p>'+roundTitle(esc(e.r))+' · '+esc(e.event)+'</p>').join('')+extrasForReport(h)+checks(h)+track(h)+'</article>'
  if(!h.logs.length)return html
  html+='<aside><b>任务回顾</b>　✓ 赞成　× 反对　金底上车'
  for(let r=1;r<=h.r;r++){
  let rows=h.logs.filter(a=>a.r===r),last=rows.at(-1);if(!last)continue
- html+='<h3>'+roundTitle(r)+'　'+(last.f===null?'未发车':(last.ok?'成功':'失败')+' · '+last.f+' 张失败票')+(full&&last.by?'　来自 '+esc(last.by):'')+'</h3><table><tr><th>♛ → 队伍</th>'+h.names.map((_,i)=>'<th>'+chip(i+1)+'</th>').join('')+'<th>赞–反</th></tr>'+rows.map(a=>a.unknown?'<tr><th colspan="12">'+a.l+' → '+a.team.join(' · ')+'　票型未收录</th></tr>':'<tr><th>'+chip(a.l)+' → '+a.team.map(chip).join('')+'</th>'+h.names.map((_,i)=>'<td class="'+(a.team.includes(i+1)?'in ':'')+(a.no.includes(i+1)?'no">×':'">✓')+'</td>').join('')+'<th>'+(h.names.length-a.no.length)+'–'+a.no.length+' '+(a.f===null?'否决':'发车')+'</th></tr>'+(a.holder?'<tr><th colspan="12">⚔ '+a.holder+'号持剑 '+(a.target?'→ 翻转 '+a.target+'号':a.target===0?'未使用':'')+'</th></tr>':'' )).join('')+'</table>'+missionSummary(last)
+ html+='<h3>'+roundTitle(r)+'　'+(last.f===null?'未发车':(last.ok?'成功':'失败')+' · '+last.f+' 张失败票')+(full&&last.by?'　来自 '+esc(last.by):'')+'</h3><table><tr><th>♛ → 队伍</th>'+h.names.map((_,i)=>'<th>'+chip(i+1)+'</th>').join('')+'<th>赞–反</th></tr>'+rows.map(a=>a.unknown?'<tr><th colspan="12">'+a.l+' → '+a.team.join(' · ')+'　票型未收录</th></tr>':'<tr><th>'+chip(a.l)+' → '+a.team.map(chip).join('')+'</th>'+h.names.map((_,i)=>'<td class="'+(a.team.includes(i+1)?'in ':'')+(a.abstain?.includes(i+1)?'">弃':a.no.includes(i+1)?'no">×':'">✓')+'</td>').join('')+'<th>'+(h.names.length-a.no.length-(a.abstain?.length||0))+'–'+a.no.length+(a.abstain?.length?' '+a.abstain.length+'弃':'')+' '+(a.f===null?'否决':'发车')+'</th></tr>'+(a.holder?'<tr><th colspan="12">⚔ '+a.holder+'号持剑 '+(a.target?'→ 翻转 '+a.target+'号':a.target===0?'未使用':'')+'</th></tr>':'' )).join('')+'</table>'+missionSummary(last)
  }
  return html+'</aside>'
 }
 function stats(){
  let m=new Map()
- for(let h of db.history)h.names.forEach((n,i)=>{let a=m.get(n)||[0,0,0,0,0,0];a[0]++;if(side(h,i)){a[1]++;a[2]+=+(side(h,i)===h.w)}for(let l of h.logs){a[3]++;a[4]+=+!l.no.includes(i+1);a[5]+=+(l.team.includes(i+1)&&l.f!==null)}m.set(n,a)})
+ for(let h of db.history)h.names.forEach((n,i)=>{let a=m.get(n)||[0,0,0,0,0,0];a[0]++;if(side(h,i)){a[1]++;a[2]+=+(side(h,i)===h.w)}for(let l of h.logs){if(!l.abstain?.includes(i+1)){a[3]++;a[4]+=+!l.no.includes(i+1)}a[5]+=+(l.team.includes(i+1)&&l.f!==null)}m.set(n,a)})
  return [...m].map(([n,[games,known,wins,total,yes,rides]])=>'<article><h2>'+esc(n)+' · '+games+' 局</h2>胜场 '+wins+' / 已知身份 '+known+'<p>赞成 '+yes+' / '+total+' 次　执行任务 '+rides+' 次</p></article>').join('')||'尚未结算对局'
 }
 function render(rewinding=false){paint(rewinding);updateDevice()}function abandon(){tablePrompt('放弃当前未归档对局？',()=>{if(g?.room){store.removeItem('show-'+g.room);publish(true)}g=null;db.undo=[];save();show('home')})}
